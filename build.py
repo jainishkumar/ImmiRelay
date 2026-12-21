@@ -15,3 +15,8 @@ with ZipFile('docs/ImmiRelay.zip','w') as z:
   z.writestr(ZipInfo(f),Path('docs',f).read_bytes(),compress_type=ZIP_DEFLATED)
 for name in ['schema.js','core.js','app.js','style.css']:
  Path('extension',name).write_bytes((w/name).read_bytes())
+
+with ZipFile('docs/Portal-Copilot.zip','w') as z:
+ for file in sorted(Path('extension').iterdir()):
+  if file.is_file() and file.suffix in {'.html','.css','.js','.json'}:
+   z.writestr(ZipInfo('Portal-Copilot/'+file.name),file.read_bytes(),compress_type=ZIP_DEFLATED)

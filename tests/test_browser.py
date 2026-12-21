@@ -41,6 +41,20 @@ with sync_playwright() as p:
  sp=cx.new_page();sp.goto('chrome-extension://'+eid+'/sidepanel.html');sp.wait_for_selector('h1');assert sp.locator('h1').inner_text()=='Filing assistant'
  sp.get_by_role('button',name='Open case').click();sp.locator('#casefile').set_input_files(str(fn));sp.locator('#password').fill('Demo-password-2026');sp.get_by_role('button',name='Decrypt & open').click();sp.get_by_text('Encrypted case opened').wait_for();assert sp.locator('[data-copy="Morgan"]').count()>=1
  ok('Installed Chromium Manifest V3 extension opens and imports the encrypted case')
+ sp.get_by_text('Practice form',exact=True).click()
+ sp.locator('[data-action=scan]').click()
+ sp.locator('[data-action=fill]').click()
+ assert sp.locator('[data-sim=old-0]').input_value()=='Morgan'
+ sp.locator('[data-action=change]').click()
+ sp.locator('[data-action=unknown]').click()
+ sp.locator('[data-action=fill]').click()
+ assert sp.locator('[data-sim=new-question]').input_value()==''
+ assert sp.locator('[data-sim=changed-0]').input_value()=='Morgan'
+ ok('Portal Copilot approval, changed labels, unknown question')
+ sp.on('dialog',lambda d:d.accept())
+ sp.locator('[data-action=clear]').click()
+ assert not sp.locator('[data-copy=Morgan]').count()
+ ok('Session cleared in extension')
  sp.screenshot(path=str(ROOT/'tests/extension-review.png'));cx.close()
  # Data integrity and matching guards
  print('TOTAL',len(results),'passed')

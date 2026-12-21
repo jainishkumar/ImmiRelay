@@ -31,5 +31,6 @@ jobs:
           export CHROME=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start();print(p.chromium.executable_path);p.stop()')
           node tests/test_core.cjs
           python tests/hosted.py
+          python tests/guard.py
           python matrix.py
           python tests/test_browser.py

@@ -1,5 +1,7 @@
-ImmiRelay 0.2  |  Free independent training preview
+ImmiRelay 0.3  |  Free independent training preview
 For RCICs and immigration teams practicing with fictional records only.
+
+The session clears after 15 minutes of inactivity. Save work frequently.
 
 1. Extract the ZIP. Open ImmiRelay.html in desktop Chrome or Edge.
    No installation, extension, IRCC sign-in or account is needed.

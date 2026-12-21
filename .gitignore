@@ -7,3 +7,4 @@
 *.png
 __pycache__/
 tests/test-results.json
+!docs/Portal-Copilot.zip

@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "ImmiRelay \u2022 Practice assistant",
+  "version": "0.2.0",
+  "description": "Fictional training only. Review an encrypted sample case and copy individual answers. No website access or submission.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "sidePanel",
+    "clipboardWrite"
+  ],
+  "action": {
+    "default_title": "Open ImmiRelay"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  }
+}

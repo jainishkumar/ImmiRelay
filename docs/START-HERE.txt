@@ -1,0 +1,31 @@
+ImmiRelay 0.2  |  Free independent training preview
+For RCICs and immigration teams practicing with fictional records only.
+
+1. Extract the ZIP. Open ImmiRelay.html in desktop Chrome or Edge.
+   No installation, extension, IRCC sign-in or account is needed.
+2. Select Load fictional demo. Choose Alex or Jordan in Client intake.
+3. Open Review & validate. Look for the gap in July and August 2021.
+   A percentage measures answered core prompts only. It cannot establish
+   eligibility or completeness. The checklist is an exercise.
+4. To test a different household, clear the session, select a category and
+   family composition, then choose Create / update case.
+5. Use Save encrypted and a unique password of at least 12 characters.
+   Check that the .immirelay file downloaded. Use Open case to restore it.
+   Keep the password separately. There is no password recovery.
+6. Try Practice portal, Scan practice form, then Approve and fill matched
+   fields. Change the layout and add an unknown question. Notice what is
+   skipped. The simulator has six example fields. It never connects to IRCC.
+7. In Filing assistant, check the person and form before copying an answer
+   to a scratch document. Never paste sample answers into a live portal.
+8. Clear session when finished. Clear clipboard history and remove test
+   downloads separately. Unsaved work is lost on closing the page.
+
+Privacy and limits
+The standalone app runs locally without a case server, logins, analytics
+or network calls. The browser, clipboard, downloads folder, extensions,
+device backups and any hosting service are outside the app's control.
+Use fictional documents only. PDF, PNG and JPEG samples total up to 20 MB.
+Document ZIP exports are unencrypted. Files are not scanned for malware.
+Do not open untrusted case files or attachments. No official endorsement,
+legal advice, official forms, filing service or production certification.
+No real client information, credentials or government identifiers.

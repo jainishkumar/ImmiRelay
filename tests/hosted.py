@@ -1,0 +1,26 @@
+from pathlib import Path
+import os
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
+ page=b.new_page();page.set_default_timeout(3000)
+ base='https://jainishkumar.github.io/ImmiRelay/'
+ errors=[]
+ def route(r):
+  u=r.request.url
+  if u in [base,base+'ImmiRelay.html',base+'ImmiRelay.zip']:
+   return r.fulfill(path=str(Path('docs')/(u[len(base):] or 'index.html')))
+  errors.append(u);r.abort()
+ page.route('**/*',route)
+ page.on('pageerror',lambda e:errors.append(str(e)))
+ page.goto(base)
+ page.get_by_role("link",name="Try a sample case →").click()
+ assert page.locator('[data-key=surname]').input_value()=='Morgan'
+ for n in ['intake','documents','program','guide','review','practice']:
+  page.locator('[data-action='+n+']').click()
+  assert not page.locator('input[type=file],input[type=password],[data-bind]:enabled').count()
+ page.locator('[data-action=scan]').click();page.locator('[data-action=fill]').click()
+ assert page.locator('[data-sim=old-0]').input_value()=='Morgan'
+ assert page.get_by_text("Get offline tool").get_attribute("href")=="ImmiRelay.zip"
+ assert not errors,errors
+ print('Hosted fixture passed. No unexpected requests or editable case fields.')

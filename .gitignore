@@ -1,0 +1,9 @@
+*.immirelay
+*.log
+*.pdf
+*.env
+*.zip
+!docs/ImmiRelay.zip
+*.png
+__pycache__/
+tests/test-results.json

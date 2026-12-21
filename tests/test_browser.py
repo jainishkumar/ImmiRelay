@@ -36,7 +36,7 @@ with sync_playwright() as p:
  page.screenshot(path=str(ROOT/'tests/desktop-review.png'));context.close();browser.close()
  # Check real installed unpacked extension; Chrome extension runs in Chromium headless new.
  prof=tempfile.mkdtemp();ext=str(ROOT/'extension')
- cx=p.chromium.launch_persistent_context(prof,executable_path=__import__('os').getenv('CHROME','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext])
+ cx=p.chromium.launch_persistent_context(prof,executable_path=__import__('os').getenv('CHROME','/usr/bin/chromium'),headless=True,ignore_default_args=['--disable-extensions'],args=['--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext])
  worker=cx.service_workers[0] if cx.service_workers else cx.wait_for_event('serviceworker',timeout=15000);eid=worker.url.split('/')[2]
  sp=cx.new_page();sp.goto('chrome-extension://'+eid+'/sidepanel.html');sp.wait_for_selector('h1');assert sp.locator('h1').inner_text()=='Filing assistant'
  sp.get_by_role('button',name='Open case').click();sp.locator('#casefile').set_input_files(str(fn));sp.locator('#password').fill('Demo-password-2026');sp.get_by_role('button',name='Decrypt & open').click();sp.get_by_text('Encrypted case opened').wait_for();assert sp.locator('[data-copy="Morgan"]').count()>=1

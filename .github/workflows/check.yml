@@ -1,0 +1,35 @@
+name: Portal Copilot browser check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'extension/**'
+      - 'web/**'
+      - 'tests/**'
+      - '.github/workflows/check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: copilot-check
+  cancel-in-progress: true
+jobs:
+  browser:
+    timeout-minutes: 8
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python3 -m venv /tmp/ir-check
+          source /tmp/ir-check/bin/activate
+          pip install playwright==1.56.0 PyMuPDF==1.26.5
+          playwright install chromium --no-shell
+          export CHROME=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start();print(p.chromium.executable_path);p.stop()')
+          node tests/test_core.cjs
+          python tests/hosted.py
+          python matrix.py
+          python tests/test_browser.py

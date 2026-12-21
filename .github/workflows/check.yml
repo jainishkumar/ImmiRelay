@@ -34,3 +34,11 @@ jobs:
           python tests/guard.py
           python matrix.py
           python tests/test_browser.py
+          python tests/release.py
+      - name: Save fictional test recording
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImmiRelay-practice-run
+          path: practice-run.webm
+          retention-days: 7
+          if-no-files-found: error

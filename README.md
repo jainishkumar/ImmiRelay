@@ -12,6 +12,10 @@ The website uses a read-only fictional case. For editable intake, local case enc
 
 ## Portal Copilot
 
+<img src="docs/portal-copilot.svg" alt="Portal Copilot toolbar icon" width="64">
+
+Look for a white P and mint check mark on a navy square in the Extensions menu. The Chrome listing reads **ImmiRelay | Portal Copilot**. Reload the unpacked extension after replacing its files.
+
 The extension folder contains a developer build for practice. Review it first. In a dedicated Chrome test profile, go to chrome://extensions, enable Developer mode, select Load unpacked and choose extension. Pin the extension and click its icon. For the packaged build, [download Portal Copilot](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip) and extract it first. Review [permissions and limitations](SECURITY.md). Use Demo or import an encrypted fictional case. Confirm the correct person before copying. Test only against practice fields. Remove the extension and disable Developer mode after testing.
 
 ## Build and verify

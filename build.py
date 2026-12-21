@@ -18,5 +18,5 @@ for name in ['schema.js','core.js','app.js','style.css']:
 
 with ZipFile('docs/Portal-Copilot.zip','w') as z:
  for file in sorted(Path('extension').iterdir()):
-  if file.is_file() and file.suffix in {'.html','.css','.js','.json'}:
+  if file.is_file() and file.suffix in {'.html','.css','.js','.json','.png'}:
    z.writestr(ZipInfo('Portal-Copilot/'+file.name),file.read_bytes(),compress_type=ZIP_DEFLATED)

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ImmiRelay | Portal Copilot",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Review practice answers locally. Optional one-tab form compatibility check. No live entry in this preview.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -11,7 +11,14 @@
     "scripting"
   ],
   "action": {
-    "default_title": "Open ImmiRelay"
+    "default_title": "ImmiRelay | Portal Copilot",
+    "default_icon": {
+      "16": "copilot-16.png",
+      "24": "copilot-24.png",
+      "32": "copilot-32.png",
+      "48": "copilot-48.png",
+      "128": "copilot-128.png"
+    }
   },
   "side_panel": {
     "default_path": "sidepanel.html"
@@ -21,5 +28,12 @@
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  },
+  "icons": {
+    "16": "copilot-16.png",
+    "24": "copilot-24.png",
+    "32": "copilot-32.png",
+    "48": "copilot-48.png",
+    "128": "copilot-128.png"
   }
 }

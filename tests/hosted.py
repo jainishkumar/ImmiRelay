@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  errors=[]
  def route(r):
   u=r.request.url
-  if u in [base,base+'portal-copilot.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
+  if u in [base,base+'portal-copilot.svg',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
    return r.fulfill(path=str(Path('docs')/(u[len(base):] or 'index.html')))
   errors.append(u);r.abort()
  page.route('**/*',route)

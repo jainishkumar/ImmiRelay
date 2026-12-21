@@ -1,4 +1,7 @@
-# ImmiRelay
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="brand/ImmiRelay-Reverse.svg">
+<img src="brand/ImmiRelay-Primary.svg" width="330" alt="ImmiRelay">
+</picture>
 
 [Open the free RCIC training site](https://jainishkumar.github.io/ImmiRelay/) · [Download the offline tool](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip)
 
@@ -14,7 +17,7 @@ The website uses a read-only fictional case. For editable intake, local case enc
 
 <img src="docs/portal-copilot.svg" alt="Portal Copilot toolbar icon" width="64">
 
-Look for a white P and mint check mark on a navy square in the Extensions menu. The Chrome listing reads **ImmiRelay | Portal Copilot**. Reload the unpacked extension after replacing its files.
+Look for a mint R with a white forward arrow on navy in the Extensions menu. The Chrome listing reads **ImmiRelay | Portal Copilot**. Reload the unpacked extension after replacing its files.
 
 The extension folder contains a developer build for practice. Review it first. In a dedicated Chrome test profile, go to chrome://extensions, enable Developer mode, select Load unpacked and choose extension. Pin the extension and click its icon. For the packaged build, [download Portal Copilot](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip) and extract it first. Review [permissions and limitations](SECURITY.md). Use Demo or import an encrypted fictional case. Confirm the correct person before copying. Test only against practice fields. Remove the extension and disable Developer mode after testing.
 

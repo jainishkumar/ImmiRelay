@@ -21,6 +21,10 @@ function attachCopilot(principal, allowWrite) {
    const tab=await target();
    const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:inspectPrincipal,args:[null]});
    if(!root.isConnected)return;
+   if(frame?.result?.profile){
+    output.textContent='Profile detected · read only. '+frame.result.profile.join(' · ')+'. Check the date format manually. No answers were transferred.';
+    return;
+   }
    if(!frame?.documentId||!frame?.result?.fields){output.textContent=frame?.result?.error||'No supported form.';return}
    const fields=frame.result.fields;
    const rows=IR.match(fields,principal);

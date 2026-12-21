@@ -80,6 +80,9 @@ with TemporaryDirectory() as work, sync_playwright() as playwright:
     assert not page.locator('[data-copy="Morgan"]').count()
     assert not errors,errors
     recording=page.video
+    page.close()
+    recording=Path(recording.path())
     cx.close()
-    recording.save_as(str(root/'practice-run.webm'))
+    assert recording.stat().st_size>50000
+    (root/'practice-run.webm').write_bytes(recording.read_bytes())
     print('PASS downloaded ZIP to installed Portal Copilot, copy, approval, layout change, blank unknown, clear. No live site touched.')

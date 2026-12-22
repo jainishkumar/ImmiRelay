@@ -1,4 +1,4 @@
-ImmiRelay 0.4.1  |  Non-Express Entry PR Portal intake for RCICs
+ImmiRelay 0.5.0 by Flownex  |  Non-Express Entry PR Portal intake for RCICs
 https://jainishkumar.github.io/ImmiRelay/
 
 Open ImmiRelay.html from the extracted folder in desktop Chrome or Edge.

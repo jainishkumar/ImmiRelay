@@ -101,6 +101,33 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
                 assert result.get('verified') and result['count']==n,result
             verify(page)
             print('PASS installed Chrome action, temporary access, isolated-script entry and read-back for',role,'offline test layout.',flush=True)
+            # Repeat through the bundled sidepanel.html controls. It is loaded as an
+            # extension tab for Playwright while the intended specimen stays active.
+            # No calls to the inspector or Chrome API are made by this second check.
+            page.reload()
+            page.bring_to_front()
+            assert not page.locator('#surname').input_value()
+            proof=root/'setup-captures'
+            proof.mkdir(exist_ok=True)
+            for n in (13,1):
+                panel.get_by_role('button',name='Check active form').click(timeout=6000)
+                try:
+                    panel.locator('#authorizeEntry').wait_for(state='attached',timeout=5500)
+                except Exception:
+                    print('Side panel check status',panel.locator('#portalControls output').inner_text()[:130],flush=True)
+                    raise
+                assert panel.locator('[data-entry]').count()==n
+                button=panel.locator('#portalControls .entry button')
+                assert button.is_disabled()
+                panel.locator('#authorizeEntry').check()
+                assert button.is_enabled()
+                button.click()
+                panel.get_by_text(f'{n} of {n} read back.',exact=False).first.wait_for(state='attached',timeout=5500)
+                print('Verified packaged UI',role,n,'of',n,'read back',flush=True)
+                if n==1:
+                    panel.locator('#portalControls').screenshot(path=proof/f'{role}-local-ui.png')
+            verify(page)
+            print('PASS encrypted handoff to packaged check, approval, two fills and read-back',role,flush=True)
             page.close()
     finally:
         cx.close()

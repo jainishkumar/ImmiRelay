@@ -14,6 +14,8 @@ ImmiRelay brings client intake and file review together. Start a household file,
 
 [How it works](#how-it-works) · [Offline intake](#offline-intake) · [Portal Copilot](#portal-copilot) · [Coverage](#coverage) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
+**[Would you catch this gap in Schedule A?](https://jainishkumar.github.io/ImmiRelay/case-review.html)** Review Alex’s Non-Express Entry PNP intake in seven pages. See a client follow-up message, the dates ImmiRelay flags and a location mismatch that needs your judgment. [Download the PDF](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-RCIC-Carousel.pdf) or [save the PDF with all seven images](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-Carousel.zip).
+
 ## Which tool should I open?
 
 | Your goal | Start here | What you can do |

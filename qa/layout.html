@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src SCRIPT_HASH; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'">
+<title>ImmiRelay · PNP form tests</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f7f9;color:#102740;font:15px/1.48 system-ui,-apple-system,sans-serif}
+header{background:white;border-bottom:1px solid #dfe8ec}.wrap{width:min(1220px,94%);margin:auto}header .wrap,.flex{display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+header .wrap{padding:12px 0}header img{width:159px}small{font-size:12px;color:#456271}
+.kicker{color:#007563;letter-spacing:.09em;font-size:11.5px;font-weight:750;text-transform:uppercase}
+button,select{font:inherit;color:inherit;background:white;padding:10px 14px;border:1px solid #bdd0d9;border-radius:9px;cursor:pointer;max-width:100%}
+button{font-weight:690;font-size:14px}button:hover{border-color:#00765f;color:#006453}
+button:disabled{cursor:default;opacity:.64}.primary{background:#00765f;color:white;border-color:#00765f}.primary:hover{background:#005b4b;color:white}
+h1{font-size:clamp(26px,3.6vw,38px);line-height:1.15;letter-spacing:-.042em;margin:6px 0 10px}h2{font-size:21px;margin:0 0 8px;letter-spacing:-.02em}h3{font-size:14px;margin:0;color:#185345}p{margin:6px 0;color:#40576a}
+main{padding:25px 0 50px}.stats{display:grid;grid-template-columns:repeat(4,1fr);background:#112841;border-radius:15px;padding:20px 12px;color:white;margin:20px 0}.stats div{padding:0 18px;border-left:1px solid #31516b}.stats div:first-child{border:none}.stats b{display:block;color:#74efd1;font-size:29px;font-variant-numeric:tabular-nums}.stats small{color:#e2eef4}
+.layout{display:grid;grid-template-columns:minmax(226px,29%) 1fr;gap:17px;align-items:start}
+.card{border-radius:15px;border:1px solid #dbe7eb;background:white;padding:20px;min-width:0}.side{padding:15px}.side p{font-size:13px}
+#cases{display:grid;gap:6px;max-height:642px;overflow:auto;margin-top:10px;scrollbar-width:thin}.case{display:grid;grid-template-columns:26px 1fr;gap:7px;text-align:left;border-color:transparent;padding:11px 8px;align-items:start;font-size:13.5px}.case span{color:#547681;font-size:13px;font-variant-numeric:tabular-nums}
+.case small{grid-column:2;font-weight:450}.case[aria-pressed=true]{border-color:#40ab94;background:#e5f8f2}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.tabs button{padding:10px 9px;text-align:left;font-size:14px}.tabs small{display:block;font-size:12px;font-weight:500}
+.tabs button[aria-pressed=true]{background:#15354e;color:white;border-color:#15354e}.tabs [aria-pressed=true] small{color:#c6efe7}
+.note{background:#e3f7ef;color:#085d4a;border-radius:9px;padding:12px 15px;border-left:4px solid #00ad89;font-size:14px;margin:14px 0}.warn{background:#fff3d9;color:#6f4800;border-color:#eb9b13}
+#people{margin:9px 0;padding:8px;max-width:100%;font-size:14px}#personbox{display:flex;gap:10px;align-items:center;flex-wrap:wrap}#personbox label{font-weight:650}
+#dest{margin-top:9px;min-height:130px;max-height:450px;overflow:auto;scrollbar-width:thin;padding-right:5px}
+#dest section{border-top:1px solid #d3e5ec;padding:13px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}#dest h3{grid-column:1/-1}.entry{font-size:13px;color:#39566b;display:flex;flex-direction:column;justify-content:flex-end;overflow-wrap:anywhere}
+.entry input,.entry select,.entry textarea{padding:9px;border:1px solid #c6dcd9;background:#f6fbfb;border-radius:8px;margin-top:5px;opacity:1;width:100%;color:#132c40;-webkit-text-fill-color:#132c40;font:14px/1.35 system-ui;cursor:default}
+.entry textarea{resize:vertical} .entry.empty input,.entry.empty textarea,.entry.empty select{background:#fafafa;border-style:dashed}
+.meta{margin-top:15px;padding:12px 0;border-top:1px solid #d6e4e8;font-size:13px}#quick{display:none}
+details{margin-top:16px;background:white;padding:15px 20px;border-radius:10px}summary{cursor:pointer;font-weight:700}a{color:#007360}
+@media(max-width:830px){.layout{grid-template-columns:1fr}.side{display:none}#quick{display:block;width:100%;margin-bottom:12px}.stats{grid-template-columns:repeat(2,1fr);gap:10px;padding:12px 0}.stats div:nth-child(3){border:none}.stats b{font-size:23px}.stats div{padding:0 12px}.card{padding:15px}.tabs{grid-template-columns:repeat(2,1fr)}#dest section{grid-template-columns:1fr}header .wrap{gap:4px}header img{width:140px}.kicker{font-size:10.5px}#people{width:100%}}
+</style></head>
+<body><header><div class="wrap"><div class="flex"><img id="logo" alt="ImmiRelay"><small>Developed by Flownex</small></div><b class="kicker">Fictional data only · No connection to IRCC</b></div></header>
+<main class="wrap"><div class="flex"><div><div class="kicker">Non-Express Entry PNP · Portal Copilot</div>
+<h1>Household form tests</h1><p>Test ImmiRelay’s four form guides in local fields. No government draft is opened or changed.</p></div>
+<button class="primary" id="run">Run 36 cases</button></div>
+<div class="stats" id="stats" aria-live="polite"><div><b>36</b><small>Sample applications</small></div><div><b>4</b><small>Online form guides</small></div><div><b>12</b><small>Planned errors</small></div><div><b>0</b><small>Live filings</small></div></div>
+<select id="quick" aria-label="Choose a test case"></select>
+<div class="layout"><aside class="card side"><h2>Test cases</h2><p>Cases 25 to 36 contain deliberate errors.</p><div id="cases"></div></aside>
+<div class="card">
+<div class="flex"><div><div id="caption" class="kicker"></div><h2 id="title"></h2></div><button id="save">Get test file</button></div>
+<div id="verdict" class="note" role="status"></div><div class="tabs" id="tabs"></div>
+<div id="personbox"><label for="people">Review person</label><select id="people"></select></div>
+<div class="flex"><small id="details"></small><button id="place">Fill local fields</button></div>
+<div id="dest"></div>
+<div class="meta"><strong>Test file passphrase</strong> &nbsp; <code>ImmiRelay-Examples-2026</code>
+<p>The sample opens in ImmiRelay or Portal Copilot 0.5.0. It cannot enable live entry. Never reuse this public passphrase for client files.</p></div>
+</div></div>
+<details><summary>What does this check?</summary>
+<p>The same v0.5.0 intake and filing assistant generate answers for each person. A separate check compares each answer with its source and writes it to a local sample control. Empty source answers stay empty. Deliberate errors should trigger review. Counts refer to displayed answers, including repeated information across people and tables.</p>
+<p>The four views group the fields available in ImmiRelay. They do not reproduce every IRCC question or certify a complete application. For example, a separate family review may need names, spouse and parent details from other sections. For travel, review all applicable household members. The preview excludes PDF uploads, consent and signatures. The public extension supports review and copying only. No live autofill result is implied.</p>
+<p>See <a href="https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/non-express-entry/documents.html" target="_blank" rel="noopener noreferrer">IRCC’s Non-Express Entry PNP form list</a>.</p></details>
+</main><script>SCRIPT_CONTENT</script></body></html>

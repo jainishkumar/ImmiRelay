@@ -99,5 +99,5 @@
   }
   return report;
  }
- Object.assign(Q,{runCase,targetRows,compare,verifyCase});
+ Object.assign(Q,{runCase,targetRows,compare,verifyCase,control});
 })();

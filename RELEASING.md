@@ -22,3 +22,7 @@ Use the templates in `website/` and the single header and footer in `website/ren
 7. Publish that commit to GitHub and the Pages source together. Verify the public homepage, installation page, direct ZIP and guide after deployment. Compare each downloaded file with the checksums and confirm the extension version after extraction. Document any remaining deployment or verification gap.
 
 Rollback by publishing a reviewed prior release set together. Unpacked Chrome installations require a manual switch to the desired folder. Do not replace individual kit files in a user’s installed directory.
+
+## Confirm the live downloads
+
+[Verify published ImmiRelay files](https://github.com/jainishkumar/ImmiRelay/actions/workflows/public-downloads.yml) runs when public files change on main. It reads the public homepage, five other pages, wordmarks, ZIPs, guides and checksum file, then compares them with the checked-out commit. It never installs or runs the downloads. An outstanding difference is reported by filename. Inspect the Pages deployment and run the check again after any cache delay.

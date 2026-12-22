@@ -1,0 +1,26 @@
+name: Verify published ImmiRelay files
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'release/current.json'
+      - 'scripts/verify_pages.py'
+      - '.github/workflows/public-downloads.yml'
+permissions:
+  contents: read
+concurrency:
+  group: verify-immirelay-pages
+  cancel-in-progress: true
+jobs:
+  public-downloads:
+    if: github.repository == 'jainishkumar/ImmiRelay' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare the public site and downloads with the approved commit
+        run: python3 scripts/verify_pages.py

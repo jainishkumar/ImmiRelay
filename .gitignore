@@ -10,3 +10,6 @@ tests/test-results.json
 !docs/Portal-Copilot.zip
 *.webm
 !extension/copilot-*.png
+!docs/github-preview.png
+!brand/screens/*.png
+.venv/

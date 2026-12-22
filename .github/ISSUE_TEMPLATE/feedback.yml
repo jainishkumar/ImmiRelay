@@ -1,0 +1,19 @@
+name: Practice tool feedback
+description: Report a problem or suggest an improvement using fictional information only.
+body:
+  - type: markdown
+    attributes:
+      value: "Public issue. Never include real case information or credentials."
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which part?
+      options: [Website, Offline intake, Portal Copilot, Documentation]
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What did you try and what would you expect?
+      description: Include version, browser and steps with a fictional example.
+    validations:
+      required: true

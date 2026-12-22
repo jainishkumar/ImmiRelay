@@ -1,9 +1,12 @@
 <div align="center">
   <img src="brand/ImmiRelay-Primary.svg" width="390" alt="ImmiRelay">
+  <p>Developed by <strong>Flownex</strong></p>
   <p><strong>Non-Express Entry PR Portal intake · Free for RCICs and immigration teams</strong></p>
   <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/install.html">Installation guide</a> · <a href="https://jainishkumar.github.io/ImmiRelay/#videos">Watch demo and setup videos</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
+
+**Available today** · ImmiRelay supports preparation for the Canadian Non-Express Entry PR Portal only. The first tools are the offline intake and Portal Copilot for Chrome. Flownex plans to add more tools to ImmiRelay. Future features have no announced release date.
 
 **Which files?** Canadian permanent residence files prepared through the PR Portal outside Express Entry. The example follows a **Non-Express Entry Provincial Nominee Program (PNP)** household with a spouse. Express Entry profiles and electronic applications after an Express Entry invitation are outside scope. [Read the IRCC instructions for this pathway](https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/non-express-entry/apply.html).
 

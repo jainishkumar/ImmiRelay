@@ -220,7 +220,7 @@
   function intake() {
     let p = cur(),
       secs = p.role.startsWith('Dependent')
-        ? [S.child, ...(R.adultChild(p) ? S.adult.filter((s) => s.id !== 'identity') : [])]
+        ? [S.child, ...(R.adultChild(p) ? S.adult.filter((s) => !['identity', 'profile'].includes(s.id)) : [])]
         : R.applicableAdult(p, c);
     if (!secs.some((s) => s.id === section)) section = secs[0].id;
     let sec = secs.find((s) => s.id === section);
@@ -249,6 +249,9 @@
       '</h2><span class="mini">' +
       esc(sec.form) +
       '</span></div>' +
+      (sec.id === 'profile'
+        ? '<div class="banner">Optional for the principal applicant. Enter each mailing detail separately. Compare with Contact &amp; status before sharing. Copilot never guesses from a combined address or language note.</div>'
+        : '') +
       (sec.id === 'personal' || sec.id === 'addresses'
         ? '<div class="banner">Expected history starts: <strong>' +
           esc(R.historyStart(p.data.dob) || 'Enter date of birth first') +
@@ -450,7 +453,7 @@
         'Confirm the person, form and exact question before copying an answer. Keep example answers out of live files.',
       ) +
       (panel
-        ? '<div class="banner">Portal Copilot · Check the principal applicant and intended tab before continuing. No signatures or submission.<div id="portalControls"></div></div>'
+        ? '<div class="banner">Portal Copilot · Developed by Flownex<br>Non-Express Entry PR Portal · Select the principal applicant and IMM 0008. No signatures or submission.<div id="portalControls"></div></div>'
         : '') +
       selectPeople() +
       '<div class="card"><div class="grid"><div class="field"><label>Application form</label><select id="form">' +
@@ -616,7 +619,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.4.1<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.5.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +
@@ -682,7 +685,7 @@
         typeof attachCopilot === 'function'
       )
         attachCopilot(cur(), {
-          opened: caseLoaded,
+          opened: caseLoaded && c.handoff === 'answers',
           pnp: c.program === 'pnp',
           demo: !!c.demo || /^demo\b/i.test(c.label) || /^DEMO-/i.test(cur().data.passport || ''),
         });

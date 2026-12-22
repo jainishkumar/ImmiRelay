@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  page.route('**/*',lambda r:r.fulfill(status=200,body=doc,content_type='text/html; charset=utf-8'))
  def scan():return page.evaluate('('+fn+')(null)')
  def put(s,k='surname',value='Morgan',role=None):
-  return page.evaluate('a=>('+fn+')(a)',dict(token=s['token'],role=role or s['role'],key=k,value=value))
+  return page.evaluate('a=>('+fn+')(a)',dict(token=s['token'],role=role or s['role'],key=k,value=value,compare=dict(dob='1998-02-28',given='Alex')))
  fields=''.join('<div><label for="%s">%s</label><div><input id="%s" type="text" %s></div></div>'%(id,label,id,attrs) for id,label,attrs in [('name','Family name(s)','maxlength="12"'),('given','Given name(s)',''),('birth','Date of birth (YYYY/MM/DD)','placeholder="YYYY/MM/DD"')])
  profile='<h1>Your profile</h1><p>Principal applicant</p><fieldset>'+fields+'</fieldset>'
  base='<h1>IMM 0008</h1><fieldset><legend>Principal applicant</legend><label for="name">Family name *</label><input id="name" maxlength="20"><label for="unk">Declaration</label><input id="unk"></fieldset>'
@@ -28,6 +28,37 @@ with sync_playwright() as pw:
   assert 'Morgan' not in str(scan()) and '1998' not in str(scan())
   assert put(scan(),value='Unexpected').get('error')
   assert page.locator('#name').input_value()=='Morgan'
+  # Profile dates render a literal empty mask. Never accept partial entries.
+  doc=title+profile.replace('placeholder="YYYY/MM/DD"','placeholder="YYYY/MM/DD" value="____/__/__"')
+  page.goto(host+'/en/application/profile/fixture')
+  date=page.locator('#birth')
+  def date_entry(s):return next(f for f in s['fields'] if f['key']=='dob')
+  s=scan()
+  assert date_entry(s)['available'], 'The exact empty profile date mask should be available'
+  assert date.input_value()=='____/__/__'
+  date.fill('19__/__/__')
+  assert put(s,'dob','1998-02-28').get('error') and date.input_value()=='19__/__/__'
+  for existing in ('1998/0_/__','1998/02/2_','1998/02/28','____-__-__','____/__/__ ','YYYY/MM/DD'):
+   date.fill(existing)
+   s=scan()
+   assert not date_entry(s)['available']
+   assert put(s,'dob','1998-02-28').get('error') and date.input_value()==existing
+  date.fill('____/__/__')
+  page.locator('#name').fill('____/__/__')
+  assert not next(f for f in scan()['fields'] if f['key']=='surname')['available']
+  page.locator('#name').fill('')
+  assert put(scan(),'dob','1996-02-29')['verified']
+  assert date.input_value()=='1996/02/29'
+  assert not date_entry(scan())['available']
+  assert not page.locator('#name').input_value() and not page.locator('#given').input_value()
+  for restrict in ('readonly','disabled','aria-readonly="true"'):
+   doc=title+profile.replace('placeholder="YYYY/MM/DD"','placeholder="YYYY/MM/DD" value="____/__/__" '+restrict)
+   page.goto(host+'/en/application/profile/fixture')
+   assert not date_entry(scan())['available']
+  doc=title+'<h1>IMM 0008</h1><fieldset><legend>Principal applicant</legend>'+fields.replace('placeholder="YYYY/MM/DD"','placeholder="YYYY/MM/DD" value="____/__/__"')+'</fieldset>'
+  page.goto(host+'/en/application/fixture')
+  assert not date_entry(scan())['available']
+  print('PASS '+role+' profile only: exact empty date mask, partial and existing date protection, approval after rescan, leap day and disabled controls')
   doc=title+base;page.goto(host+'/en/application/fixture')
   s=scan();assert len(s['fields'])==1
   assert put(s)['verified'] and not page.locator('#unk').input_value()

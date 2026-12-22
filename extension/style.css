@@ -780,3 +780,10 @@ button:disabled {
   cursor: default;
   opacity: 0.58;
 }
+#portalControls .entry { display: grid; gap: 9px; min-width: 0; color: #0b273c; }
+#portalControls .entry small { display: block; font-size: 12px; line-height: 1.5; }
+#portalControls .entry label { margin: 0; padding: 9px; border: 1px solid #accbc9; border-radius: 8px; background: #fff; cursor: pointer; }
+#portalControls .entry bdi { white-space: pre-wrap; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
+#portalControls .entry .entry-confirm { font-size: 13px; background: #fff8e9; border-color: #d4b35f; line-height: 1.5; }
+#portalControls .entry button { width: 100%; white-space: normal; }
+#portalControls .entry summary { cursor: pointer; font-weight: 600; }

@@ -13,6 +13,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
   for role in ('applicant','representative'):
     title='My applications' if role=='applicant' else 'Your applications dashboard'
     markup=title+'<h1>Your profile</h1><p>Principal applicant</p><fieldset><label for="name">Family name(s)</label><input id="name"><label for="given">Given name(s)</label><input id="given"><label for="birth">Date of birth (YYYY/MM/DD)</label><input id="birth" placeholder="YYYY/MM/DD"></fieldset><section id="portalControls"></section>'
+    markup=markup.replace('placeholder="YYYY/MM/DD"','placeholder="YYYY/MM/DD" value="____/__/__"')
     for file,demo in [('docs/Portal-Copilot.zip',False),(private,True),(private,False)]:
       tab=browser.new_page()
       tab.set_default_timeout(3000)
@@ -33,21 +34,37 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
       scan=tab.get_by_text('Check active form')
       scan.click()
       tab.get_by_text(role+' role',exact=False).first.wait_for()
-      confirm=tab.locator('input[type=checkbox]')
+      assert tab.locator('#birth').input_value()=='____/__/__'
+      confirm=tab.locator('#authorizeEntry')
       if demo or file!=private:
         assert not confirm.count() and not tab.locator('#name').input_value()
       else:
-        action=tab.get_by_text('Review Family name(s)')
+        action=tab.locator('.entry button')
         assert action.is_disabled()
         confirm.check()
         tab.evaluate('window.whichTab=6')
         action.click()
         assert not tab.locator('#name').input_value()
-        scan.click();confirm.check();action.click()
-        tab.get_by_text('Value read back.',exact=False).first.wait_for()
+        scan.click();confirm.check()
+        tab.locator('[data-entry="given"]').uncheck()
+        assert action.is_disabled()
+        confirm.check();action.click()
+        tab.get_by_text('2 of 2 read back.',exact=False).first.wait_for()
         assert tab.locator('#name').input_value()=='Example'
         assert not tab.locator('#given').input_value()
-        assert not tab.locator('#birth').input_value()
+        assert tab.locator('#birth').input_value()=='1990/01/01'
+        scan.click();confirm.check()
+        assert not tab.locator('[data-entry="dob"]').count()
+        action.click()
+        tab.get_by_text('1 of 1 read back.',exact=False).first.wait_for()
+        assert tab.locator('#given').input_value()=='Test'
       tab.close()
-    print('PASS simulated '+role+' bridge. Public read-only, demo locked, switched tab blocked, one approved draft value.')
+    print('PASS simulated '+role+' bridge. Public read-only, demo locked, switched tab blocked, selected draft values only.')
   browser.close()
+
+# Run offline only. Install the exact packaged build in an isolated virtual
+# desktop on the repository's Linux runner, never on a connected user profile.
+from profile_entry import run
+run()
+if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
+  subprocess.run(['xvfb-run','-a',sys.executable,'tests/installed_entry.py'],check=True)

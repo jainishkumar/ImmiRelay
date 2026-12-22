@@ -1,5 +1,5 @@
 // The public ZIP can inspect supported layouts only. The operator acceptance
-// package adds a supervised single-field action and has a different name.
+// package adds a supervised selected-field entry and has a different name.
 const DRAFT_VERIFICATION = false;
 function attachCopilot(principal, context) {
   const root = document.getElementById('portalControls');
@@ -21,7 +21,7 @@ function attachCopilot(principal, context) {
   add(
     root,
     'small',
-    'Click the toolbar icon on the intended tab. The check reads identity labels, formats and blank status locally.',
+    'Open the extension on the intended tab with the icon or Ctrl+Shift+Y (Mac ⌘⇧Y). Review matching blanks. Existing names, birth dates and mailing country are compared locally before entry.',
   );
   const scan = add(root, 'button', 'Check active form', 'btn primary small');
   const out = add(root, 'output', '');
@@ -61,79 +61,99 @@ function attachCopilot(principal, context) {
       }
       const { kind, role, fields, token } = result;
       add(out, 'div', kind + ' · ' + role + ' role · ' + fields.length + ' recognized');
-      for (const f of fields)
-        add(out, 'div', f.name + ' · ' + f.format + ' · ' + (f.available ? 'blank' : 'skip'));
-      if (!DRAFT_VERIFICATION || !context.opened || !context.pnp || context.demo || role === 'unknown') {
-        add(out, 'div', 'Read only. No answers transferred.');
+      const enabled = DRAFT_VERIFICATION && context.opened && context.pnp && !context.demo && role !== 'unknown';
+      if (!enabled) {
+        for (const f of fields)
+          add(out, 'div', f.name + ' · ' + f.format + ' · ' + (f.available ? 'blank' : 'skip'));
+        add(out,'div',!DRAFT_VERIFICATION ? 'Read only. No answers transferred.'
+          : context.demo ? 'Example data is blocked.' : role === 'unknown' ?
+          'Account role unclear. Review manually.' :
+          'Open a PNP file exported with Share answers. Full backups and other programs stay read only.');
         return;
       }
-      const ready = fields.filter(
-        (f) =>
-          f.available && ['surname', 'given', 'dob'].includes(f.key) && principal.data[f.key]?.trim(),
-      );
-      if (!ready.length) return;
-      const actions = add(out, 'div', '');
-      const label = add(actions, 'label', '');
-      const approved = add(label, 'input', '');
+      const actions = add(out, 'div', '', 'entry');
+      add(actions,'strong','Principal applicant · ' + IR.personName(principal));
+      add(actions,'small','Confirm the intended file and each answer. Uncheck any value you want to leave out.');
+      const choices = [];
+      const skipped = [];
+      for (const f of fields) {
+        const value = principal.data[f.key];
+        if (!f.available || typeof value !== 'string' || !value.trim()) {
+          skipped.push(f.name + (!f.available ? ' · already set or unavailable' : ' · no separate answer'));
+          continue;
+        }
+        const row = add(actions,'label','');
+        const box = add(row,'input','');
+        box.type = 'checkbox';
+        box.dataset.entry = f.key;
+        box.checked = true;
+        const pair = add(row,'span','');
+        add(pair,'small', f.name + ' · ' + f.format + ' · blank');
+        add(pair,'bdi',f.format === 'YYYY/MM/DD' ? value.replaceAll('-', '/') : value);
+        choices.push({key:f.key, value, box});
+      }
+      if (skipped.length) {
+        const more=add(actions,'details','');
+        add(more,'summary',skipped.length+' skipped');
+        for (const line of skipped) add(more,'small',line);
+      }
+      if (!choices.length) {
+        add(actions,'div','No eligible blank fields with separate answers. Check the draft manually.');
+        return;
+      }
+      const approvals = add(actions,'label','', 'entry-confirm');
+      const approved = add(approvals,'input','');
       approved.type = 'checkbox';
-      add(
-        label,
-        'span',
-        'I have authorization for this test draft. I verified the account, file, applicant and permission to enter data. The portal may save changes.',
-      );
+      approved.id = 'authorizeEntry';
+      add(approvals,'span','I verified the role, file, person and selected answers. I am authorized to enter these details in this test draft. IRCC may save changes automatically.');
+      const apply = add(actions,'button','', 'btn primary small');
+      const selected = () => choices.filter(({box}) => box.checked).map(({key,value}) => ({key,value}));
+      function refresh() {
+        const n=selected().length;
+        apply.disabled=!approved.checked || n===0;
+        apply.textContent='Fill '+n+' selected field'+(n===1?'':'s');
+      }
+      for (const {box} of choices) box.onchange = () => {approved.checked=false; refresh();};
+      approved.onchange = refresh;
+      refresh();
+      add(actions,'small','Check expires in 45 seconds. A new check is needed for any additional entry.');
       const expire = setTimeout(() => {
         if (actions.isConnected) out.textContent = 'Check expired. Scan the intended tab again.';
-      }, 45000);
-      for (const f of ready) {
-        const action = add(actions, 'button', 'Review ' + f.name, 'btn small');
-        action.disabled = true;
-        approved.addEventListener('change', () => (action.disabled = !approved.checked));
-        action.onclick = async (ev) => {
-          if (!ev.isTrusted || !approved.checked || !actions.isConnected) return;
-          clearTimeout(expire);
-          out.replaceChildren();
-          const value = principal.data[f.key];
-          const shown = f.format === 'YYYY/MM/DD' ? value.replaceAll('-', '/') : value;
-          if (
-            !confirm(
-              'Authorized test draft only · ' +
-                role +
-                ' · ' +
-                kind +
-                '\nPrincipal applicant: ' +
-                IR.personName(principal) +
-                '\n' +
-                f.name +
-                ' → ' +
-                shown +
-                '\n\nFill only this blank field? It may be saved automatically.',
-            )
-          )
-            return;
-          scan.disabled = true;
-          try {
-            const current = await target();
-            if (current.id !== tab.id || current.url !== tab.url || !root.isConnected) throw Error();
-            const [res] = await chrome.scripting.executeScript({
-              target: { tabId: tab.id, documentIds: [frame.documentId] },
-              func: inspectPrincipal,
-              args: [{ token, key: f.key, value, role }],
-            });
-            out.textContent = res?.result?.verified
-              ? 'Value read back. Verify visually. Saving was not checked.'
-              : res?.result?.error || 'Could not verify. Inspect the draft manually before continuing.';
-          } catch {
-            out.textContent =
-              'Check the destination manually. Do not retry until you have checked its value.';
-          } finally {
-            scan.disabled = false;
-          }
-        };
-      }
-    } catch {
-      fail();
-    } finally {
-      scan.disabled = false;
-    }
+      },45000);
+      apply.onclick = async (ev) => {
+        if (!ev.isTrusted || !approved.checked || !actions.isConnected || apply.disabled) return;
+        const batch=selected();
+        if (!batch.length) return;
+        clearTimeout(expire);
+        const needsAddress = batch.some((a) => a.key.startsWith('mail_') || a.key === 'res_same');
+        const compare = {};
+        for (const f of fields) {
+          if (f.compare && ['surname','given','dob',...(needsAddress ? ['mail_country'] : [])].includes(f.key))
+            compare[f.key]=principal.data[f.key] || '';
+        }
+        out.textContent='Checking the destination again…';
+        scan.disabled=true;
+        try {
+          const current = await target();
+          if (current.id !== tab.id || current.url !== tab.url || !root.isConnected) throw Error();
+          const [res] = await chrome.scripting.executeScript({
+            target:{tabId:tab.id,documentIds:[frame.documentId]},
+            func: inspectPrincipal, args:[{token,batch,role,compare}],
+          });
+          const r = res?.result;
+          if (r?.error) out.textContent = r.error;
+          else if (r?.verified) {
+            out.textContent=r.count+' of '+r.selected+' read back. Check the values on screen. Saving was not checked.' +
+              (batch.some((a) => a.key==='mail_country') ? ' Scan again for the province or state.' : '') +
+              (batch.some((a) => a.key==='res_same' && a.value==='No') ? ' Enter the separate residential address manually.' : '');
+          } else if (Number.isInteger(r?.attempted)) {
+            out.textContent='Stopped. '+r.count+' verified after '+r.attempted+' attempts out of '+r.selected+
+              ' selected. Inspect every field before continuing. Changes may remain.';
+          } else throw Error();
+        } catch {
+          out.textContent='The intended tab could not be confirmed. Inspect it manually before retrying.';
+        } finally { scan.disabled=false; }
+      };
+    } catch { fail(); } finally { scan.disabled=false; }
   };
 }

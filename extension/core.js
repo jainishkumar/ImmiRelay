@@ -75,7 +75,7 @@
   function applicableAdult(p, c) {
     return c.program === 'prcard'
       ? S.adult.filter((x) => ['identity', 'contact', 'travel'].includes(x.id))
-      : S.adult;
+      : S.adult.filter((s) => s.id !== 'profile' || (p === c.adults[0] && c.program === 'pnp'));
   }
   function adultChild(p) {
     if (!p.data.dob) return false;
@@ -180,7 +180,7 @@
       if (adultChild(p))
         validate(
           p,
-          S.adult.filter((s) => !['identity'].includes(s.id)),
+          S.adult.filter((s) => !['identity', 'profile'].includes(s.id)),
         );
     }
     return { items: out, total, done, percent: total ? Math.round((done / total) * 100) : 0 };
@@ -490,7 +490,7 @@
   function guide(c, form, personId) {
     const p = [...c.adults, ...c.children].find((x) => x.id === personId) || c.adults[0];
     const sections = p.role.startsWith('Dependent')
-      ? [S.child, ...(adultChild(p) ? S.adult.filter((s) => s.id !== 'identity') : [])]
+      ? [S.child, ...(adultChild(p) ? S.adult.filter((s) => !['identity', 'profile'].includes(s.id)) : [])]
       : applicableAdult(p, c);
     let out = [];
     for (const s of sections) {

@@ -1,5 +1,12 @@
 # Change log
 
+## 0.5.0 — 2026-12-22
+
+- Credited Flownex as the developer of ImmiRelay and clarified the Non-Express Entry PR Portal scope.
+- Fixed action activation in Chrome. An optional shortcut opens Portal Copilot with temporary access to the intended tab.
+- Added optional, separate PNP principal applicant profile fields and better identification of the English profile date mask.
+- Kept the public extension in review mode. A separate authorized test build checks selected blank fields in two locally supplied layouts. Live IRCC entry and an independent audit remain unverified.
+
 ## 0.4.1 — 2026-12-22
 
 - Put the offline RCIC intake and encrypted reviewer handoff first.

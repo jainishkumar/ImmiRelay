@@ -1,6 +1,6 @@
 # Portal Copilot 0.5.0 · supervised entry candidate
 
-Developed by Flownex for ImmiRelay. The public release links still point to the read-only product. This branch is for testing an English, Non-Express Entry PNP principal applicant draft. It does not verify government authorization, a saved application or an independent privacy review.
+Developed by Flownex for ImmiRelay. The public release links still point to the read-only product. The operator edition is for testing an English, Non-Express Entry PNP principal applicant draft. It does not verify government authorization, a saved application or an independent privacy review.
 
 ## Rebuild
 

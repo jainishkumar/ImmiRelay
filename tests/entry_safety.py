@@ -110,6 +110,12 @@ def test():
     tab.wait_for_function('requests.length>=2')
     assert tab.evaluate('requests.every(v=>!v.includes("Canopy")&&!v.includes("1988")&&!v.includes("Example"))')
     assert fill.is_enabled()
+    tab.locator('#cpAllFields').uncheck()
+    assert not approve.is_checked() and not tab.locator('[data-entry]:checked').count()
+    tab.locator('[data-entry="given"]').check()
+    assert tab.locator('#cpAllFields').evaluate('e=>e.indeterminate') and fill.is_disabled()
+    approve.check()
+    assert fill.inner_text()=='Fill 1 selected field'
     tab.locator('#given').evaluate("el=>el.replaceWith(el.cloneNode())")
     tab.get_by_text('Approval cleared.',exact=False).wait_for()
     assert not fill.count() and report()['outcome']=='changed'

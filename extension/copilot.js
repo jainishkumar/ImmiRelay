@@ -158,6 +158,19 @@ function attachCopilot(principal, context) {
         if(!groups.has(key))groups.set(key,[]);
         groups.get(key).push({f,value});
       }
+      let allFields;
+      if(!rows && (groups.get('identity')?.length||0)>1) {
+        const label=add(actions,'label','','cp-row-title');
+        allFields=add(label,'input','');
+        allFields.id='cpAllFields';
+        allFields.type='checkbox';
+        add(label,'strong','Select all eligible fields');
+        allFields.onchange=()=>{
+          for(const {box} of choices) box.checked=allFields.checked;
+          reset();
+        };
+        add(actions,'small','For a one-field check, clear this box and select one verified answer below.');
+      }
       for(const [id,group] of groups) {
         const active=group.length<=capacity;
         if(active)capacity-=group.length;
@@ -217,6 +230,10 @@ function attachCopilot(principal, context) {
       const selected=()=>choices.filter(x=>x.box.checked).map(({key,value})=>({key,value}));
       function refresh(){
         const n=selected().length;
+        if(allFields) {
+          allFields.checked=n===choices.length;
+          allFields.indeterminate=n>0&&n<choices.length;
+        }
         const wrong=pick && pick.value!==person;
         notice.textContent=wrong?(pick.value?'Person mismatch. Check the selected household member and portal section.':'Select the person to enable approval.'):'';
         approved.disabled=!!wrong||n===0||n>100;

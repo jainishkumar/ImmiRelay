@@ -30,6 +30,13 @@
     while (c.children.length < count)
       c.children.push({ id: id(), role: 'Dependent ' + (c.children.length + 1), data: {}, rows: {} });
     c.children = c.children.slice(0, count);
+    if(program!=='pnp') delete c.collection;
+    else {
+      const valid=new Set(pnpPlan(c,true).map(x=>x.key));
+      for(const records of [c.documents,c.collection?.status]) {
+        for(const key of Object.keys(records||{})) if(key.startsWith('pnp-')&&!valid.has(key)) delete records[key];
+      }
+    }
     return c;
   }
   function personName(p) {
@@ -193,7 +200,79 @@
       ...new Set([...list, ...(S.programs.find((p) => p.id === c.program)?.modules || []), 'extra']),
     ];
   }
+  // Only the Non-Express Entry PNP intake uses this plan. Keep case-specific
+  // readiness separate from staff receipt. Key by UUID, never by display name.
+  const extras = {
+    employment: 'Job offer, current employer letter and recent pay statements',
+    education: 'Canadian education credentials and transcripts',
+    language: 'Language test report, if available',
+    assessment: 'Canadian notice of assessment for the year requested',
+    medical: 'Medical information sheet if an exam was already completed',
+  };
+  const conditions = {
+    translation: 'Does anyone have records outside English or French?',
+    registry: 'Does your country issue a family or household register that applies to you?',
+    changed: 'Has anyone legally changed a name or date of birth?',
+    receipt: 'Did you pay the application fees yourself?',
+  };
+  const readyStates = ['To check', 'I have it', 'Requested', 'I need help', 'Does not apply'];
+  function pnpPlan(c, all = false) {
+    const items = [], prefs = c.collection || {}, info = prefs.conditions || {};
+    let owner = 'family', group = 'Household', person = '';
+    function add(id, label, kind = 'Collect', include) {
+      if (all || arguments.length<4 || include) items.push({key:'pnp-' + owner + '-' + id, group, person, label, kind});
+    };
+    const union = c.marital;
+    add('nomination', 'Provincial or territorial nomination confirmation or approval letter');
+    add('marriage','Marriage certificate for the current marriage', 'Collect', ['Married','Separated'].includes(union));
+    add('cohabit','Joint records showing at least 12 consecutive months of living together, such as a lease or joint statements','Collect', union === 'Common-law');
+    add('separated','Separation records or court orders, if available','Confirm with firm', union === 'Separated');
+    add('prior','Previous marriage certificates and final divorce or annulment records, where applicable','Confirm with firm',
+        ['Divorced','Annulled'].includes(union) || c.adults.some(p=>p.data.prior_relationship && !/^(no|none|n\/a)$/i.test(p.data.prior_relationship.trim())) || !!c.modules.relationship_core?.rows.previous?.length);
+    add('death','Death certificate of a former spouse or partner, if applicable','Confirm with firm',
+        union === 'Widowed' || c.adults.some(p=>/deceas|death|widow/i.test(p.data.prior_relationship||'')) || !!c.modules.relationship_core?.rows.previous?.some(r=>/deceas|death/i.test(r.reason)));
+    for (const [id,label] of Object.entries({
+      changed:'Legal records for each name or date of birth change',
+      registry:'Family or household register, if applicable',
+      translation:'For each affected record, provide the English or French translation and a certified copy of the original. Check translator affidavit requirements with your consultant.',
+      receipt:'Fee receipt showing the amount you paid, if you paid directly',
+    })) add(id,label,info[id]==='Yes'?'Collect':'Confirm with firm',info[id]!=='No');
+    add('name','Evidence explaining differences across identity documents','Confirm with firm',
+      info.changed!=='Yes' && c.adults.some(p=>p.data.aliases && !/^(none|no|n\/a)$/i.test(p.data.aliases.trim())));
+    for (const p of [...c.adults, ...c.children]) {
+      owner=p.id;group=p.role;person=personName(p);
+      const child=c.children.includes(p), minor=child && !adultChild(p);
+      add('passport','Passport or travel document pages with number, issue and expiry dates, photo, birth details and any amendments');
+      add('birth',child?'Birth certificate naming the parents':'Birth certificate');
+      add('photo','PR photo taken within 12 months of filing, including for non-accompanying family. Keep the photographer details and date.');
+      add('visa','Visa or status document if living outside the country of citizenship','Confirm with firm');
+      add('identity','National identity document, where applicable','Confirm with firm',!child && p.data.national_id!=='No');
+      add('police','Police certificates for applicable countries since age 18. Confirm countries, issue dates and timing before ordering.','Confirm with firm',!minor || !p.data.dob);
+      add('custody','Custody and permission to leave the court jurisdiction for a minor child','Confirm with firm',minor);
+      add('consent','If the other parent stays behind, obtain signed consent and a copy of their photo ID showing their signature. Check exceptions with the firm.','Confirm with firm',minor && p.data.accompanying!=='No');
+      add('adoption','Legal adoption order or adoption papers if adopted','Confirm with firm',child && (/adopt/i.test(p.data.relationship||'') || !p.data.relationship || !!c.modules.custody?.data.adoption_details_country_date_final_order_authority_consent_and_any_ongoing_proceedings));
+      add('dependency','Evidence of continued dependency, such as support records or school records, if requested for your circumstances','Confirm with firm',child && (!minor || !p.data.dob));
+      for (const [id,label] of Object.entries(extras))
+        add(id,label,'Firm request', (prefs.requests || []).includes(id) && (p===c.adults[0] || id==='medical'));
+    }
+    return items;
+  }
   function checklist(c) {
+    if(c.program==='pnp') return pnpPlan(c);
+    return oldChecklist(c);
+  }
+  function validateCollection(c) {
+    const plan = c.collection;
+    keys(plan,['conditions','requests','status']);
+    keys(plan.conditions,Object.keys(conditions));
+    check(Object.values(plan.conditions).every(v=>['Yes','No','Unsure',''].includes(v)));
+    check(Array.isArray(plan.requests) && plan.requests.length<=Object.keys(extras).length &&
+      plan.requests.every(k=>typeof k==='string' && Object.hasOwn(extras,k)) &&
+      new Set(plan.requests).size===plan.requests.length);
+    keys(plan.status,pnpPlan(c,true).map(x=>x.key));
+    check(Object.values(plan.status).every(s=>readyStates.includes(s)));
+  }
+  function oldChecklist(c) {
     let p = S.programs.find((x) => x.id === c.program);
     let ids = c.program === 'prcard' ? ['107'] : ['102', ...(p?.checks || []).map(String)];
     return ids.flatMap((i) =>
@@ -267,6 +346,7 @@
       'adults',
       'modules',
       'documents',
+      'collection',
       'attachments',
       'demo',
       'handoff',
@@ -351,10 +431,14 @@
       keys(m, ['data', 'rows']);
       entry(m, [S.modules[id]]);
     }
-    keys(
-      c.documents,
-      checklist(c).map((x) => x.key),
-    );
+    if (c.collection!==undefined) {
+      check(c.program==='pnp' && !c.handoff);
+      validateCollection(c);
+    }
+    // Retain old full-backup keys without treating them as verified new items.
+    const allowed = oldChecklist(c).map(x=>x.key);
+    if(c.program==='pnp') allowed.push(...pnpPlan(c,true).map(x=>x.key));
+    keys(c.documents,allowed);
     check(
       Object.values(c.documents).every((s) =>
         ['Not reviewed', 'Received', 'Missing', 'Not applicable'].includes(s),
@@ -383,7 +467,8 @@
     return c;
   }
   function handoff(c) {
-    return { ...c, handoff: 'answers', label: 'Reviewer copy', documents: {}, attachments: [] };
+    const {collection, ...answers}=c;
+    return { ...answers, handoff: 'answers', label: 'Reviewer copy', documents: {}, attachments: [] };
   }
   async function seal(c, password) {
     if (typeof password !== 'string' || password.trim().length < 12 || password.length > 256)
@@ -672,7 +757,7 @@
     adultChild,
     applicableAdult,
     moduleList,
-    checklist,
+    checklist, conditions, extras, readyStates,
     seal,
     unseal,
     guide,

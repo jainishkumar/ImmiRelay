@@ -1,5 +1,13 @@
 # Change log
 
+## 0.8.0 · Client invitations and encrypted returns · 23 December 2026
+
+- [Download the complete ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip) and [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0-Field-Guide.pdf).
+- Create a local firm workspace, verify an encrypted backup, restore with a recovery code and sign reusable English Non-Express Entry PNP invitations. Choose the public preview, a firm HTTPS page or a standalone offline file.
+- Clients can resume private drafts, download a tailored household PDF and return encrypted answers. Client progress and professional document review remain separate. The new checklist retains legacy full-case data but does not automatically map old review marks into new document categories.
+- Export a separate encrypted file to the Chrome side panel after review. No additional permissions. Existing password-protected cases remain readable. The four-form entry scope is unchanged.
+- Added browser delivery tests, negative encryption tests and the invitation-to-extension flow. Review [automated check results](https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml) and [privacy limits](SECURITY.md). Live entry and independent assessment remain outstanding.
+
 ## 0.7.0 · supervised entry preview · 23 December 2026
 
 - [Download the kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0.zip) or the [field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0-Field-Guide.pdf). This release includes the previously tested extension, compatible offline intake v0.5.0, a checklist and 36 offline examples.

@@ -23,3 +23,7 @@ setup-captures/
 !docs/media/field-review.png
 !docs/media/side-panel.png
 !docs/media/intake-controls.png
+
+*.immikey
+*.immidraft
+*Client-Invitation*.html

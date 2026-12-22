@@ -26,3 +26,7 @@ Rollback by publishing a reviewed prior release set together. Unpacked Chrome in
 ## Confirm the live downloads
 
 [Verify published ImmiRelay files](https://github.com/jainishkumar/ImmiRelay/actions/workflows/public-downloads.yml) runs when public files change on main. It reads the public homepage, five other pages, wordmarks, ZIPs, guides and checksum file, then compares them with the checked-out commit. It never installs or runs the downloads. An outstanding difference is reported by filename. Inspect the Pages deployment and run the check again after any cache delay.
+
+## Client deployment
+
+Keep the versioned invitation page for each released intake under docs and inside the matching kit. In the next release update the pinned template path in web/workspace.js and the tests. Keep prior invitation pages available for existing signed links unless retired for security reasons. Never add invitations, returns, drafts, master keys, recovery codes or profiles to Git. Run the browser invitation suite, the key and household checks, the installed extension test and the published download check on each release.

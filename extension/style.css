@@ -816,3 +816,78 @@ button:disabled {
 #portalControls .cp-success {display:block; color:#07594c; padding:6px 0}
 #portalControls summary {cursor:pointer; font-weight:600; margin:5px 0}
 #portalControls .entry bdi {display:block}
+
+/* Account-free intake and local workspace */
+.inviteCall,.officeIdentity,.clientTools,.clientHead,.clientProgress,.returnRow {
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+.inviteCall,.navyCard.card {background:var(--nav);color:white;line-height:1.6}
+.inviteCall {padding:20px 24px;border-radius:15px;margin-bottom:26px}
+.inviteCall p {margin:4px 0 0;color:#d9e6ec;max-width:55ch}
+.inviteCall strong {font-size:18px}
+.navyCard .eyebrow {color:#6af0cc}
+.navyCard.card h2 {color:white}
+.officeIntro {display:grid;grid-template-columns:1.12fr 1fr;gap:18px;align-items:start}
+.officeIntro .field,.client .field {margin-bottom:8px}
+.officeIdentity {justify-content:start;overflow-wrap:anywhere}
+.officeIdentity button {margin-left:auto}
+.firmIcon {background:white;border-radius:5px;max-width:96px;max-height:54px}
+.returnRow .field {flex:1 1 260px}
+.returnRow {align-items:end}
+.tick,.mode {display:flex;align-items:flex-start;gap:10px;padding:12px 0;cursor:pointer;line-height:1.5}
+.tick input,.mode input {width:18px;height:18px;min-width:18px;margin:2px 0;accent-color:var(--teal)}
+.mode {display:block;padding:16px;color:var(--ink);border:1px solid var(--line);border-radius:12px;font-weight:700}
+.mode input {vertical-align:middle;margin-right:4px}
+.mode small {display:block;font-weight:400;font-size:13px;margin-top:6px}
+.mode:has(input:checked) {background:#e9faf4;border-color:var(--teal)}
+.secret {display:block;padding:14px;border:1px solid #9fcec4;background:#edf9f5;color:#064839;
+  font-size:16px;user-select:all;overflow-wrap:anywhere;border-radius:9px;margin:14px 0}
+#officeNote,#importNote,#clientNote,#draftNote {color:#973700;font-weight:600;padding-top:10px}
+#signedLink {width:100%;word-break:break-all;margin-bottom:10px}
+.client {font-size:15px;line-height:1.55;background:#f3f7f8}
+.clientHead {background:white;border-bottom:1px solid var(--line);padding:19px max(5%,calc(50vw - 490px));font-size:13px;color:var(--muted)}
+.clientHead img {width:174px;display:block}
+.clientBody {max-width:1020px;margin:0 auto;padding:26px 24px 60px}
+.clientBody.narrow {max-width:700px;margin:3vh auto}
+.narrow h1 {font-size:30px;margin-top:26px}
+.clientTools {margin-bottom:20px}
+.clientProgress {font-size:13px;color:#3c5465;gap:5px}
+.stages {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
+.stages button {background:white;color:var(--ink);padding:11px 14px;border:1px solid var(--line);border-radius:8px;flex:auto;font-weight:600}
+.stages button[aria-current] {background:var(--nav);color:white;border-color:var(--nav)}
+.stages button:disabled {color:#6d7d81;cursor:default}
+.client .card {overflow-wrap:anywhere}
+.client .rowline select {min-width:142px;max-width:175px;font-size:15px}
+.client .groupTitle {padding:12px;margin:18px 0 0;background:#edf8f6;color:#165a51;border-radius:8px}
+.kind {font-size:12px;color:#006853}
+.client .pill {white-space:normal;overflow-wrap:anywhere}
+.client h1 {overflow-wrap:anywhere}
+.client .field input:not([type=checkbox]),.client .field textarea,.client .field select {min-height:45px;font-size:16px}
+.client .pills{flex-wrap:wrap}
+.client .intro,.client .muted,.client .mini {color:#455b6b}
+.client .mini {font-size:13px}
+#readyFile,.client #draftBox {border-top:3px solid #00bc95;margin-top:15px;padding-top:12px}
+#readyFile .btn{margin:3px}
+.client [hidden],[hidden] {display:none!important}
+@media(max-width:760px) {
+  .officeIntro {grid-template-columns:1fr}
+  .clientBody{padding:16px 12px 46px}
+  .clientHead{gap:6px;padding:14px 16px}
+  .clientHead img{width:145px}
+  .client h1{font-size:26px;letter-spacing:-.6px}
+  .client .card{padding:17px}
+  .client .grid{grid-template-columns:minmax(0,1fr)}
+  .client .pills,.stages{gap:5px}
+  .stages button,.client .pill{padding:9px 8px;font-size:13px}
+  .client .rowline{display:block}
+  .client .rowline select{margin-top:9px;max-width:100%;width:100%}
+}
+.clientSection {display:none}
+@media (min-width:1050px) {
+  .deliveryModes {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:760px) {
+  .client .intakePills {display:none}
+  .clientSection {display:block}
+  .client .field input,.client .field select {min-width:0;width:100%}
+}

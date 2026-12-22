@@ -16,7 +16,7 @@ def check_archive(z):
     assert len(names)==len(set(names))==16 and not z.testzip()
     assert all(n.startswith('Portal-Copilot/') and '..' not in n for n in names)
     m=json.loads(z.read('Portal-Copilot/manifest.json'))
-    assert m['manifest_version']==3 and m['version']=='0.7.0'
+    assert m['manifest_version']==3 and m['version']=='0.8.0'
     assert set(m['permissions'])=={'scripting','activeTab','sidePanel','clipboardWrite'}
     assert not set(m).intersection({'host_permissions','optional_host_permissions','optional_permissions',
         'externally_connectable','content_scripts','web_accessible_resources','update_url'})

@@ -8,8 +8,9 @@
         /[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
       );
-  const online = location.protocol === 'https:' || location.protocol === 'http:';
-  const panel = location.pathname.endsWith('sidepanel.html');
+  const clientMode = !!globalThis.createClient;
+  const online = !clientMode && ['https:', 'http:'].includes(location.protocol);
+  const panel = !clientMode && location.pathname.endsWith('sidepanel.html');
   if (panel) document.body.classList.add('panel');
   let c = R.empty(),
     view = panel ? 'guide' : 'setup',
@@ -48,6 +49,22 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(u), 10000);
   };
+  function loadCase(record, start) {
+    resetView();
+    c = record;
+    personId = c.adults[0].id;
+    changed = true;
+    caseLoaded = true;
+    view = start;
+    render();
+  }
+  const local = {esc, dl, show, render, context: () => c};
+  const office = !panel && !online && globalThis.createOffice?.({
+    ...local, loadReturn: record => loadCase(record, 'review')
+  });
+  const client = globalThis.createClient?.({...local, load: loadCase, mark: v => changed=v});
+  if (office) nav.unshift(['office', 'Client invitations']);
+  if (client) nav.splice(0, nav.length, ...['setup','intake','program','review','documents'].map(k=>[k,k]));
   function show(t) {
     clearTimeout(toastTimer);
     $('.toast')?.remove();
@@ -60,7 +77,7 @@
   }
   function header(title, desc) {
     return (
-      '<div class="eyebrow">Case workspace</div><h1>' +
+      (client ? '<h1>' : '<div class="eyebrow">Case workspace</div><h1>') +
       esc(title) +
       '</h1><p class="intro">' +
       esc(desc) +
@@ -173,7 +190,10 @@
     );
   }
   function setup() {
+    if (client) return client.setup(c);
     return (
+      (office ? '<div class="inviteCall"><div><strong>Collect answers directly from clients</strong><p>Make a signed invitation or import an encrypted return for a Non-Express Entry PNP case.</p></div>' +
+      button('Client invitations','office')+'</div>' : '') +
       header(
         'Set up an immigration case',
         'Choose the application pathway and household. The intake adapts to the family and selected program.',
@@ -217,6 +237,9 @@
       '<div class="grid"><div class="card"><h2>Client intake</h2><p class="muted">One profile for each applicant, partner and dependant. Includes timelines, family members and program-specific questions.</p></div><div class="card"><h2>Filing assistant</h2><p class="muted">Review answers by person and form in the app or Portal Copilot. Copy a verified answer at a time. Form preview is local. You control entry in the official portal.</p></div></div>'
     );
   }
+  const chooseSection = (sections, active) =>
+    '<div class="clientSection field"><label for="clientSection">Question group</label><select id="clientSection">' +
+    sections.map(s=>'<option value="'+esc(s.id)+'" '+(active===s.id?'selected':'')+'>'+esc(s.title)+'</option>').join('')+'</select></div>';
   function intake() {
     let p = cur(),
       secs = p.role.startsWith('Dependent')
@@ -227,10 +250,12 @@
     return (
       header(
         'Client intake',
+        client ? 'Use one profile per person. Enter names as shown on travel documents. Leave uncertain answers for discussion with your consultant.' :
         'Complete the relevant fields. Add as many history or family records as needed. If a question is inapplicable, explain rather than inventing an answer.',
       ) +
       selectPeople() +
-      '<div class="pills">' +
+      (client ? chooseSection(secs,section) : '') +
+      '<div class="pills intakePills">' +
       secs
         .map(
           (s) =>
@@ -273,6 +298,7 @@
     return (
       header(
         'Program questions',
+        client ? 'Answer the questions that apply to your nomination and household. If you need help, ask your consultant.' :
         'The selected pathway controls which supplementary sections appear. Verify the current official form requirements before filing.',
       ) +
       '<div class="pills">' +
@@ -295,11 +321,12 @@
       '</div>' +
       tables(sec, obj, 'module') +
       '<div class="bottom">' +
-      button('Next module', 'nextmod', 'primary') +
+      button(client && moduleId===ids.at(-1) ? 'Review my answers' : 'Next module', 'nextmod', 'primary') +
       '</div>'
     );
   }
   function docs() {
+    if (client) return client.documents(c);
     let list = R.checklist(c),
       groups = [...new Set(list.map((x) => x.group))];
     return (
@@ -353,7 +380,7 @@
         .map(
           (g) =>
             '<div class="card"><h2>' +
-            esc(g) +
+            esc(g + ((list.find(x=>x.group===g)?.person && list.find(x=>x.group===g).person!==g) ? ' · '+list.find(x=>x.group===g).person : '')) +
             '</h2>' +
             list
               .filter((x) => x.group === g)
@@ -361,7 +388,7 @@
                 (x) =>
                   '<div class="rowline"><div><label>' +
                   esc(x.label) +
-                  '</label></div><select data-doc="' +
+                  '</label><div class="mini">'+esc([x.kind,c.collection?'Client reported '+(c.collection.status[x.key]||'To check'):''].filter(Boolean).join(' · '))+'</div></div><select data-doc="' +
                   esc(x.key) +
                   '">' +
                   ['Not reviewed', 'Received', 'Missing', 'Not applicable']
@@ -402,6 +429,7 @@
     );
   }
   function review() {
+    if(client) return client.review(c);
     let v = R.issues(c),
       d = R.checklist(c);
     let marked = d.filter((x) => ['Received', 'Not applicable'].includes(c.documents[x.key])).length;
@@ -410,6 +438,9 @@
         'Review & validate',
         'Check completeness, timeline gaps and missing records. Results are not an eligibility decision or confirmation that the application is ready for submission.',
       ) +
+      (office && c.collection ?
+        '<section class="card"><div class="eyebrow">Client return · Confirm sender independently</div><h2>'+esc(R.personName(c.adults[0]))+'</h2><p>Check all household answers against source documents. Save an encrypted case for your firm. Client progress is separate from your document review.</p>'+
+        '<div class="actions">'+button('Review documents','documents')+button('Save full case','save')+button('Prepare Portal Copilot file','copilotExport','primary')+'</div><div id="copilotCode" hidden></div></section>':'')+
       '<div class="stats"><div class="card"><div class="mini">Core prompts answered</div><div class="stat">' +
       v.percent +
       '%</div><div class="progress"><i style="width:' +
@@ -420,7 +451,7 @@
       marked +
       '/' +
       d.length +
-      '</div><div class="mini">Client collection status</div></div></div>' +
+      '</div><div class="mini">Firm review status</div></div></div>' +
       '<div class="card"><div class="cardhead"><h2>Findings to review</h2>' +
       button('Return to intake', 'intake', 'small') +
       '</div>' +
@@ -601,7 +632,15 @@
   }
   function render() {
     let p = cur();
-    $('#app').innerHTML =
+    if (client && !client.active()) {
+      $('#app').innerHTML = client.gate();
+      window.scrollTo(0,0);
+      return;
+    }
+    if(client) client.drop();
+    const body = view==='office' && office ? office.view() :
+      ({ setup, intake, program, documents: docs, review, guide, practice }[view] || setup)();
+    $('#app').innerHTML = client ? client.layout(view, body) :
       '<div class="shell"><aside class="sidebar"><div class="brand"><img alt="ImmiRelay" src="' +
       BRAND['ImmiRelay-Primary'] +
       '" style="width:174px;max-width:100%"></div><div class="subbrand">Non-Express Entry PR Portal</div><div class="navlabel">Workspace</div>' +
@@ -619,7 +658,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.7.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.8.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +
@@ -631,7 +670,7 @@
       button('Clear session', 'clear', 'small') +
       (panel ? button('Example', 'demo', 'small') : '') +
       '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
-      ({ setup, intake, program, documents: docs, review, guide, practice }[view] || setup)() +
+      body +
       '</div></main></div>';
     document.querySelectorAll('.field').forEach((node, i) => {
       const f = node.querySelector('input,select,textarea'),
@@ -649,7 +688,7 @@
     document.querySelectorAll('input,textarea').forEach((el) => {
       el.autocomplete = 'off';
       el.spellcheck = false;
-      if (['text', 'textarea', 'email'].includes(el.type)) el.maxLength = el.id === 'label' ? 160 : 12000;
+      if (!el.hasAttribute('maxlength') && ['text', 'textarea', 'email'].includes(el.type)) el.maxLength = el.id === 'label' ? 160 : 12000;
     });
     if (online) {
       document
@@ -913,6 +952,7 @@
       changed = true;
       if (el.dataset.key.startsWith('q') || el.dataset.key === 'dob') render();
     }
+    if (client && el.id === 'clientSection') { section=el.value;render(); }
     if (el.id === 'form') {
       form = el.value;
       query = '';
@@ -989,6 +1029,10 @@
       ].includes(act)
     )
       return;
+    if (client && (!client.active() || !['setup','intake','program','review','documents','person','section','nextsec','module','nextmod','applysetup','rowadd','rowremove'].includes(act)))return;
+    if (office?.hasPending?.() && !['office','clear'].includes(act)){
+      show('Verify the new backup or cancel setup before continuing.');return;
+    }
     if (nav.some((n) => n[0] === act)) {
       view = act;
       render();
@@ -1007,6 +1051,19 @@
           }
           break;
         }
+        case 'copilotExport': {
+          if (!office || !c.collection || !$('#copilotCode')) break;
+          if(!confirm('Have you confirmed the source, reviewed the answers and addressed any relevant findings? Export a local, encrypted answers-only copy for Portal Copilot?'))return;
+          const record=c, box=$('#copilotCode');
+          const pass=Relay.encode(Relay.random(18));
+          const data=await R.seal(R.handoff(record),pass);
+          if(c!==record||!box.isConnected)return;
+          dl(new Blob([data],{type:'application/octet-stream'}),'Copilot-'+crypto.randomUUID().slice(0,8)+'.immirelay');
+          box.hidden=false;
+          box.innerHTML='<h3>Open case in Portal Copilot</h3><p>Select the downloaded Copilot file. Enter this file-specific password in the extension. Keep it separate and private. No private firm key, attachments or document statuses are included.</p><code id="panelSecret" class="secret">'+pass+'</code><p>This code disappears when you leave this screen. Export a new copy if needed. Delete old copies securely.</p>';
+          box.scrollIntoView({block:'center'});
+          break;
+        }
         case 'share':
           passwordModal('share');
           break;
@@ -1016,6 +1073,7 @@
               'Clear this session? Unsaved work will be lost. Downloads and clipboard must be cleared separately.',
             )
           ) {
+            if(office) office.lock();
             resetView();
             c = R.empty();
             personId = c.adults[0].id;
@@ -1026,6 +1084,7 @@
           }
           break;
         case 'applysetup': {
+          if(!$('#count').value.trim())throw Error('Enter the number of dependants, or zero.');
           let count = Number($('#count').value);
           if (!Number.isInteger(count) || count < 0 || count > 30) throw Error('Enter 0–30 dependants.');
           let partner = $('#partner').value === 'yes';
@@ -1058,6 +1117,7 @@
             count,
             label: $('#label').value,
           });
+          if (client) c.adults[0].data.marital=c.marital;
           personId = c.adults[0].id;
           section = 'identity';
           changed = true;
@@ -1081,10 +1141,13 @@
           break;
         case 'nextsec': {
           let ss = cur().role.startsWith('Dependent')
-            ? [S.child, ...(R.adultChild(cur()) ? S.adult.filter((x) => x.id !== 'identity') : [])]
+            ? [S.child, ...(R.adultChild(cur()) ? S.adult.filter((x) => !['identity','profile'].includes(x.id)) : [])]
             : R.applicableAdult(cur(), c);
           let n = ss.findIndex((x) => x.id === section) + 1;
-          if (n >= ss.length) view = 'program';
+          if (n >= ss.length && client && cur()!==allPeople().at(-1)) {
+            personId=allPeople()[allPeople().indexOf(cur())+1].id;
+            section='identity';
+          } else if (n >= ss.length) view = 'program';
           else section = ss[n].id;
           render();
           break;
@@ -1096,7 +1159,7 @@
         case 'nextmod': {
           let ids = R.moduleList(c),
             n = ids.indexOf(moduleId) + 1;
-          if (n >= ids.length) view = 'documents';
+          if (n >= ids.length) view = client ? 'review' : 'documents';
           else moduleId = ids[n];
           render();
           break;
@@ -1233,6 +1296,9 @@
   if (!online) {
     let lastTouch = Date.now();
     function forget() {
+      $('#idleNotice')?.remove();
+      if (client) client.clear();
+      if (office) office.lock();
       closeModal();
       resetView();
       c = R.empty();
@@ -1249,6 +1315,12 @@
         show('Idle session cleared. Reopen a saved file to continue.');
         return true;
       }
+      if (now-lastTouch>=780000 && !$('#idleNotice')) {
+        const notice=document.createElement('div');
+        notice.id='idleNotice';notice.className='toast';notice.setAttribute('role','alert');
+        notice.textContent='This session will clear soon. Interact now and save your work.';
+        document.body.append(notice);
+      }
       return false;
     }
     for (const event of ['pointerdown', 'keydown', 'input', 'wheel', 'click'])
@@ -1260,7 +1332,10 @@
             e.stopImmediatePropagation();
             return;
           }
-          if (e.isTrusted) lastTouch = Date.now();
+          if (e.isTrusted) {
+            lastTouch = Date.now();
+            $('#idleNotice')?.remove();
+          }
         },
         true,
       );
@@ -1273,12 +1348,12 @@
     });
   }
   window.addEventListener('beforeunload', (e) => {
-    if (changed && !online) {
+    if ((changed || office?.hasPending?.()) && !online) {
       e.preventDefault();
       e.returnValue = '';
     }
   });
-  if (online) {
+  if (client) { client.start(); } else if (online) {
     demoCase();
     changed = false;
   } else render();

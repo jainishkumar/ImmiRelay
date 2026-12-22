@@ -76,3 +76,6 @@ if os.environ.get('GITHUB_ACTIONS') == 'true':
 
 if os.environ.get('GITHUB_ACTIONS') == 'true':
   subprocess.run([sys.executable,'tests/row_entry.py'],check=True)
+
+subprocess.run(['node', 'tests/invitations.cjs'],check=True)
+subprocess.run([sys.executable,'tests/invitation_flow.py'],check=True)

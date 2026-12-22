@@ -2,7 +2,7 @@
 <div>
 <div class="overline"><span class="flag">Free for RCICs</span> Developed by Flownex</div>
 <h1>From client intake<br>to the <em>PR Portal.</em></h1>
-<p class="intro">Collect answers offline, check each family member’s history and review selected fields in Chrome. Built for <span class="keep">Non-Express Entry</span> PNP files.</p>
+<p class="intro">Send one intake invitation. Get an encrypted household file, check the document list and review selected fields in Chrome. Built for <span class="keep">Non-Express Entry</span> PNP files.</p>
 <div class="buttons"><a class="action primary" href="@KIT@" download>@icon:download@ Download v@VERSION@ ZIP</a><a class="action secondary" href="install.html">Setup guide @icon:arrow@</a></div>
 <p class="after"><a href="@GUIDE@" download>@icon:document@ PDF guide &amp; checklist</a><span>One ZIP &middot; No sign-up</span></p>
 </div>
@@ -27,26 +27,27 @@
 <div class="two">
 <article class="download"><div class="tile-top"><span class="square">@icon:window@</span><span class="flag">Portal Copilot v@VERSION@</span></div>
 <h3>Complete kit for RCICs</h3>
-<p>Chrome extension, offline intake, four-page field guide and 36 practice cases. Everything is in one ZIP.</p>
+<p>Chrome extension, local firm workspace, client page, five-page field guide and 36 practice households.</p>
 <ol class="steps"><li>Extract the ZIP and open <b>START-HERE.html</b>.</li><li>Go to <code>chrome://extensions</code> and disable any previous copy. Turn on <b>Developer mode</b>.</li><li>Choose <b>Load unpacked</b> and select the inner <b>Portal-Copilot</b> folder. Confirm v@VERSION@.</li></ol>
 <div class="buttons"><a class="action primary" href="@KIT@" download>@icon:download@ Download full kit</a><a href="@GUIDE@" download>PDF checklist</a></div></article>
 <article class="download"><div class="tile-top"><span class="square">@icon:document@</span><span class="tag">ImmiRelay v@INTAKE@</span></div>
-<h3>Client intake only</h3>
-<p>Share this smaller file with clients who only need the questionnaire. It’s also included in the complete kit.</p>
-<ol class="steps"><li>Extract the ZIP and open <b>ImmiRelay.html</b> locally.</li><li>Choose the program and household, then select <b>Create / update case</b>.</li><li>Choose <b>Save encrypted</b> for a full backup. Use <b>Share answers</b> to send a reviewer copy. Send the passphrase separately.</li></ol>
+<h3>Intake without the extension</h3>
+<p>Collect client answers without installing Portal Copilot. Generate hosted links, publish your own client page or create offline invitations.</p>
+<ol class="steps"><li>Extract and open <b>ImmiRelay.html</b> on your computer.</li><li>Select <b>Client invitations</b>. Create a workspace and verify the encrypted backup.</li><li>Send an invitation and confirm the firm code separately. Clients need no account.</li></ol>
 <div class="buttons"><a class="action secondary" href="ImmiRelay.zip" download>@icon:download@ Download intake</a><a href="ImmiRelay.html">Try a sample case →</a></div></article>
 </div>
 <div class="utility"><a href="SHA256SUMS.txt">Verify your download</a><a href="@GITHUB@/blob/main/CHANGELOG.md">Release notes @icon:link@</a><a href="install.html#updates">Update an older version</a></div>
 </section>
 <section class="band" id="workflow"><div class="block ir-frame">
-<div class="eyebrow">How it works</div><h2>One intake for the household</h2>
+<div class="eyebrow">Client invitations · v@VERSION@</div><h2>One questionnaire, three ways to deliver it</h2>
 <div class="thirds">
-<article><span class="square">@icon:list@</span><h3>Review the answers</h3><p>Check each profile and resolve gaps in work and address history before preparing the file.</p><a href="case-review.html">Review a Schedule A example @icon:arrow@</a></article>
-<article><span class="square">@icon:lock@</span><h3>Share an encrypted copy</h3><p>Send the answers file through an approved channel. It can contain the whole household’s history and excludes attachments.</p><a href="privacy.html#files">Understand what’s shared @icon:arrow@</a></article>
-<article><span class="square">@icon:review@</span><h3>Check each field</h3><p>Match the person, draft and form. Review selected blank fields before approving any entry. Complete unmatched fields manually.</p><a href="household-tests.html">Try 36 practice cases @icon:arrow@</a></article>
-</div></div></section>
+<article><span class="square">@icon:link@</span><h3>ImmiRelay hosted</h3><p>Use a signed link to try the client experience on a phone or computer. Use fictional information on the public GitHub Pages preview.</p><a href="install.html#intake">Generate a link @icon:arrow@</a></article>
+<article><span class="square">@icon:window@</span><h3>On your website</h3><p>Serve the standalone client page at a dedicated HTTPS address. Add the exact address to the local workspace to sign your firm’s link.</p><a href="intake-v@INTAKE@.html" download>Download client page @icon:download@</a></article>
+<article><span class="square">@icon:folder@</span><h3>Fully offline</h3><p>Generate a self-contained invitation file. Your client can complete it on a desktop without a connection and return the encrypted answers later.</p><a href="install.html#intake">See offline steps @icon:arrow@</a></article>
+</div>
+<div class="utility"><b>After intake</b><span>Clients get a personalized PDF checklist. Import their encrypted answers locally, review the file and prepare a separate copy for Portal Copilot.</span><a href="case-review.html">Review a Schedule A example @icon:arrow@</a></div></div></section>
 <section id="videos" class="ir-frame block">
-<div class="eyebrow">Walkthroughs</div><h2>See the review process</h2>
+<div class="eyebrow">Walkthroughs</div><h2>See the review process</h2><p>These earlier walkthroughs illustrate review and installation. Use the <a href="install.html">v@VERSION@ setup guide</a> for client invitations and encrypted returns.</p>
 <div class="two films">
 <article id="downloads"><video controls playsinline preload="none" width="864" height="1080" aria-label="Spot missing months in a PNP file" poster="media/demo.jpg" src="media/demo.mp4"></video><div class="mini-label">Case example &nbsp; · &nbsp; 31 sec</div><h3>Spot a gap in Schedule A</h3><p>Find the missing months in Alex’s history and see the question to send back to the client.</p><a href="case-review.html">Open the seven-page case @icon:arrow@</a></article>
 <article><video controls playsinline preload="none" width="1280" height="720" aria-label="Earlier installation walkthrough" poster="media/setup.jpg" src="media/setup.mp4"></video><div class="mini-label">Earlier walkthrough &nbsp; · &nbsp; 1 min 51 sec</div><h3>Open an encrypted case</h3><p>This video shows an earlier installation. The current kit uses one ZIP. Follow the <a href="install.html">v@VERSION@ setup guide</a> for the latest steps.</p><a href="media/installed-test.mp4">Watch the 29-second offline check @icon:arrow@</a></article>
@@ -56,7 +57,7 @@
 <div class="answers">
 <details><summary>Where is the client file stored?</summary><p>The public site has no case inbox. The offline tools work in browser memory and clear inactive sessions after 15 minutes. Save a backup first. Downloaded files and clipboard history stay on the device. Document ZIPs are unencrypted.</p></details>
 <details><summary>Does it fill or submit an IRCC application?</summary><p>Check active form is read-only. In the v@VERSION@ preview, an authorized user can approve selected blanks in recognized English PNP sections. Existing answers and unsupported questions stay manual. Review every edit. There is no automatic save, navigation, signature or submission. The portal itself may retain an edit immediately.</p></details>
-<details><summary>How should a firm handle client files?</summary><p>There is no hosted inbox. Use your firm’s approved file transfer and a separate channel for the passphrase. Independent security and privacy assessment remains outstanding. Confirm authorization, consent and your safeguards first. <a href="privacy.html">Data handling and deletion</a>.</p></details>
+<details><summary>How should a firm handle client files?</summary><p>There is no hosted inbox. Confirm the firm code independently. Clients return the encrypted file through an approved channel. They keep private drafts, codes and checklist PDFs separate. Independent security and privacy assessment remains outstanding. Confirm authorization, consent and your safeguards first. <a href="privacy.html">Data handling and deletion</a>.</p></details>
 <details><summary>Where do I find help?</summary><p><a href="install.html">Install guide</a> · <a href="START-HERE.txt">Offline instructions</a> · <a href="@GITHUB@#troubleshooting">Troubleshooting</a> · <a href="@GITHUB@/blob/main/SECURITY.md">Privacy and permissions</a></p></details>
 <details><summary>Who developed ImmiRelay?</summary><p>Flownex developed ImmiRelay for immigration teams. Today it covers the Non-Express Entry PR Portal only. Flownex plans to add more tools to ImmiRelay.</p></details>
 <details><summary>Which applications is this for?</summary><p>Use this to prepare Canadian permanent residence files handled through the PR Portal outside Express Entry. The guided example is a Non-Express Entry provincial nominee file with a spouse. Other intake categories are planning prompts. Check the <a href="https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/non-express-entry/apply.html">IRCC application instructions for non-Express Entry provincial nominees</a> before filing. Express Entry profiles and e-APRs are outside this workflow.</p></details>

@@ -1,13 +1,21 @@
-ImmiRelay by Flownex   |   Portal Copilot 0.7.0   |   22 December 2026
+ImmiRelay by Flownex   |   Portal Copilot 0.8.0   |   23 December 2026
 Supervised entry preview for English Non-Express Entry PNP files
 
 Open START-HERE.html for installation. The extension is in Portal-Copilot/.
-ImmiRelay.html is the compatible offline intake, version 0.5.0. The step-by-step
+ImmiRelay.html is the compatible offline intake, version 0.8.0. The step-by-step
 PDF is included in this kit and available on the ImmiRelay downloads page.
 
 WHAT THE TESTS ESTABLISH
 
-1. Installed extension test
+0. Account-free intake tests
+   The scripted flows cover an intercepted hosted link, a separate HTTPS
+   firm fixture and a generated offline file. They exercise backup verification,
+   draft codes, conditional checklists, PDF output, return encryption, import
+   and the four form views. The local return suite includes 36 fictional
+   households and 71 people. It rejects altered packets and mismatched keys.
+   Delivery by an actual messaging provider is outside these tests.
+
+1. Installed extension test scope (check the linked run for the result)
    In a disposable Chromium profile with offline, intercepted pages, an
    encrypted answers-only file was opened by the packaged extension.
    The test checked temporary tab access, the panel page, approval,
@@ -28,7 +36,7 @@ WHAT THE TESTS ESTABLISH
    in any government account.
 
 3. Extended entry-engine test
-   The same packaged functions ran on locally constructed HTML for
+   The packaged functions ran on locally constructed HTML for
    24 fictional households under both roles. The runner excluded the
    12 examples with review findings. This run checks exact value placement
    on controlled layouts. Each number includes both portal roles.
@@ -77,14 +85,14 @@ LIMITS AND RECOVERY
 
 REPRODUCIBILITY
 
-Source revision
-https://github.com/jainishkumar/ImmiRelay/tree/d69330fdd72d8df09d1d3e86945f6a9228ec87bd
+Release sources and history
+https://github.com/jainishkumar/ImmiRelay/commits/main/
 
 Installed-extension test
-https://github.com/jainishkumar/ImmiRelay/actions/runs/51133349211
+https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml
 
 SHA-256 of the generated extension-only archive tested in CI
-988f057d37366bf8ba2ce12e591a6b77ec62baa9e4345ed56c228860f9c5b5b9
+2d7f8ad23b09ea4beed0ef84e45718d8ed13281fe5e531e1ca171cc5691bd0bb
 
 The Portal-Copilot/ folder contains the unmodified contents of that
 archive. The outer kit has extra instructions and offline tools, so its

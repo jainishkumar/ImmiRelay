@@ -9,16 +9,37 @@
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
 
-## Portal Copilot v0.7.0 for RCICs
+## ImmiRelay and Portal Copilot v0.8.0 for RCICs
 
-**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
+**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
 
-The ZIP includes the Chrome extension, ImmiRelay v0.5.0 offline intake, the PDF with 16 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
+The ZIP includes the Chrome extension, ImmiRelay v0.8.0 offline intake, the PDF with 16 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
 
 > [!IMPORTANT]
 > **Supervised entry preview** · This release can change selected blank fields on supported English Non-Express Entry PNP drafts after user approval. Live IRCC entry and persistence are unverified. Independent security and privacy assessment is pending. Confirm client authority, firm safeguards and allowed portal use. Any edit may be saved immediately.
 
 [Latest kit, stable link](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip) · [Latest PDF, stable link](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-Field-Guide.pdf) · [SHA-256 checksums](https://jainishkumar.github.io/ImmiRelay/SHA256SUMS.txt) · [Test scope](release/TEST-RESULTS.txt)
+
+## Send a client invitation
+
+An English Non-Express Entry PNP client can complete the questionnaire on a phone or computer, download a household checklist, and return a single encrypted file through the firm's existing delivery channel. The RCIC imports the answers locally without entering them again. Neither party needs an ImmiRelay account.
+
+1. **Set up once.** Extract the ZIP and open **ImmiRelay.html** on your computer. Select **Client invitations → Create my workspace**. Use public firm details. Set a master password of at least 14 characters. Download and verify the .immikey backup. Store its recovery code separately. For a new computer, unlock the existing file.
+2. **Create the invitation.** Choose a method below and select any extra documents you need. Send the complete link or generated file. Confirm the expected site or file source and firm verification code independently by calling a number the client already knows.
+3. **Client completes intake.** Confirm the firm and household, answer each person's questions, review gaps and complete the checklist at the end. Use **Save draft** to pause. Keep the private .immidraft file and its unique code separately. Use the original invitation to resume. Idle tabs clear after 15 minutes.
+4. **Client returns answers.** Select **Prepare encrypted return → Download encrypted file**. Send the Intake file as a document using approved email, WhatsApp or file exchange. On compatible devices a native sharing option is available. Confirm delivery. The PDF and supporting records are separate.
+5. **Review locally.** Verify the sender, unlock the workspace, select the returned file and click **Decrypt & review**. Review individual answers, missing periods and document progress against the originals. The client’s selections never count as verified documents. Save a full case backup before opening another return.
+6. **Open in Copilot.** Choose **Prepare Portal Copilot file**. Open this new file in the extension using the password shown on the local review screen. The private key stays out of the extension. Changes require a fresh export.
+
+| Delivery method | What to send |
+|---|---|
+| ImmiRelay hosted | Signed link to the GitHub Pages preview. Use fictional information here. |
+| Firm website | Signed link to your own reviewed HTTPS page. [Deployment instructions](HOSTING.md) |
+| Fully offline | Generated client HTML invitation, opened in a current desktop browser. Confirm your delivery service permits HTML attachments. |
+
+![Delivery options and optional firm requests in the local workspace](docs/media/intake-controls.png)
+
+The English PNP list uses [IMM 0199](https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/imm0199.html) as a planning reference. Confirm applicability and current official instructions. The client PDF omits names but may disclose family circumstances. Protect it separately. The official checklist and any required declarations still belong in the filing workflow.
 
 **Available today** · ImmiRelay supports preparation for the Canadian Non-Express Entry PR Portal only. The first tools are the offline intake and Portal Copilot for Chrome. Flownex plans to add more tools to ImmiRelay. Future features have no announced release date.
 
@@ -43,9 +64,9 @@ ImmiRelay brings client intake and file review together. Start a household file,
 
 ## How it works
 
-### 1. Start with one household
+### 1. Start with a household or review the manual example
 
-In the extracted app, choose the pathway, confirm the household and select **Create / update case**. To see how these profiles work, open the [Morgan family example](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html). In **Client intake**, select Alex and then Jordan. Each person has a separate profile. The offline version lets you add dependants, change the pathway and repeat rows for dates, addresses, travel and family members.
+For the manual route, choose **Case setup** in the extracted app, select the pathway, confirm the household and select **Create / update case**. To see how these profiles work, open the [Morgan family example](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html). In **Client intake**, select Alex and then Jordan. Each person has a separate profile. The offline version lets you add dependants, change the pathway and repeat rows for dates, addresses, travel and family members.
 
 ![Example household with separate Alex and Jordan profiles](brand/screens/intake.png)
 
@@ -103,10 +124,10 @@ Choose **Form preview → Scan preview**. Compare the proposed answers with the 
 
 Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a dedicated profile.
 
-1. [Download the v0.7.0 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0.zip), extract it to a permanent folder and open **START-HERE.html**.
+1. [Download the v0.8.0 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip), extract it to a permanent folder and open **START-HERE.html**.
 2. Go to `chrome://extensions` and disable previous copies. Enable **Developer mode**, choose **Load unpacked** and select the inner **Portal-Copilot** folder containing `manifest.json`.
-3. Confirm **Entry check** and version **0.7.0**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
-4. In the offline intake, complete the household and **PR Portal profile**. Resolve **Review & validate** findings. Keep **Save encrypted** as a backup. Use **Share answers** for the encrypted reviewer copy. Share the passphrase separately.
+3. Confirm **Entry check** and version **0.8.0**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
+4. For client returns, follow [Send a client invitation](#send-a-client-invitation). For manual cases, complete the household and **PR Portal profile**. Resolve review findings, save a full backup and use **Share answers** with a separate passphrase.
 5. On an authorized English draft, activate the pinned extension on the intended tab. Choose **Open case** and **Decrypt & open** using the answers file. Full backups and examples cannot enable entry. Attachments are refused.
 6. Match the person and form. **Check active form** inspects the page without entering answers. Verify the account role, file, name and birth date. Confirm the person again for a household. On a supported profile clear **Select all eligible fields** and start with one verified blank.
 7. Confirm authorization and choose **Fill 1 selected field** within 45 seconds. Review the displayed result. Read-back does not prove saving. If a check expires, the page changes or the person changes, check again. Inspect any partial changes before retrying.
@@ -150,11 +171,15 @@ Read the [security review and release limits](SECURITY.md) before testing. Never
 
 ## Troubleshooting
 
+* **Invitation unavailable** — Reopen the original complete invitation. Confirm the source and code separately. A different address or a modified or incomplete link cannot pass validation.
+* **File will not open** — Client drafts use Resume draft, workspace keys use Unlock workspace, and Intake files use Decrypt & review. Open reviewed Copilot files in the side panel. Older password-encrypted cases still use Open case.
+* **Code lost** — A firm needs its backup and master password or recovery code. Draft codes have no server reset. Re-export a Copilot copy if its password is no longer visible.
+
 | Symptom | What to check |
 |---|---|
 | The household cannot be edited | Open the extracted local HTML file instead of the hosted sample. |
 | Chrome cannot find the extension manifest | Select the inner folder containing `manifest.json`, after extraction. |
-| No Fill action appears | Verify the version and load the non-demo PNP Share answers file. Check the selected role, form and person, blank controls and unresolved intake findings. |
+| No Fill action appears | Verify the version and load the reviewed PNP Copilot or Share answers file. Check the selected role, form and person, blank controls and unresolved intake findings. |
 | The Copilot icon is missing | Check that the extension is enabled in the same Chrome profile, then pin it. |
 | An encrypted case will not open | Check the filename, download completion and passphrase. A ZIP cannot be opened as an encrypted case. |
 | An answer is blank or unmatched | Check the person, form and filter. Review the question manually. Do not guess. |
@@ -188,6 +213,9 @@ export CHROME="$(python -c 'from playwright.sync_api import sync_playwright; p=s
 python build.py
 python tests/publication.py
 node tests/test_core.cjs
+node tests/privacy.cjs
+python tests/verify_bridge.py
+python tests/entry_matrix.py
 python tests/hosted.py
 python tests/guard.py
 python matrix.py

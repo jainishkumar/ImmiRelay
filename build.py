@@ -18,15 +18,26 @@ for name, dest in [('ImmiRelay-Reverse','ImmiRelay-Reverse'),('Portal-Copilot-Ic
  Path('docs',dest+'.svg').write_bytes(Path('brand',name+'.svg').read_bytes())
 (w/'logos.js').write_text("const BRAND="+__import__('json').dumps({k:data_asset(k) for k in ['ImmiRelay-Primary','Portal-Copilot']})+";")
 
-h=(w/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">','<style>'+(w/'style.css').read_text()+'</style>')
-hashes=[]
-for n in ['logos','schema','core','app']:
- js=(w/(n+'.js')).read_text()
- hashes.append("'sha256-"+base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()+"'")
- h=h.replace('<script src="'+n+'.js"></script>','<script>'+js+'</script>')
-h=h.replace("style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:;", "style-src 'unsafe-inline'; img-src data:; frame-src 'none'; worker-src 'none';")
-h=h.replace("default-src 'self' file:; script-src 'self' file:;", "default-src 'none'; script-src "+' '.join(hashes)+';')
-intake_html=h.encode()
+def standalone(client=False,source=None):
+ h=(w/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">','<style>'+(w/'style.css').read_text()+'</style>')
+ order=['logos','schema','core','relay']+(['checklist-pdf','client'] if client else ['keys','workspace'])+['app']
+ scripts=[(w/(n+'.js')).read_text() for n in order]
+ if client:
+  h=h.replace('<title>','<meta name="referrer" content="no-referrer"><meta name="ir-invite" content="IR_OFFLINE_PACKET"><title>')
+ else:
+  scripts.insert(0,'globalThis.CLIENT_SOURCE="'+base64.b64encode(source).decode()+'";')
+ hashes=["'sha256-"+base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()+"'" for js in scripts]
+ assert all('</script' not in js.lower() for js in scripts)
+ h=h[:h.index('<script src=')]+''.join('<script>'+js+'</script>' for js in scripts)+'</body></html>'
+ h=h.replace("style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:;", "style-src 'unsafe-inline'; img-src data:; frame-src 'none'; worker-src 'none';")
+ h=h.replace("default-src 'self' file:; script-src 'self' file:;", "default-src 'none'; script-src "+' '.join(hashes)+';')
+ return h.encode()
+
+client_html=standalone(client=True)
+client_name='intake-v'+intake+'.html'
+assert client_name in (w/'workspace.js').read_text()
+Path('docs',client_name).write_bytes(client_html)
+intake_html=standalone(source=client_html)
 with ZipFile('docs/ImmiRelay.zip','w') as z:
  z.writestr(ZipInfo('ImmiRelay.html'),intake_html,compress_type=ZIP_DEFLATED)
  z.writestr(ZipInfo('START-HERE.txt'),Path('docs/START-HERE.txt').read_bytes(),compress_type=ZIP_DEFLATED)
@@ -82,6 +93,7 @@ if sha(ext)!=release['extension_sha256'] and len(sys.argv)==1:
 kit=dict(payload)
 kit.update({
  'ImmiRelay.html':intake_html,
+ client_name:client_html,
  'Household-tests.html':practice_html().encode(),
  'START-HERE.html':Path('release/START-HERE.html').read_bytes(),
  'TEST-RESULTS.txt':Path('release/TEST-RESULTS.txt').read_bytes(),
@@ -99,5 +111,5 @@ for name in ['Portal-Copilot.zip',tag+'.zip']:
 write_pages()
 (doc/'ImmiRelay.html').write_bytes(public_view('ImmiRelay',kit['ImmiRelay.html']))
 (doc/'household-tests.html').write_bytes(public_view('household-tests',kit['Household-tests.html']))
-paths=['ImmiRelay.zip','ImmiRelay.html','ImmiRelay-Logos.zip','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf',tag+'.zip',guide_name]
+paths=[client_name,'ImmiRelay.zip','ImmiRelay.html','ImmiRelay-Logos.zip','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf',tag+'.zip',guide_name]
 (doc/'SHA256SUMS.txt').write_text(''.join(sha((doc/name).read_bytes())+'  '+name+'\n' for name in paths))

@@ -37,7 +37,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
     ext=base/'Portal-Copilot'
     fn=(ext/'target.js').read_text()
     m=json.loads((ext/'manifest.json').read_text())
-    assert m['version']=='0.7.0' and not m.get('host_permissions') and not m.get('content_scripts')
+    assert m['version']=='0.8.0' and not m.get('host_permissions') and not m.get('content_scripts')
     print('Entry test artifact SHA-256',hashlib.sha256(archive.read_bytes()).hexdigest(),flush=True)
     cx=pw.chromium.launch_persistent_context(str(base/'profile'),headless=False,executable_path=os.environ['CHROME'],
         ignore_default_args=['--disable-extensions'],args=['--disable-extensions-except='+str(ext),'--load-extension='+str(ext),
@@ -56,32 +56,12 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         panel=cx.new_page()
         panel.set_default_timeout(6000)
         panel.goto(worker.url.rsplit('/',1)[0]+'/sidepanel.html')
-        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.7.0'
-        case=base/'fixture.immirelay'
-        case.write_text(panel.evaluate("""async data=>{
-          const c=IR.empty();
-          IR.configure(c,{program:'pnp',marital:'Single',partner:false,count:0,label:'Local CI fixture'});
-          const a=c.adults[0];
-          a.data={...data,marital:'Single',birthplace:'Example Town, UK',citizenship:'United Kingdom',
-            passport:'LOCAL-TEST',passport_country:'United Kingdom',passport_expiry:'2032-01-01',
-            address:'319 Example Avenue, Ottawa, Ontario',residence_status:'Worker',occupation:'Analyst',
-            mother_tongue:'French',languages:'Both',national_id:'No',siblings_answer:'No',children_answer:'No',
-            travel_answer:'Yes',org_answer:'No',gov_answer:'No',mil_answer:'No'};
-          for(let i=1;i<=13;i++)a.data['q'+i]='No';
-          a.rows={
-            personal:[{from:'2016-01',to:'',activity:'Analyst',organization:'Example Studio',location:'Ottawa, Canada',status:'Worker'}],
-            addresses:[{from:'2016-01',to:'',address:a.data.address}],
-            education:[{from:'2009-09',to:'2012-06',institution:'Example College',location:'Sample, UK',credential:'Diploma'}],
-            parents:[{name:'Taylor Example',relationship:'Mother',maiden:'Sample',dob:'1960-03-12',address:'Example Town, UK'},
-              {name:'Jordan Example',relationship:'Father',dob:'1959-05-01',address:'Example Town, UK'}],
-            travel:[{departure:'2024-01-02',return:'2024-01-05',destination:'Lyon, France',reason:'Visit, four days'}]
-          };
-          if(IR.issues(c).items.length)throw Error('Unexpected validation result on CI sample');
-          return await IR.seal(IR.handoff(c),'Test-passphrase-2026');
-        }""",answers))
+        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.8.0'
+        from invitation_flow import exercise
+        case,unlock=exercise(pw,base/'invitation',0,root/'docs/Portal-Copilot.zip')
         panel.locator('[data-action="open"]').first.click()
         panel.locator('#casefile').set_input_files(str(case))
-        panel.locator('#password').fill('Test-passphrase-2026')
+        panel.locator('#password').fill(unlock)
         panel.locator('[data-action="modalgo|open"]').click()
         panel.locator('[data-copy="Example Avenue"]').first.wait_for(state='attached')
         assert panel.locator('[data-copy="Example Avenue"]').count()==1
@@ -185,7 +165,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
             with panel.expect_download(timeout=8000) as artifact:
                 panel.locator('#cpDownload').click()
             report=json.loads(artifact.value.path().read_text())
-            assert report==dict(version='0.7.0',portal=role,surface='IMM 0008',outcome='read_back',
+            assert report==dict(version='0.8.0',portal=role,surface='IMM 0008',outcome='read_back',
                 matched=3,skipped=0,failed=0,selected=3,attempted=3,readBack=3,unconfirmed=0)
             page.reload()
             page.bring_to_front()

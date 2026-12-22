@@ -8,7 +8,7 @@ function copilotReport(data) {
   const oneOf = (v, allowed) => allowed.includes(v) ? v : 'unknown';
   const count = n => Number.isInteger(n) && n >= 0 && n <= 100000 ? n : 0;
   return {
-    version: DRAFT_VERIFICATION ? '0.7.0' : '0.5.0',
+    version: DRAFT_VERIFICATION ? '0.8.0' : '0.5.0',
     surface: oneOf(data.kind, ['Profile','IMM 0008','IMM 5669','IMM 5406','IMM 5562']),
     portal: oneOf(data.role, ['applicant','representative']),
     outcome: oneOf(data.state, ['no_access','unsupported','read_only','intake_review','review',
@@ -40,7 +40,7 @@ function attachCopilot(principal, context) {
   const rowAnswers = new Map((context.answers||[]).filter(a => a.form===form && a.key.includes('.')).map(a=>[a.key,a.value]));
   const invoke = req => rows ? {func:inspectRows,args:[spec,req]} : {func:inspectPrincipal,args:[req]};
   const roster = context.roster || [{role:person,name:IR.personName(principal)}];
-  add(root,'strong',DRAFT_VERIFICATION ? 'Verification build 0.7.0 · supervised entry' : 'Read-only compatibility check');
+  add(root,'strong',DRAFT_VERIFICATION ? 'Verification build 0.8.0 · supervised entry' : 'Read-only compatibility check');
   add(root,'small','On the intended English draft, click the extension icon or press Ctrl+Shift+Y (Mac ⌘⇧Y). Checking never fills fields.');
   if (rows) add(root,'small','Add rows in the portal manually. Match each number to the intake. Partly filled rows, ongoing end dates and unsupported questions stay manual.');
   const scan = add(root,'button','Check active form','btn primary small');

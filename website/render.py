@@ -20,7 +20,7 @@ PAGES = [
     ('privacy', 'Privacy', 'privacy.html'),
 ]
 META = {
-    'index': ('ImmiRelay | Non-Express Entry PR Portal tools for RCICs', 'Prepare an offline client intake, review the household and download Portal Copilot v@VERSION@ with a step-by-step guide.'),
+    'index': ('ImmiRelay | Non-Express Entry PR Portal tools for RCICs', 'Send a signed invitation, review an encrypted household return and download Portal Copilot v@VERSION@ with a step-by-step guide.'),
     'install': ('Set up Portal Copilot v@VERSION@ | ImmiRelay', 'Step-by-step instructions for Chrome, encrypted intake, supported form fields and review for a Non-Express Entry PNP file.'),
     'case-review': ('Schedule A case review | ImmiRelay', 'Look for a gap in personal history in a Non-Express Entry PNP case, draft a follow-up question and check the address history.'),
     'privacy': ('Privacy and permissions | ImmiRelay', 'What stays on your device, how Portal Copilot checks a field and how to remove local copies of a file.'),
@@ -84,7 +84,7 @@ def elements(page, inline=False):
 </div></div>''')
     footer=expand(f'''<footer class="ir-footer"><div class="ir-frame">
 <div class="ir-foot-grid"><div>{logo}<p>Developed by <b>Flownex</b><br>Free tools for the Non-Express Entry PR Portal.</p></div>
-<div><b>Tools</b><a href="@KIT@" download>Portal Copilot v@VERSION@</a><a href="ImmiRelay.zip" download>Client intake v@INTAKE@</a><a href="ImmiRelay.html">Sample intake</a><a href="household-tests.html">Practice cases</a></div>
+<div><b>Tools</b><a href="@KIT@" download>Portal Copilot v@VERSION@</a><a href="ImmiRelay.zip" download>Local workspace v@INTAKE@</a><a href="ImmiRelay.html">Sample intake</a><a href="household-tests.html">Practice cases</a></div>
 <div><b>Learn</b><a href="install.html">Setup guide</a><a href="@GUIDE@" download>PDF checklist</a><a href="case-review.html">Case review</a><a href="./#videos">Videos</a></div>
 <div><b>Project</b><a href="privacy.html">Privacy</a><a href="@GITHUB@">GitHub @icon:link@</a><a href="@GITHUB@/blob/main/CHANGELOG.md">Release notes</a><a href="SHA256SUMS.txt">SHA-256 checksums</a></div></div>
 <div class="ir-end"><span>Independent of IRCC and the Government of Canada.</span><a href="#top">Back to top @icon:up@</a></div></div></footer>''')

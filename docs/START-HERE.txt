@@ -1,4 +1,4 @@
-ImmiRelay 0.5.0 by Flownex  |  Non-Express Entry PR Portal intake for RCICs
+ImmiRelay 0.8.0 by Flownex  |  Non-Express Entry PR Portal intake for RCICs
 https://jainishkumar.github.io/ImmiRelay/
 
 Open ImmiRelay.html from the extracted folder in desktop Chrome or Edge.
@@ -6,7 +6,26 @@ You do not need an ImmiRelay account, an extension or an IRCC login.
 Your firm must first approve how it handles personal data. Review
 https://jainishkumar.github.io/ImmiRelay/privacy.html before client use.
 
-START A FILE
+CLIENT INVITATIONS FOR NON-EXPRESS ENTRY PNP
+
+Open Client invitations and create a workspace. Download and test the
+.immikey file and keep its recovery code separately. Reuse the same backup
+on later visits. Never send firm keys or passwords to clients.
+
+Choose ImmiRelay hosted for a fictional preview, your own HTTPS website
+or Fully offline. Choose any extra evidence needed and create the invitation.
+Confirm the correct address or file source and firm verification code by
+an independent channel. No client account or shared password is needed.
+
+Clients can save private drafts with a separate code and return an
+encrypted Intake file at the end of the checklist. The PDF is unencrypted.
+Confirm who sent the file before importing. In Client invitations, choose
+Decrypt & review. Save a full backup. Prepare Portal Copilot file exports a
+separate copy for the extension. Its password disappears when you leave.
+
+Full instructions https://jainishkumar.github.io/ImmiRelay/install.html#intake
+
+MANUAL CASE OR EARLIER FILE
 
 1. Choose the pathway and household, then select Create / update case.
    Enter each person's information separately. Keep answers in the
@@ -32,7 +51,7 @@ SHARE AND REVIEW
 6. In Portal Copilot choose Open case, select the answers file and
    enter the passphrase. In Filing assistant, verify the person, form
    and exact question before copying one answer at a time.
-   Portal Copilot v0.7.0 offers supervised entry in eligible English PNP
+   Portal Copilot v0.8.0 offers supervised entry in eligible English PNP
    sections. Check active form is read-only. Fill can change a real draft.
    The portal may save immediately. Verify authority, permission and privacy
    first. Live compatibility and independent review remain unverified.

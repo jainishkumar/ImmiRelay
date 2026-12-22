@@ -41,7 +41,7 @@ with fitz.open(stream=guide,filetype='pdf') as pdf:
     assert 'public website offers a read-only extension' not in body
     assert all(token in body for token in ['0008','5669','5406','5562',intake,zipname])
 check_sums((doc/'SHA256SUMS.txt').read_text(),lambda n:(doc/n).read_bytes(),
-           {zipname,pdfname,'ImmiRelay-Logos.zip','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf','ImmiRelay.html','ImmiRelay.zip'})
+           {zipname,pdfname,f'intake-v{intake}.html','ImmiRelay-Logos.zip','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf','ImmiRelay.html','ImmiRelay.zip'})
 with ZipFile(doc/'ImmiRelay-Logos.zip') as logos:
     assert len(logos.namelist())==9
     for member in logos.namelist():
@@ -51,7 +51,7 @@ with ZipFile(io.BytesIO(kit)) as z:
     assert not z.testzip()
     paths=z.namelist()
     assert len(paths)==len(set(paths))
-    resources={'START-HERE.html':root/'release/START-HERE.html','ImmiRelay.html':doc/'ImmiRelay.html',
+    resources={f'intake-v{intake}.html':doc/f'intake-v{intake}.html','START-HERE.html':root/'release/START-HERE.html','ImmiRelay.html':doc/'ImmiRelay.html',
                'Household-tests.html':doc/'household-tests.html','TEST-RESULTS.txt':root/'release/TEST-RESULTS.txt',
                pdfname:doc/pdfname}
     approved_ext={'Portal-Copilot/'+n for n in ('manifest.json','sidepanel.html','app.js','background.js','copilot.js','core.js','logos.js','schema.js','rows.js','target.js','style.css','copilot-16.png','copilot-24.png','copilot-32.png','copilot-48.png','copilot-128.png')}

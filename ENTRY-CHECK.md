@@ -1,11 +1,11 @@
-# Portal Copilot 0.7.0 · supervised entry
+# Portal Copilot 0.8.0 · supervised entry
 
-An ImmiRelay tool developed by Flownex for English Non-Express Entry PNP drafts. Version 0.7.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0.zip) or the [four-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
+An ImmiRelay tool developed by Flownex for English Non-Express Entry PNP drafts. Version 0.8.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip) or the [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
 
 ## Install and open
 
-1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.7.0**. Unpacked folders require manual updates.
-2. Open the offline **ImmiRelay.html**. Open or prepare the PNP intake. Save a secure backup and resolve review findings. Use **Share answers** to create a new encrypted reviewer file. The file excludes attachments and may contain the whole household. Protect the passphrase separately.
+1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.8.0**. Unpacked folders require manual updates.
+2. Open the offline **ImmiRelay.html**. Under **Client invitations**, create or unlock the workspace and import the encrypted intake with **Decrypt & review**. Resolve issues. Save a full backup. Click **Prepare Portal Copilot file** and keep its generated password separate. For older manual cases use **Share answers**. See the [complete workflow](README.md#send-a-client-invitation).
 3. Use an approved environment and an authorized draft. Never place invented data in a real record. Do not open a real case solely for experimentation. A change could be saved immediately. Obtain the applicable privacy, organizational and portal approvals first.
 4. On the intended tab, click the extension icon or use Ctrl+Shift+Y on Windows or Command+Shift+Y on Mac if assigned. Choose **Open case** in the panel. Open the encrypted shared file. Pick the right person and form. Use IMM 0008 for the principal applicant profile.
 5. **Check active form** reads the supported layout. Review the account role, draft, person, date of birth, numbered rows, labels and proposed values. In a household, choose the person shown in the portal again. The extension cannot establish ownership of a blank draft.

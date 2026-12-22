@@ -1,13 +1,13 @@
 <section class="ir-lead"><div class="ir-frame ir-duo">
 <div><div class="overline"><span class="flag">RCIC setup guide</span> Portal Copilot v@VERSION@</div>
 <h1>Set up <em>Portal Copilot</em></h1>
-<p class="intro">Start with an offline intake. Work through a Non-Express Entry PNP case and check one field at a time in Chrome.</p>
+<p class="intro">Create a firm workspace, send an intake invitation and review a Non-Express Entry PNP household before using Chrome.</p>
 <div class="buttons"><a class="action primary" href="@KIT@" download>@icon:download@ Download kit v@VERSION@</a><a class="action secondary" href="@GUIDE@" download>@icon:document@ Get the PDF guide</a></div>
 </div>
 <aside class="inventory"><div class="tile-top"><b>Inside the download</b><span class="tag">ZIP</span></div>
 <div>@icon:window@ Chrome extension <strong>v@VERSION@</strong></div>
-<div>@icon:folder@ Offline client intake <strong>v@INTAKE@</strong></div>
-<div>@icon:book@ Step-by-step PDF <strong>4 pages</strong></div>
+<div>@icon:folder@ Client invitations <strong>v@INTAKE@</strong></div>
+<div>@icon:book@ Step-by-step PDF <strong>5 pages</strong></div>
 <a href="household-tests.html">@icon:list@ Practice cases <strong>36 cases @icon:arrow@</strong></a></aside>
 </div></section>
 <div class="ir-frame"><aside class="advisory">@icon:info@<div><b>Before using client information.</b> Live IRCC entry and saving remain unverified. Independent security and privacy assessment is pending. Start with offline examples. Confirm client authority, firm safeguards and permitted portal use. Real drafts may save edits immediately. <a href="privacy.html">Privacy and permissions</a></div></aside></div><div class="ir-frame article-layout"><aside class="toc"><div class="mini-label">Setup steps</div><nav aria-label="On this page"><a href="#install"><span>01</span>Install in Chrome</a><a href="#intake"><span>02</span>Prepare the intake</a><a href="#draft"><span>03</span>Open the draft</a><a href="#check"><span>04</span>Check one field</a><a href="#forms"><span>05</span>Form coverage</a><a href="#updates"><span>06</span>Update or remove</a></nav><a class="toc-cta" href="@GUIDE@" download>@icon:document@ PDF checklist</a></aside><div class="reading">
@@ -18,16 +18,29 @@
 <li>Start with <b>Household-tests.html</b> for 36 offline cases. Example files cannot enable portal entry. Never put fictional answers in an IRCC account.</li></ol>
 <details><summary>Verify the downloaded file</summary><p>Compare the download with the <a href="SHA256SUMS.txt">published SHA-256 checksums</a>. In the download folder, run <code>Get-FileHash .\Portal-Copilot-v@VERSION@.zip -Algorithm SHA256</code> in Windows PowerShell or <code>shasum -a 256 Portal-Copilot-v@VERSION@.zip</code> in macOS Terminal. Stop if the digest differs.</p></details></section>
 
-<section id="intake"><div class="step-label"><span>02</span>Prepare the intake</div><h2>Prepare an encrypted copy for review</h2>
-<p>Give the client the approved offline <b>ImmiRelay.html</b> through a secure channel. The <a href="ImmiRelay.zip" download>intake-only ZIP</a> is also available. A client completing the intake does not need the extension.</p>
-<ol><li>In <b>Case setup</b>, choose <b>Provincial nominee (non-Express Entry)</b>. Set the relationship status, partner profile and dependants. Choose <b>Create / update case</b>.</li>
-<li>Complete <b>Client intake</b> for each person, including the principal applicant’s separate PR Portal profile. Complete <b>Program questions</b> and resolve issues under <b>Review &amp; validate</b>.</li>
-<li>Use <b>Save encrypted</b> to keep a full backup. Then choose <b>Share answers</b>, enter a unique passphrase of at least 12 characters twice, and select <b>Encrypt &amp; download</b>. Send the household answers file and passphrase separately.</li></ol>
-<figure class="fig-intake-controls"><img loading="lazy" src="media/intake-controls.png" alt="Offline intake toolbar with Save encrypted and Share answers"><figcaption>The answers copy excludes attachments. Export a new copy after corrections.</figcaption></figure></section>
+<section id="intake"><div class="step-label"><span>02</span>Prepare the intake</div><h2>Send an invitation from your computer</h2>
+<h3>Set up your firm once</h3>
+<ol><li>Open the extracted <b>ImmiRelay.html</b> locally. Choose <b>Client invitations → Create my workspace</b>. Enter public firm details and an optional logo. Set a unique master password with at least 14 characters.</li>
+<li>Select <b>Create encrypted backup</b>. Download the <b>.immikey</b> file. Store a second copy securely. Keep the recovery code in a separate, controlled location. Never send either to a client.</li>
+<li>Select the saved file, re-enter the password and choose <b>Verify and open workspace</b>. On later visits, select this file and choose <b>Unlock workspace</b>. A new workspace cannot open earlier returns.</li></ol>
+<h3>Choose how to deliver the client questionnaire</h3>
+<figure class="fig-intake-controls"><img loading="lazy" src="media/intake-controls.png" alt="Three invitation options and additional firm requests"><figcaption>Choose only the extra evidence you need. The client list labels firm requests separately.</figcaption></figure>
+<ul><li><b>ImmiRelay hosted</b> generates a reusable signed link. Use fictional data on the public GitHub Pages preview.</li>
+<li><b>Firm website</b> lets you <a href="intake-v@INTAKE@.html" download>download the standalone client page</a>. Serve it unchanged on a dedicated HTTPS site without trackers or redirects. Enter its final address including the HTML filename. <a href="@GITHUB@/blob/main/HOSTING.md">Firm hosting instructions</a>.</li>
+<li><b>Fully offline</b> creates a personalized HTML invitation. Send the generated file through a channel that permits HTML. Ask the client to save it and open it in a current desktop browser.</li></ul>
+<p>Select <b>Create invitation</b>. Send the entire link or the personal invitation file. Confirm the website or source and the 16-character firm code in a separate conversation using an established contact method. Keep the code out of the invitation message.</p>
+<h3>What your client does</h3>
+<ol><li>Confirm the source and firm code. Enter the household including non-accompanying members. Complete the person, history and nomination sections. Review gaps in the timeline.</li>
+<li>To pause, select <b>Save draft</b>. Keep the <b>.immidraft</b> and its new code separately. Open the original invitation to resume. The session clears after 15 idle minutes.</li>
+<li>At <b>Checklist &amp; return</b>, answer the document questions, mark progress and download the private, unencrypted PDF. Compare with the <a href="https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/imm0199.html">official IMM 0199</a>. Send supporting records separately as arranged with your firm.</li>
+<li>Confirm the recipient, then choose <b>Prepare encrypted return → Download encrypted file</b>. Send the <b>Intake-….immirelay</b> document using approved email, WhatsApp or file transfer. The native share button appears on compatible devices. Confirm delivery. No password or personal draft needs to be sent.</li></ol>
+<h3>Review the return in the local workspace</h3>
+<p>Verify the sender. In <b>Client invitations</b>, select the incoming file and <b>Decrypt &amp; review</b>. Check the documents and each person’s answers. Save a full case separately. Use <b>Prepare Portal Copilot file</b> to download the reviewed copy. Keep the displayed password available while you open it in the extension. Regenerate the copy after any changes.</p>
+<details><summary>Open an older case or restore access</summary><p>Use <b>Open case</b> with the original passphrase for existing case files. Use <b>Share answers</b> for the older passphrase workflow. For a forgotten firm password, use <b>Use a recovery code</b> with the original .immikey file and separate recovery code. Verify the new backup. There is no server reset.</p></details></section>
 
 <section id="draft"><div class="step-label"><span>03</span>Open the draft</div><h2>Match the person and form</h2>
 <p>Use the appropriate <a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/partners-service-providers/authorized-paid-representatives-portal/sign-in-permanent-residence-portal-representatives.html">representative portal</a> or <a href="https://www.canada.ca/en/immigration-refugees-citizenship/services/application/pr-portal.html">applicant portal</a>. Representatives use their own accounts. Never use a client’s password.</p>
-<ol><li>Open the intended English draft. Click the extension icon on that tab or use <b>Ctrl+Shift+Y</b> if assigned (Command+Shift+Y on Mac).</li><li>Choose <b>Open case</b>, select the <code>ImmiRelay_answers_….immirelay</code> file, enter the passphrase and click <b>Decrypt &amp; open</b>.</li><li>In <b>Filing assistant</b>, choose the person and form below the check area. Use IMM 0008 for the principal applicant profile. <b>Form preview</b> is local practice only.</li></ol>
+<ol><li>Open the intended English draft. Click the extension icon on that tab or use <b>Ctrl+Shift+Y</b> if assigned (Command+Shift+Y on Mac).</li><li>Choose <b>Open case</b>, select the <code>Copilot-….immirelay</code> file, enter its displayed password and click <b>Decrypt &amp; open</b>.</li><li>In <b>Filing assistant</b>, choose the person and form below the check area. Use IMM 0008 for the principal applicant profile. <b>Form preview</b> is local practice only.</li></ol>
 <figure class="fig-side-panel"><img loading="lazy" src="media/side-panel.png" alt="Portal Copilot side panel showing Open case, Clear session and Form preview"><figcaption>Open the encrypted answers file from the pinned extension.</figcaption></figure></section>
 
 <section id="check"><div class="step-label"><span>04</span>Check one field</div><h2>Check one field first</h2>

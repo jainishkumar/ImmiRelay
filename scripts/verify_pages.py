@@ -15,6 +15,7 @@ def targets():
     version = json.loads((ROOT / 'release/current.json').read_text())['version']
     stem = 'Portal-Copilot-v' + version
     return [
+        'intake-v' + json.loads((ROOT / 'release/current.json').read_text())['intake'] + '.html',
         'index.html', 'install.html', 'case-review.html', 'privacy.html',
         'household-tests.html', 'ImmiRelay.html', 'ImmiRelay-Primary.svg',
         'Portal-Copilot.svg', 'ImmiRelay-Logos.zip', 'ImmiRelay.zip',

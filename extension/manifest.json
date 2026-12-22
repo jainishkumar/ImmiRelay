@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ImmiRelay | Portal Copilot \u00b7 Entry check",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Developed by Flownex. Check and fill selected blanks in authorized English Non-Express Entry PNP drafts. Review every edit.",
   "minimum_chrome_version": "122",
   "permissions": [
@@ -11,7 +11,7 @@
     "scripting"
   ],
   "action": {
-    "default_title": "Portal Copilot | Entry check 0.7.0",
+    "default_title": "Portal Copilot | Entry check 0.8.0",
     "default_icon": {
       "16": "copilot-16.png",
       "24": "copilot-24.png",
@@ -44,5 +44,5 @@
       }
     }
   },
-  "version_name": "0.7.0 supervised entry"
+  "version_name": "0.8.0 supervised entry"
 }

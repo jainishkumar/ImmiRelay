@@ -3,8 +3,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
-import os
+import os,sys
 root=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root))
+from website.render import public_view
+
+def verify_file(bundle, path, data):
+    local=root/('extension' if bundle=='Portal-Copilot' else 'docs')/Path(path).name
+    if bundle=='ImmiRelay' and path=='ImmiRelay.html':
+        # The online view wraps the exact offline body in site navigation.
+        # Check all bytes, including the added header, styles and footer.
+        data=public_view('ImmiRelay',data)
+    assert data==local.read_bytes(), (bundle,path)
+
 with TemporaryDirectory() as work, sync_playwright() as playwright:
     folder=Path(work)
     for name in ['ImmiRelay','Portal-Copilot']:
@@ -13,8 +24,7 @@ with TemporaryDirectory() as work, sync_playwright() as playwright:
             for path in z.namelist():
                 if name=='Portal-Copilot' and not path.startswith('Portal-Copilot/'):
                     continue  # Kit extras are checked byte-for-byte by publication.py.
-                local=root/('extension' if name=='Portal-Copilot' else 'docs')/Path(path).name
-                assert z.read(path)==local.read_bytes()
+                verify_file(name,path,z.read(path))
             z.extractall(folder)
     ext=str(folder/'Portal-Copilot')
     cx=playwright.chromium.launch_persistent_context(

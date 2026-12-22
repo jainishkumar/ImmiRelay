@@ -1,7 +1,26 @@
 from pathlib import Path
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import os
 from playwright.sync_api import sync_playwright
-with sync_playwright() as pw:
+
+@contextmanager
+def static_site():
+ # Exercise same-origin download attributes over HTTP, just like GitHub Pages.
+ # File URLs have browser-dependent origin handling. Serve only the public docs.
+ handler = partial(SimpleHTTPRequestHandler, directory=str(Path('docs').resolve()))
+ with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+  thread = Thread(target=server.serve_forever, daemon=True)
+  thread.start()
+  try:
+   yield f'http://127.0.0.1:{server.server_port}/'
+  finally:
+   server.shutdown()
+   thread.join()
+
+with static_site() as site, sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
  page=b.new_page();page.set_default_timeout(3000)
  base='https://jainishkumar.github.io/ImmiRelay/'
@@ -22,11 +41,9 @@ with sync_playwright() as pw:
    page.set_viewport_size({'width':width,'height':850})
    assert page.evaluate('document.documentElement.scrollWidth')<=width,(path,width)
   if path in ['', 'install.html']:
-   # Serve the downloads from the checked-out product without relying
-   # on a live site. Chromium downloads bypass Playwright route handlers.
    direct=b.new_page(accept_downloads=True)
-   direct.set_default_timeout(5000)
-   direct.goto(Path('docs',path or 'index.html').resolve().as_uri())
+   direct.set_default_timeout(10000)
+   assert direct.goto(site+path).ok
    for name in [kit,guide]:
     anchor='a[download][href="'+name+'"]'
     assert page.locator(anchor).count()>0

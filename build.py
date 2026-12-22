@@ -6,7 +6,7 @@ def data_asset(name):
  return 'data:image/svg+xml;base64,'+base64.b64encode(Path('brand',name+'.svg').read_bytes()).decode()
 for name, dest in [('ImmiRelay-Reverse','ImmiRelay-Reverse'),('Portal-Copilot-Icon','portal-copilot'),('ImmiRelay-Icon','favicon'),('ImmiRelay-Primary','ImmiRelay-Primary'),('Portal-Copilot','Portal-Copilot')]:
  Path('docs',dest+'.svg').write_bytes(Path('brand',name+'.svg').read_bytes())
-(w/'logos.js').write_text("const BRAND="+__import__('json').dumps({k:data_asset(k) for k in ['ImmiRelay-Reverse','Portal-Copilot']})+";")
+(w/'logos.js').write_text("const BRAND="+__import__('json').dumps({k:data_asset(k) for k in ['ImmiRelay-Primary','Portal-Copilot']})+";")
 
 h=(w/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">','<style>'+(w/'style.css').read_text()+'</style>')
 hashes=[]

@@ -4,6 +4,6 @@
 
 
 
-.sidebar .brand img{max-height:42px}
+.sidebar .brand img{background:white;padding:6px 10px;border-radius:8px;box-sizing:content-box;max-width:calc(100% - 20px)!important}
 
 .copilot-logo{display:block;width:210px;max-width:100%;height:auto}.panel .topbar strong{display:block}

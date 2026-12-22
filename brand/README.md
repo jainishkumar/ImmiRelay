@@ -7,7 +7,7 @@ The supplied reference above is the source for the relay arrows, navy tile and t
 | Placement | Artwork |
 |---|---|
 | Light backgrounds | [ImmiRelay primary](ImmiRelay-Primary.svg) |
-| Navy or dark backgrounds | [ImmiRelay reverse](ImmiRelay-Reverse.svg) |
+| Optional reverse artwork only | [ImmiRelay reverse](ImmiRelay-Reverse.svg) |
 | Browser tab | [ImmiRelay mark](ImmiRelay-Icon.svg) |
 | Extension | [Portal Copilot tile](Portal-Copilot-Icon.svg) and [wordmark](Portal-Copilot.svg) |
 | Social sharing | [1280 × 640 PNG](../docs/github-preview.png) and [LinkedIn personal cover](LinkedIn-Personal-Cover.svg) |

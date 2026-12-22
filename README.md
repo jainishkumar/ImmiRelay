@@ -1,8 +1,5 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/ImmiRelay-Reverse.svg">
-    <img src="brand/ImmiRelay-Primary.svg" width="390" alt="ImmiRelay">
-  </picture>
+  <img src="brand/ImmiRelay-Primary.svg" width="390" alt="ImmiRelay">
   <p><strong>Free Canadian permanent residence intake practice for RCICs and immigration teams</strong></p>
   <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>

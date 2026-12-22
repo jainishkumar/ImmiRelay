@@ -1,5 +1,9 @@
 # Change log
 
+## 0.3.5
+
+- Unified both product wordmarks across the landing page, offline tool and extension.
+
 ## 0.3.4
 
 - Applied the supplied ImmiRelay and Portal Copilot brand identities to the website, downloads and extension icons.

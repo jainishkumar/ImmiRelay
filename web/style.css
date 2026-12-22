@@ -2,6 +2,8 @@
 
 .notice{background:#d9f6ed;color:#145850;font-size:12px;font-weight:700;padding:10px 4%;letter-spacing:.2px}.rowline>*{min-width:0;overflow-wrap:anywhere}.actions,.cardhead,.bottom{flex-wrap:wrap}.actions{display:flex;gap:6px}.modal{max-height:90vh;overflow:auto}.topbar{height:auto;min-height:72px}.card,.content,.main,.grid>*{min-width:0}input,select,textarea{max-width:100%}.rowline select{min-width:112px}.panel .notice{font-size:11px}.panel .topbar small{display:none}@media(max-width:600px){.topbar{display:grid;gap:8px}.actions .btn{font-size:12px;padding:8px}.navbtn{font-size:12px}.field input,.field select,.field textarea{font-size:16px}.rowline{flex-wrap:wrap}.card{overflow-wrap:anywhere}.content{padding:14px}.topbar strong{overflow-wrap:anywhere}.brand{margin-bottom:8px}.stats{grid-template-columns:1fr}}
 
-.panel .topbar strong:before{content:"";display:inline-block;width:30px;height:30px;background:url("copilot-48.png") center/contain no-repeat;margin-right:8px;vertical-align:middle}
 
-.sidebar .brand img{max-height:42px}.panel .topbar strong:before{width:34px;height:34px}
+
+.sidebar .brand img{max-height:42px}
+
+.copilot-logo{display:block;width:210px;max-width:100%;height:auto}.panel .topbar strong{display:block}

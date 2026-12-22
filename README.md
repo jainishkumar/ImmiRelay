@@ -67,7 +67,7 @@ Choose **Practice portal → Scan practice form**. Compare the proposed answers 
 
 ## Portal Copilot
 
-<img src="brand/Portal-Copilot-Icon.svg" width="66" alt="Portal Copilot navy tile with interlocking mint and white arrows">
+<img src="brand/Portal-Copilot.svg" width="280" alt="Portal Copilot">
 
 Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a separate test profile.
 

@@ -18,6 +18,9 @@ def shortcut():
     x.XOpenDisplay.argtypes=[ct.c_char_p];x.XOpenDisplay.restype=ct.c_void_p
     display=ct.c_void_p(x.XOpenDisplay(None))
     assert display
+    # Keep keyboard focus within Chromium on a window-manager-free Xvfb screen.
+    test.XTestFakeMotionEvent(display,-1,380,280,ct.c_ulong(15))
+    x.XSync(display,0)
     codes=[x.XKeysymToKeycode(display,ct.c_ulong(sym)) for sym in (0xffe3,0xffe1,ord('y'))]
     assert all(codes)
     for down,seq in [(1,codes),(0,reversed(codes))]:
@@ -69,11 +72,16 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         # Use the action's one-tab grant. The foreground page stays on an
         # intercepted specimen. Invoke the exact bundled inspector in its isolated
         # world using Chrome's own scripting API, with no added origin permissions.
+        print("CI shortcut",panel.evaluate("async()=> (await chrome.commands.getAll()).map(c=>[c.name,c.shortcut])"),flush=True)
         for role in ('applicant','representative'):
             page=cx.new_page()
             page.goto(url);page.bring_to_front();page.wait_for_timeout(700)
             assert page.title()=='' and page.locator('#surname').count()==1
+            print("Before action",role, page.evaluate("() => [document.hasFocus(),document.visibilityState]"),flush=True)
             shortcut();page.wait_for_timeout(1200)
+            print("After action",role,page.evaluate("() => [document.hasFocus(),document.visibilityState]"),panel.evaluate("""async()=>[
+                (await chrome.tabs.query({active:true,currentWindow:true})).map(t=>Boolean(t.url)),
+                (await chrome.runtime.getContexts({contextTypes:['SIDE_PANEL']})).length]"""),flush=True)
             run="""async ({url,req,doc})=>{
               const [t]=await chrome.tabs.query({active:true,currentWindow:true});
               if(t.url!==url)throw new Error('Chrome action grant unavailable on fixture');

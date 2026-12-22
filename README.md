@@ -1,16 +1,16 @@
 <div align="center">
   <img src="brand/ImmiRelay-Primary.svg" width="390" alt="ImmiRelay">
-  <p><strong>Non-Express Entry PR Portal practice · Free for RCICs and immigration teams</strong></p>
+  <p><strong>Non-Express Entry PR Portal intake · Free for RCICs and immigration teams</strong></p>
   <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/install.html">Installation guide</a> · <a href="https://jainishkumar.github.io/ImmiRelay/#videos">Watch demo and setup videos</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
 
 **Which files?** Canadian permanent residence files prepared through the PR Portal outside Express Entry. The example follows a **Non-Express Entry Provincial Nominee Program (PNP)** household with a spouse. Express Entry profiles and electronic applications after an Express Entry invitation are outside scope. [Read the IRCC instructions for this pathway](https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/non-express-entry/apply.html).
 
-ImmiRelay helps a team practice the handoff from a client questionnaire to a file reviewer. Create a fictional household, check work and address histories, organize supporting records and open the same answers in a Chrome side panel. The starting example takes about two minutes and requires no account.
+ImmiRelay brings client intake and file review together. Start a household file, check work and address histories, organize supporting records and open the same answers in a Chrome side panel. Download the intake and open ImmiRelay.html locally. No ImmiRelay account is required.
 
 > [!IMPORTANT]
-> **Training preview. Use fictional data only.** ImmiRelay is independent of Immigration, Refugees and Citizenship Canada (IRCC). It does not determine eligibility, certify a complete application, fill live government forms, sign or submit. Check the [official IRCC guide](https://www.canada.ca/en/immigration-refugees-citizenship/services/application/pr-portal.html) for actual filing requirements.
+> **Before using client data, confirm your firm’s privacy and security approval.** ImmiRelay is independent of Immigration, Refugees and Citizenship Canada (IRCC). It does not determine eligibility, certify a complete application, fill live government forms, sign or submit. Check the [official IRCC guide](https://www.canada.ca/en/immigration-refugees-citizenship/services/application/pr-portal.html) for actual filing requirements.
 
 [How it works](#how-it-works) · [Offline intake](#offline-intake) · [Portal Copilot](#portal-copilot) · [Coverage](#coverage) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
@@ -18,17 +18,17 @@ ImmiRelay helps a team practice the handoff from a client questionnaire to a fil
 
 | Your goal | Start here | What you can do |
 |---|---|---|
-| See the workflow without installing anything | [Online sample](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html) | Inspect a read-only family case, review findings and interact with the simulator. |
-| Create and edit your own practice case | [Offline intake ZIP](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip) | Edit answers, add sample files, generate a checklist and save an encrypted case. |
-| Practice handing work to a reviewer | [Portal Copilot ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip) | Open the exported case in a Chrome side panel, filter answers by person and form, and practice field matching. |
+| See the workflow without installing anything | [Online sample](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html) | Inspect a read-only family case, review findings and interact with the local form preview. |
+| Create and edit a household file | [Offline intake ZIP](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip) | Edit answers, add attachments, generate a checklist and save an encrypted case. |
+| Hand off answers to a reviewer | [Portal Copilot ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip) | Open the exported case in a Chrome side panel, filter answers by person and form, and check field matches. |
 
 ## How it works
 
 ### 1. Start with one household
 
-Open the [Morgan family example](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html). In **Client intake**, select Alex and then Jordan. Each person has a separate profile. The offline version lets you add dependants, change the pathway and repeat rows for dates, addresses, travel and family members.
+In the extracted app, choose the pathway, confirm the household and select **Create / update case**. To see how these profiles work, open the [Morgan family example](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html). In **Client intake**, select Alex and then Jordan. Each person has a separate profile. The offline version lets you add dependants, change the pathway and repeat rows for dates, addresses, travel and family members.
 
-![Fictional household with separate Alex and Jordan profiles](brand/screens/intake.png)
+![Example household with separate Alex and Jordan profiles](brand/screens/intake.png)
 
 ### 2. Find the question that a completion score misses
 
@@ -38,9 +38,9 @@ The same example flags incomplete sibling information and a missing birth surnam
 
 ![Review results showing the two-month gap and family information findings](brand/screens/review.png)
 
-### 3. Organize sample documents
+### 3. Organize supporting documents
 
-Under **Documents**, mark each planning item as received, missing, not applicable or not reviewed. In the offline version, choose a document owner and category before attaching fictional PDF, JPEG or PNG files. The combined attachment limit is 20 MB.
+Under **Documents**, mark each planning item as received, missing, not applicable or not reviewed. In the offline version, choose a document owner and category before attaching PDF, JPEG or PNG files. The combined attachment limit is 20 MB.
 
 | Output | Intended use | Important limit |
 |---|---|---|
@@ -50,22 +50,28 @@ Under **Documents**, mark each planning item as received, missing, not applicabl
 
 ### 4. Review proposed answers
 
-Choose **Practice portal → Scan practice form**. Compare the proposed answers with the selected person. Approve the matches, then choose **Simulate layout change** and **Introduce unknown question**. The six example questions have known alternate labels. The seventh declaration should remain blank.
+Choose **Form preview → Scan preview**. Compare the proposed answers with the selected person. Approve the matches, then choose **Simulate layout change** and **Introduce unknown question**. The six preview questions have known alternate labels. The seventh declaration should remain blank.
 
-![Practice form showing six matched fields and an unknown question left for review](brand/screens/practice.png)
+![Form preview showing six matched fields and an unknown question left for review](brand/screens/practice.png)
 
 **Draft follow-up questions.** In Review & validate, select the intended person under Client follow-up. Review the suggested questions about missing dates and family or travel details. Copy them only after checking the recipient. Edits to the draft are temporary. The tool sends no messages.
+
+### Watch the process
+
+- [LinkedIn demo](https://jainishkumar.github.io/ImmiRelay/media/demo.mp4) shows how a gap becomes a question.
+- [Narrated installation guide](https://jainishkumar.github.io/ImmiRelay/media/setup.mp4) covers both ZIP files, the answers-only export and the local form preview.
+- [Installed extension test](https://jainishkumar.github.io/ImmiRelay/media/installed-test.mp4) is a silent recording from the [Chromium check](https://github.com/jainishkumar/ImmiRelay/actions/runs/51094055533). It shows the packaged extension page and the Morgan example. No live IRCC data was used.
 
 ## Offline intake
 
 1. [Download ImmiRelay.zip](https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip). Extract it completely and open **ImmiRelay.html** in desktop Chrome or Edge. Keep the file local. The hosted version intentionally starts in sample mode.
-2. Select **Load fictional demo** or choose the category, relationship status, partner profile and number of children. Select **Create / update case**.
-3. Enter fictional information for each person. Review the program questions and supporting document checklist.
+2. Select **Open example** or choose the category, relationship status, partner profile and number of children. Select **Create / update case**.
+3. Enter the applicable information for each person. Review the program questions and supporting document checklist.
 4. Select **Save encrypted**. Enter a unique passphrase of at least 12 characters twice and choose **Encrypt & download**.
 5. Verify that the new file opens with **Open case** before clearing the original session. Keep the passphrase separate from the file. The app does not save changes automatically.
 
 > [!TIP]
-> A trainer can prepare one fictional case, export it, and ask reviewers to identify missing information independently. Use the original file again to restart the exercise.
+> Use a separate file for each household. Save an encrypted full backup before sending an answers-only copy.
 
 ## Portal Copilot
 
@@ -73,15 +79,15 @@ Choose **Practice portal → Scan practice form**. Compare the proposed answers 
 
 <img src="brand/Portal-Copilot.svg" width="280" alt="Portal Copilot">
 
-Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a separate test profile.
+Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a dedicated profile.
 
 1. Download [Portal-Copilot.zip](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip) and extract it.
 2. Enter `chrome://extensions` in Chrome’s address bar. Enable **Developer mode** and select **Load unpacked**.
 3. Select the extracted **Portal-Copilot** folder containing `manifest.json`. Keep this folder on disk.
 4. In the extensions menu, pin **ImmiRelay | Portal Copilot**. Look for the navy tile with mint and white arrows. Click it to open the side panel.
-5. Select **Demo** or **Open case**. For an imported case, use **Share answers** in the offline tool first. Portal Copilot rejects attachments. Choose the downloaded `.immirelay` file and enter its passphrase.
-6. Check the person and form, filter by question, and copy one answer to a scratch document. Never paste fictional information into a government service.
-7. Choose **Practice form** to test matching. Select **Clear session** when finished. Clear downloads and clipboard history separately.
+5. Select **Example** or **Open case**. For an imported case, use **Share answers** in the offline tool first. Portal Copilot rejects attachments. Choose the downloaded `.immirelay` file and enter its passphrase.
+6. Check the person and form, filter by question, and copy one answer at a time. Never transfer example values to an actual application.
+7. Choose **Form preview** to test matching. Select **Clear session** when finished. Clear downloads and clipboard history separately.
 
 <details>
 <summary>See the Portal Copilot side panel</summary>
@@ -91,11 +97,11 @@ Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer
 
 **What does Check active form do?** After a toolbar click, the optional check looks for a supported English applicant profile or a uniquely identified principal applicant section of IMM 0008. It reports limited layout information. It does not establish that every question is mapped. Unsupported screens require manual review. Live writing is disabled. The representative portal has not been verified end to end.
 
-**Updating and removing it.** Extract the new ZIP into the same extension folder and click Reload on its card at `chrome://extensions`. To uninstall, click Remove, delete test files separately and turn off Developer mode if you no longer need it.
+**Updating and removing it.** Extract the new ZIP into the same extension folder and click Reload on its card at `chrome://extensions`. To uninstall, click Remove, handle files under the firm’s retention policy and turn off Developer mode if you no longer need it.
 
 ## Coverage
 
-The offline setup has **14 planning categories**. They organize practice questions and do not indicate that a pathway is open or that an applicant qualifies.
+The offline setup has **14 planning categories**. They organize intake questions and do not indicate that a pathway is open or that an applicant qualifies.
 
 | Group | Categories |
 |---|---|
@@ -108,7 +114,7 @@ The filing assistant groups answers under IMM 0008, IMM 5669, IMM 5406, IMM 5562
 
 ## Privacy
 
-The public sample uses fictional information. The offline tool processes the case in browser memory and has no hosted client inbox or cloud synchronization. A 15-minute inactivity timer clears the offline session. Save frequently. Browser suspension can delay the timer. Downloads, extensions, synchronized folders and clipboard history have their own retention behavior.
+The public sample uses an example household. The offline tool processes the case in browser memory and has no hosted client inbox or cloud synchronization. A 15-minute inactivity timer clears the offline session. Save frequently. Browser suspension can delay the timer. Downloads, extensions, synchronized folders and clipboard history have their own retention behavior.
 
 Read the [security review and release limits](SECURITY.md) before testing. Never include personal records, passwords or portal screenshots in a public issue.
 
@@ -125,7 +131,7 @@ Read the [security review and release limits](SECURITY.md) before testing. Never
 
 ## Development
 
-The app uses HTML, CSS, JavaScript and Web Crypto. No server, account or API key is needed for local practice.
+The app uses HTML, CSS, JavaScript and Web Crypto. No server, account or API key is needed for local intake.
 
 | Path | Purpose |
 |---|---|
@@ -153,11 +159,11 @@ python tests/test_browser.py
 python tests/release.py
 ```
 
-The [browser workflow](https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml) checks the packaged extension in an isolated Chromium profile. Its recording uses synthetic data. The [Pages deployment history](https://github.com/jainishkumar/ImmiRelay/deployments) tracks publication from the main branch’s docs folder.
+The [browser workflow](https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml) checks the packaged extension in an isolated Chromium profile. The recording uses the Morgan household example. The [Pages deployment history](https://github.com/jainishkumar/ImmiRelay/deployments) tracks publication from the main branch’s docs folder.
 
 ## Feedback and project information
 
-- [Report a reproducible issue or request a feature](https://github.com/jainishkumar/ImmiRelay/issues/new/choose) using fictional examples only.
+- [Report a reproducible issue or request a feature](https://github.com/jainishkumar/ImmiRelay/issues/new/choose) using redacted examples only.
 - Read the [contribution guide](CONTRIBUTING.md) and [change log](CHANGELOG.md).
 - Maintained by [jainishkumar](https://github.com/jainishkumar). Independent of IRCC. No government endorsement.
-- The training preview is free to use. This repository currently has no separate open-source license.
+- ImmiRelay is free to use. This repository currently has no separate open-source license.

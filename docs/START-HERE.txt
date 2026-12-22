@@ -1,38 +1,55 @@
-ImmiRelay 0.4.1  |  Non-Express Entry PR Portal intake
-Sample application — Provincial Nominee Program (PNP) with a spouse.
-Express Entry profiles and applications are outside scope.
-Local intake and file review for RCICs and immigration teams.
-Before use, confirm firm authorization, consent and secure storage.
-Read https://jainishkumar.github.io/ImmiRelay/privacy.html
+ImmiRelay 0.4.1  |  Non-Express Entry PR Portal intake for RCICs
+https://jainishkumar.github.io/ImmiRelay/
 
-The session clears after 15 minutes of inactivity. Save work frequently.
+Open ImmiRelay.html from the extracted folder in desktop Chrome or Edge.
+You do not need an ImmiRelay account, an extension or an IRCC login.
+Your firm must first approve how it handles personal data. Review
+https://jainishkumar.github.io/ImmiRelay/privacy.html before client use.
 
-1. Extract the ZIP. Open ImmiRelay.html in desktop Chrome or Edge.
-   No installation, extension, IRCC sign-in or account is needed.
-2. For the example, select Open example. Choose Alex or Jordan in Client intake.
-3. Open Review & validate. Look for the gap in July and August 2021.
-   A percentage measures answered core prompts only. It cannot establish
-   eligibility or completeness. The checklist is an exercise.
-4. To start another household, clear the session, select a category and
-   family composition, then choose Create / update case.
-5. Use Save encrypted and a unique password of at least 12 characters.
-   Check that the .immirelay file downloaded. Use Open case to restore it.
-   Keep the password separately. There is no password recovery.
-   Use Share answers to give Portal Copilot an encrypted copy without attachments or checklist statuses. This does not back up your full file.
-6. Try Form preview, Scan preview, then Approve and fill matched
-   fields. Change the layout and add an unknown question. Notice what is
-   skipped. The local preview has six example fields. It never connects to IRCC.
-7. In Filing assistant, check the person and form before copying an answer
-   to a scratch document. Never paste sample answers into a live portal.
-8. Clear session when finished. Clear clipboard history and follow your
-   firm’s file retention policy. Unsaved work is lost on closing the page.
+START A FILE
 
-Privacy and limits
-The standalone app runs locally without a case server, logins, analytics
-or network calls. The browser, clipboard, downloads folder, extensions,
-device backups and any hosting service are outside the app's control.
-PDF, PNG and JPEG samples total up to 20 MB.
-Document ZIP exports are unencrypted. Files are not scanned for malware.
-Do not open untrusted case files or attachments. No official endorsement,
-legal advice, official forms, filing service or production certification.
-Never share client records with the developer or in public issues.
+1. Choose the pathway and household, then select Create / update case.
+   Enter each person's information separately. Keep answers in the
+   correct profile, including for a partner or non-accompanying child.
+2. Save encrypted downloads a full backup. Use a unique passphrase of
+   at least 12 characters. Store it separately. There is no recovery.
+   Verify the download and reopen it with Open case before relying on it.
+   Save changes regularly. The session clears after 15 idle minutes.
+3. Choose Review & validate. Resolve missing months and check dates.
+   Select one person for follow-up. Review and edit each question before
+   sending it through your firm's secure channel. Nothing is auto-sent.
+4. Check document ownership and status. Attachments are optional.
+   The combined limit for PDF, PNG and JPEG files is 20 MB.
+   Renamed document ZIPs are unencrypted and include a review index.
+   Keep the index separate from any documents you upload.
+
+SHARE AND REVIEW
+
+5. Share answers creates an encrypted reviewer copy for all household
+   members without attachments, the case label or checklist statuses.
+   Confirm the recipient is authorized to see everyone's answers.
+   Send this file and its passphrase through separate approved channels.
+6. In Portal Copilot choose Open case, select the answers file and
+   enter the passphrase. In Filing assistant, verify the person, form
+   and exact question before copying one answer at a time.
+   The portal check is read-only. Entry, review and filing remain manual.
+   For installation see https://jainishkumar.github.io/ImmiRelay/install.html
+7. Clear both sessions and clipboard history when finished. Handle
+   backups, downloads and synced copies under your retention policy.
+
+OPTIONAL WALKTHROUGH
+
+Open example uses a separate provincial nominee household with a spouse.
+Look for a gap between June and September in Review & validate. To see
+the local preview, choose Form preview and Scan preview. It runs locally.
+Never use example values in a real application. Clear before a new case.
+
+LIMITS
+
+Express Entry profiles and e-APRs are out of scope. Review findings and
+checklists are planning aids. Refer to current IRCC instructions. The
+app cannot certify eligibility or completeness. Independent of IRCC.
+The app has no case server, telemetry or automated upload. Your browser,
+device, backups, clipboard and other extensions are outside its control.
+Only open trusted files. There is no attachment scanning. Never send
+private records to the developer or put them in public issues.

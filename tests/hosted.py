@@ -70,11 +70,14 @@ with static_site() as site, sync_playwright() as pw:
 from pathlib import Path
 from base64 import b64encode
 from zipfile import ZipFile
+import sys
+sys.path.insert(0,str(Path.cwd()))
+from website.render import embedded_art
 for name in ['ImmiRelay-Primary','Portal-Copilot']:
  asset=Path('brand',name+'.svg').read_bytes()
  assert Path('docs',name+'.svg').read_bytes()==asset
  assert b64encode(asset) in Path('docs/ImmiRelay.html').read_bytes()
- assert b64encode(asset) in ZipFile('docs/Portal-Copilot.zip').read('Portal-Copilot/logos.js')
+ assert b64encode(embedded_art(name)) in ZipFile('docs/Portal-Copilot.zip').read('Portal-Copilot/logos.js')
 for page in ['docs/index.html','README.md','docs/ImmiRelay.html','docs/START-HERE.txt']:
  assert 'Non-Express Entry PR Portal' in Path(page).read_text()
 assert 'href="install.html"' in Path('docs/index.html').read_text()
@@ -82,3 +85,46 @@ assert 'manifest.json' in Path('docs/install.html').read_text()
 assert Path('docs/media/extensions.png').stat().st_size>4000
 
 assert 'Non-Express Entry PNP' in Path('extension/manifest.json').read_text()
+
+# Website navigation is shared by the six public pages. Check the rendered
+# geometry and the actual controls so a stale or merely decorative link fails.
+with static_site() as site, sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
+ tab=b.new_page()
+ tab.set_default_timeout(4500)
+ exceptions=[]
+ shapes={}
+ tab.on('pageerror',lambda e:exceptions.append(str(e)))
+ for path in ['','install.html','case-review.html','privacy.html','household-tests.html','ImmiRelay.html']:
+  assert tab.goto(site+path).ok
+  assert tab.locator('.ir-header .ir-get[download]').get_attribute('href')==kit
+  assert tab.locator('.ir-footer a[download][href="'+guide+'"]').count()==1
+  for w in [1440,1024,768,390,320]:
+   tab.set_viewport_size({'width':w,'height':850})
+   assert tab.evaluate('document.documentElement.scrollWidth')<=w,(path,w)
+   current=tab.evaluate("""() => ['.ir-header','.ir-header .ir-wordmark img','.ir-header .ir-get'].map(s=>{
+       const el=document.querySelector(s), r=el.getBoundingClientRect();
+       return [r.x,r.y,r.width,r.height].map(Math.round)})""")
+   assert current==shapes.setdefault(w,current),(path,w,current,shapes[w])
+  tab.locator('.ir-mobile summary').click()
+  assert tab.locator('.ir-mobile nav').is_visible()
+  assert tab.locator('.ir-mobile nav a[href="install.html"]').is_visible()
+  tab.locator('.ir-mobile summary').click()
+  if not path:
+   for ref,label in [('form8','Generic application'),('form69','Schedule A'),('form06','Additional family'),('form62','Travel history')]:
+    tab.locator('label[for="'+ref+'"]').click()
+    assert tab.locator('.form-select section:visible h2').inner_text()==label
+  if path=='case-review.html':
+   for n in range(1,8):
+    tab.locator(f'label[for="page-{n}"]').click()
+    assert tab.locator('figure:visible img').get_attribute('src')==f'media/Schedule-A-{n:02}.jpg'
+  if path=='install.html':
+   for link in tab.locator('.toc nav a').all():
+    dest=link.get_attribute('href')
+    target=tab.locator(dest)
+    assert target.count()==1
+   tab.locator('.toc nav a[href="#forms"]').click()
+   assert tab.locator('#forms:target .forms h3').count()==4
+ assert not exceptions,exceptions
+ b.close()
+ print('PASS six matching public headers, five viewport sizes, mobile menus, four form selectors, guide links and seven case pages.')

@@ -1,8 +1,10 @@
 from pathlib import Path
+from website.render import public_view, write_pages, embedded_art
 import json,sys
 from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
 import hashlib,base64
-import subprocess,io,re
+import io,re
+from qa.build import practice_html
 release=json.loads(Path('release/current.json').read_text())
 version=release['version']
 intake=release['intake']
@@ -11,7 +13,7 @@ if not all(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',n) for n in (version,intake)):
 w=Path('web')
 # The web, offline and extension views share the same two outlined wordmarks.
 def data_asset(name):
- return 'data:image/svg+xml;base64,'+base64.b64encode(Path('brand',name+'.svg').read_bytes()).decode()
+ return 'data:image/svg+xml;base64,'+base64.b64encode(embedded_art(name)).decode()
 for name, dest in [('ImmiRelay-Reverse','ImmiRelay-Reverse'),('Portal-Copilot-Icon','portal-copilot'),('ImmiRelay-Icon','favicon'),('ImmiRelay-Primary','ImmiRelay-Primary'),('Portal-Copilot','Portal-Copilot')]:
  Path('docs',dest+'.svg').write_bytes(Path('brand',name+'.svg').read_bytes())
 (w/'logos.js').write_text("const BRAND="+__import__('json').dumps({k:data_asset(k) for k in ['ImmiRelay-Primary','Portal-Copilot']})+";")
@@ -24,10 +26,10 @@ for n in ['logos','schema','core','app']:
  h=h.replace('<script src="'+n+'.js"></script>','<script>'+js+'</script>')
 h=h.replace("style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:;", "style-src 'unsafe-inline'; img-src data:; frame-src 'none'; worker-src 'none';")
 h=h.replace("default-src 'self' file:; script-src 'self' file:;", "default-src 'none'; script-src "+' '.join(hashes)+';')
-Path('docs/ImmiRelay.html').write_text(h)
+intake_html=h.encode()
 with ZipFile('docs/ImmiRelay.zip','w') as z:
- for f in ['ImmiRelay.html','START-HERE.txt']:
-  z.writestr(ZipInfo(f),Path('docs',f).read_bytes(),compress_type=ZIP_DEFLATED)
+ z.writestr(ZipInfo('ImmiRelay.html'),intake_html,compress_type=ZIP_DEFLATED)
+ z.writestr(ZipInfo('START-HERE.txt'),Path('docs/START-HERE.txt').read_bytes(),compress_type=ZIP_DEFLATED)
 for name in ['logos.js','schema.js','core.js','app.js','style.css']:
  data=(w/name).read_bytes()
  if name=='app.js':
@@ -61,8 +63,11 @@ if len(sys.argv)==3 and sys.argv[1]=='--verification':
 elif len(sys.argv)>1:
  raise SystemExit('Usage: python build.py [--verification /temporary/path.zip]')
 
-subprocess.run([sys.executable,'qa/build.py'],check=True)
 doc=Path('docs')
+# Only public, tracked brand assets belong in the logo download.
+logos=['ImmiRelay-Primary','ImmiRelay-Reverse','ImmiRelay-Icon','ImmiRelay-Symbol',
+       'ImmiRelay-Black','ImmiRelay-White','Portal-Copilot','Portal-Copilot-Reverse','Portal-Copilot-Icon']
+(doc/'ImmiRelay-Logos.zip').write_bytes(archive({n+'.svg':Path('brand',n+'.svg').read_bytes() for n in logos}))
 guide=(doc/'Portal-Copilot-Field-Guide.pdf').read_bytes()
 tag=f'Portal-Copilot-v{version}'
 guide_name=tag+'-Field-Guide.pdf'
@@ -76,8 +81,8 @@ if sha(ext)!=release['extension_sha256'] and len(sys.argv)==1:
  raise SystemExit('Review the new extension ZIP before updating release/current.json: '+sha(ext))
 kit=dict(payload)
 kit.update({
- 'ImmiRelay.html':(doc/'ImmiRelay.html').read_bytes(),
- 'Household-tests.html':(doc/'household-tests.html').read_bytes(),
+ 'ImmiRelay.html':intake_html,
+ 'Household-tests.html':practice_html().encode(),
  'START-HERE.html':Path('release/START-HERE.html').read_bytes(),
  'TEST-RESULTS.txt':Path('release/TEST-RESULTS.txt').read_bytes(),
  guide_name:guide,
@@ -89,5 +94,10 @@ bundle=archive(kit)
 for name in ['Portal-Copilot.zip',tag+'.zip']:
  (doc/name).write_bytes(bundle)
 (doc/guide_name).write_bytes(guide)
-paths=['ImmiRelay.zip','ImmiRelay.html','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf',tag+'.zip',guide_name]
+# Apply the public navigation only after the offline archives are sealed.
+# Updating the website must not change a versioned RCIC kit or its PDF.
+write_pages()
+(doc/'ImmiRelay.html').write_bytes(public_view('ImmiRelay',kit['ImmiRelay.html']))
+(doc/'household-tests.html').write_bytes(public_view('household-tests',kit['Household-tests.html']))
+paths=['ImmiRelay.zip','ImmiRelay.html','ImmiRelay-Logos.zip','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf',tag+'.zip',guide_name]
 (doc/'SHA256SUMS.txt').write_text(''.join(sha((doc/name).read_bytes())+'  '+name+'\n' for name in paths))

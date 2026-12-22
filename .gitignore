@@ -4,6 +4,7 @@
 *.env
 *.zip
 !docs/ImmiRelay.zip
+!docs/ImmiRelay-Logos.zip
 *.png
 __pycache__/
 tests/test-results.json

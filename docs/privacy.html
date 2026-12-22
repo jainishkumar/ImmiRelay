@@ -1,11 +1,279 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>How the tools handle data | ImmiRelay</title><link rel="icon" href="favicon.svg"><style>body{max-width:840px;margin:auto;padding:3% 5% 5%;color:#101f33;font:18px/1.55 system-ui}nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-bottom:1px solid #cddce0;padding:10px 0 22px}nav img{width:200px;display:block}a{color:#006751;font-weight:620;text-underline-offset:4px}small{display:block;margin-top:32px;letter-spacing:.1em;font-weight:700;font-size:13px;color:#006751}h1,h2{line-height:1.14;letter-spacing:-.04em}h1{font-size:clamp(35px,6vw,56px);margin:12px 0}h2{margin:34px 0 8px}img{max-width:100%;height:auto}main>img{border-radius:12px;border:1px solid #cedde3}li{margin:12px 0}code{background:#e5f6f1;color:#00543d;overflow-wrap:anywhere}.links{display:flex;flex-wrap:wrap;gap:12px}.links a{padding:10px 14px;background:#101f33;color:white;border-radius:9px;text-decoration:none}.links a:first-child{background:#00cfa2;color:#101f33}@media print{body{font-size:11pt}h2,img{break-inside:avoid}h2{break-after:avoid}main>img{width:75%}}</style></head><body><nav><a href="./"><img src="ImmiRelay-Primary.svg" alt="ImmiRelay home"></a><a href="./#tools">Downloads</a></nav><main><small>NON-EXPRESS ENTRY PR PORTAL INTAKE</small><h1>How the tools handle data</h1>
-<p><b>Portal Copilot v0.7.0 · ImmiRelay intake v0.5.0</b> · Use only with your firm’s authorization. ImmiRelay is independent of IRCC. The guided example is a Non-Express Entry PNP file.</p>
-<h2>Before opening a file</h2><p>The software has not undergone an independent security or privacy assessment. Your firm must approve the deployment, purpose, consent, access, retention, deletion and incident procedures before processing personal information. Use a managed device and approved channels. Never send client files to the developer.</p><h2>Public example</h2><p>GitHub Pages serves static files, including videos. The host receives normal web request information such as IP address. The sample has no client login, case inbox, external analytics or case upload endpoint. Filters and preview values are processed in the browser.</p>
-<h2>Local files</h2><p>The offline app and extension process names, dates, family and immigration answers in memory. Only the offline app accepts attachments. An encrypted backup includes them. <b>Share answers</b> includes everyone’s answers and history, including sensitive answers. It excludes attachments, checklist statuses and the case label. Verify the recipient. Give the passphrase separately. There is no recovery service. The renamed document ZIP is unencrypted. Files are not scanned for malware.</p>
-<h2>Extension access</h2><ul><li><b>sidePanel</b> displays answers in the browser.</li><li><b>clipboardWrite</b> copies an answer when requested. Clipboard history and sync may retain it.</li><li><b>activeTab and scripting</b> let you request a check on the current authorized tab. For supported English PR Portal screens, the check uses visible text and controls to identify the form and role, field formats and blank status. It returns fixed metadata locally. Scans do not transmit intake answers. The check monitors the active document for up to 45 seconds. No permanent host permission or remote scripts are included.</li></ul>
-<h2>Supervised entry</h2><p>Verify the client’s authority, the permitted use of the portal, and your professional and privacy obligations before opening a real record. The preview has been tested on offline layouts. Live IRCC compatibility and persistence are unverified. Never use someone else’s account credentials.</p>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Privacy and permissions | ImmiRelay</title>
+<meta name="description" content="What stays on your device, how Portal Copilot checks a field and how to remove local copies of a file.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Privacy and permissions | ImmiRelay"><meta property="og:description" content="What stays on your device, how Portal Copilot checks a field and how to remove local copies of a file.">
+<meta property="og:image" content="https://jainishkumar.github.io/ImmiRelay/github-preview.png">
+<link rel="icon" href="favicon.svg">
+<style>
+/* Shared masthead and footer. Values use px so the intake's own font size cannot shift the brand. */
+:root{--ir-navy:#101f33;--ir-text:#354859;--ir-muted:#516479;--ir-green:#006854;--ir-mint:#00cfa2;--ir-line:#dce5e9;--ir-bg:#f5f8fa;--ir-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.ir-frame{width:min(1160px,calc(100% - 96px));margin-inline:auto}
+.ir-header,.ir-footer{background:#fff;color:var(--ir-navy);font:normal 15px/1.5 var(--ir-font);text-align:left;letter-spacing:normal}
+.ir-header{position:relative;z-index:30;border-bottom:1px solid var(--ir-line)}
+.ir-row{display:flex;align-items:center;gap:30px;height:78px}
+.ir-icon{display:inline-block;flex:none;vertical-align:middle;margin:0}
+.ir-header a,.ir-footer a{text-decoration:none;color:inherit;font-weight:550}
+.ir-wordmark{display:block;line-height:0;width:174px;flex:none}
+.ir-wordmark img{display:block;width:100%;max-width:100%;height:auto;padding:0;margin:0;background:transparent;border:none;border-radius:0}
+.ir-header .ir-wordmark{margin-right:auto}
+.ir-links{display:flex;height:100%;gap:clamp(19px,2.25vw,36px);align-items:stretch}
+.ir-links a{position:relative;display:flex;align-items:center;color:#415467;font-size:14.5px;font-weight:600;white-space:nowrap}
+.ir-links a:hover,.ir-links a[aria-current],.ir-mobile a[aria-current]{color:var(--ir-green)}
+.ir-links a[aria-current]::after{position:absolute;content:"";inset:auto 0 -1px;height:3px;background:#00ae8a;border-radius:4px 4px 0 0}
+.ir-header .ir-get{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#fff;background:var(--ir-navy);border:1px solid var(--ir-navy);border-radius:9px;height:42px;padding:0 17px;font-size:14px;font-weight:650;white-space:nowrap}
+.ir-get .ir-icon{width:17px;height:17px;color:#5ee4c2}
+.ir-header .ir-get:hover{background:#20415a}
+.ir-header .ir-mobile{display:none;background:none;padding:0;border:none;margin:0;position:static}
+.ir-mobile summary{list-style:none;cursor:pointer;display:grid;place-items:center;height:42px;width:42px;border:1px solid var(--ir-line);border-radius:8px}
+.ir-mobile summary::-webkit-details-marker{display:none}
+.ir-mobile[open] summary svg:first-child,.ir-mobile:not([open]) summary svg:last-child{display:none}
+.ir-mobile nav{position:absolute;top:100%;left:0;right:0;padding:10px max(20px,calc((100% - 1160px)/2)) 18px;background:#fff;border-block:1px solid var(--ir-line);box-shadow:0 20px 40px #101f3315;max-height:76vh;overflow:auto}
+.ir-mobile a{display:block;padding:11px 15px;border-radius:7px;font-weight:600}
+.ir-mobile a[aria-current],.ir-mobile a:hover{background:#e7f8f3}
+.ir-skip:not(:focus){position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.ir-skip:focus{display:block;padding:12px}
+.ir-footer{border-top:1px solid var(--ir-line);color:var(--ir-muted)}
+.ir-footer .ir-foot-grid{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:42px;padding:54px 0 42px}
+.ir-foot-grid>div{display:flex;align-items:flex-start;flex-direction:column;gap:10px;font-size:14px}
+.ir-foot-grid b{color:var(--ir-navy);font-weight:700}
+.ir-foot-grid>div>b{margin-bottom:5px}
+.ir-footer .ir-wordmark{width:157px}
+.ir-footer p{color:inherit;margin:7px 0 0;line-height:1.7;max-width:275px;font-size:14px}
+.ir-footer a{font-weight:500}
+.ir-footer a:hover{text-decoration:underline;text-underline-offset:4px;color:var(--ir-green)}
+.ir-footer .ir-icon,.ir-mobile a .ir-icon{width:16px;height:16px}
+.ir-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:21px 0 28px;border-top:1px solid var(--ir-line);font-size:13px}
+:where(.ir-page,.ir-tool) :is(a,summary,button,label):focus-visible{outline:3px solid #008069;outline-offset:4px}
+@media(max-width:1080px){.ir-frame{width:calc(100% - 64px)}.ir-row{gap:23px}.ir-links{gap:19px}.ir-wordmark{width:162px}}
+@media(max-width:935px){.ir-links{display:none}.ir-row{height:70px;gap:12px}.ir-header .ir-mobile{display:block}.ir-footer .ir-foot-grid{grid-template-columns:repeat(3,1fr);gap:32px}.ir-foot-grid>div:first-child{grid-column:1/-1}.ir-footer p{max-width:450px}}
+@media(max-width:640px){.ir-frame{width:calc(100% - 40px)}.ir-row{height:66px;gap:9px}.ir-wordmark{width:148px}.ir-header .ir-get{height:39px;padding:0 12px;font-size:13px;gap:6px}.ir-mobile summary{width:39px;height:39px}.ir-get-extra{display:none}.ir-footer .ir-foot-grid{grid-template-columns:1fr 1fr;gap:28px 16px;padding:36px 0}.ir-foot-grid>div:last-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:9px 16px}.ir-foot-grid>div:last-child>b{grid-column:1/-1}}
+@media(max-width:370px){.ir-wordmark{width:130px}.ir-frame{width:calc(100% - 30px)}.ir-row{gap:7px}.ir-header .ir-get{padding:0 9px}.ir-get .ir-icon{display:none}}
+@media print{.ir-header{border:none}.ir-links,.ir-header .ir-get,.ir-header .ir-mobile,.ir-footer,.ir-skip{display:none}.ir-frame{width:100%}.ir-row{height:56px}}
+</style><style>
+*{box-sizing:border-box}
+html{scroll-padding-top:28px}
+body{margin:0;color:var(--ir-navy);font:16.5px/1.65 var(--ir-font);background:#fff;-webkit-font-smoothing:antialiased}
+main:focus{outline:none}
+h1,h2,h3,p,figure,dl,dd,ul,ol{margin:0}
+h1,h2,h3{font-weight:720;line-height:1.13;text-wrap:balance}
+h1{font-size:clamp(42px,4.38vw,63px);letter-spacing:-.052em;margin:21px 0 18px}
+h1 em{font-style:normal;color:#00745e}
+h2{font-size:clamp(30px,3.05vw,42px);letter-spacing:-.043em}
+h3{font-size:23px;letter-spacing:-.028em}
+p{color:var(--ir-text)}
+b,strong{color:var(--ir-navy);font-weight:670}
+a{color:var(--ir-green);text-decoration-thickness:1px;text-underline-offset:4px;font-weight:630}
+a:hover{color:#004637;text-decoration-thickness:2px}
+main a .ir-icon{width:17px;height:17px;vertical-align:-3px}
+code{font:500 .88em/1.5 ui-monospace,Consolas,monospace;background:#edf3f5;color:#143a4a;padding:3px 6px;border-radius:4px;overflow-wrap:anywhere}
+.ir-lead{position:relative;isolation:isolate;border-bottom:1px solid var(--ir-line);background:radial-gradient(ellipse 59% 125% at 91% 85%,#d9f6ef 0,transparent 78%),linear-gradient(110deg,#f8fbfd 8%,#f2f8fb 60%,#ecf7f7);padding:66px 0}
+.ir-lead:before{content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;background:radial-gradient(#2d837530 .9px,transparent 1px) 0 0/19px 19px;mask-image:linear-gradient(100deg,transparent 40%,#000 100%)}
+.ir-duo{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr);align-items:center;gap:clamp(30px,5vw,78px)}
+.ir-home{padding:72px 0 77px}
+.ir-home .ir-duo{grid-template-columns:minmax(0,1.18fr) minmax(420px,1fr)}
+.ir-home h1{font-size:clamp(47px,5.14vw,72px);line-height:1.048;margin:24px 0 22px}
+.intro{max-width:620px;color:#41576b;font-size:clamp(17px,1.38vw,20px);line-height:1.59;letter-spacing:-.009em;text-wrap:pretty}
+.ir-home .intro{max-width:545px}
+.overline,.flag,.tag,.mini-label,.step-label,.eyebrow{font-size:13px;line-height:1.35;font-weight:650}
+.overline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#516479}
+.flag,.tag{display:inline-flex;align-items:center;padding:5px 10px;border-radius:7px;color:#00654f;background:#dcf7ee;border:1px solid #baeadd;font-size:12.5px;letter-spacing:.007em}
+.tag{color:#41566a;background:#f3f6f8;border-color:#e2e8ee}
+.eyebrow,.mini-label,.step-label{text-transform:uppercase;font-size:12px;letter-spacing:.095em;color:var(--ir-green)}
+.eyebrow{margin-bottom:13px;display:flex;align-items:center;gap:10px}
+.eyebrow:before{content:"";width:26px;height:2px;background:#00b48c}
+.buttons{display:flex;align-items:center;flex-wrap:wrap;gap:13px;margin-top:28px;font-size:15px}
+.action{display:inline-flex;justify-content:center;align-items:center;min-height:49px;padding:12px 20px;gap:9px;border-radius:9px;font-size:15px;line-height:1.35;letter-spacing:-.01em;text-decoration:none;font-weight:660;text-align:center;border:1px solid transparent;box-shadow:0 2px 2px #09223a07;transition:background-color .16s,border-color .16s}
+.primary{background:#00765e;color:#fff;border-color:#006a55}
+.primary:hover{background:#005642;color:white}
+.secondary{background:#fff;color:var(--ir-navy);border-color:#c9d7dd}
+.secondary:hover{border-color:#008069;background:#f9fffd}
+main a.action .ir-icon{width:19px;height:19px}
+.after{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-top:21px;font-size:14px;color:var(--ir-muted)}
+.after a{display:inline-flex;align-items:center;text-decoration:none;gap:6px}
+.after span{border-left:1px solid #c6d9dc;padding-left:18px}
+.after a:hover{text-decoration:underline}
+.inventory,.demo-box{background:#fff;border:1px solid #d6e5e6;border-radius:18px;box-shadow:0 20px 50px -22px #0f3a5054,0 4px 12px -6px #092e4118;overflow:hidden}
+.demo-top,.tile-top{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.demo-top{border-bottom:1px solid var(--ir-line);padding:21px 27px}
+.demo-top img{width:min(53%,183px);min-width:0;height:auto}
+.demo-top span{color:var(--ir-muted);font-weight:560;font-size:13px}
+.demo-body{padding:23px 27px 13px}
+.demo-body .mini-label{text-transform:none;letter-spacing:0;font-size:14px;color:#496177;font-weight:500}
+.form-select,.reader-box{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:13px 0 0}
+.form-select input,.reader-box input{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.form-select label,.reader-box label{font-size:13px;cursor:pointer;background:#fff;color:#42566a;text-align:center;padding:9px 0;border:1px solid #d5e0e7;border-radius:7px;font-weight:650}
+.form-select label:hover,.reader-box label:hover{background:#ecfaf6;border-color:#009c7a}
+.form-select input:checked+label,.reader-box input:checked+label{color:#fff;background:var(--ir-navy);border-color:var(--ir-navy)}
+.form-select input:focus-visible+label,.reader-box input:focus-visible+label{outline:3px solid #00b991;outline-offset:2px}
+.form-select section,.reader-box figure{display:none;grid-column:1/-1}
+#form8:checked~section:nth-of-type(1),#form69:checked~section:nth-of-type(2),#form06:checked~section:nth-of-type(3),#form62:checked~section:nth-of-type(4){display:block}
+.form-select h2{font-size:24px;letter-spacing:-.03em;margin:19px 0 9px}
+.form-select dl{display:grid;grid-template-columns:max-content 1fr;font-size:14px;line-height:1.5}
+.form-select dt,.form-select dd{padding-block:9px;border-bottom:1px solid #edf1f4}
+.form-select dt{padding-right:20px;color:var(--ir-muted)}
+.form-select dd{font-weight:580;color:#233e55}
+.form-select :is(dt,dd):last-of-type{border-bottom:none}
+.demo-more{display:flex;align-items:center;justify-content:space-between;padding:15px 27px;border-top:1px solid #d5ede6;color:var(--ir-green);background:#f1fbf7;font-size:14px;text-decoration:none}
+.demo-more:hover{background:#e0f7ee}
+.inventory{width:100%;max-width:410px;justify-self:end;padding:6px 26px}
+.inventory>*{display:flex;align-items:center;gap:13px;padding:13px 0;font-size:15px;color:var(--ir-text);font-weight:520;line-height:1.5}
+.inventory>*+*{border-top:1px solid #e8edf0}
+.inventory .tile-top{padding:15px 0;font-size:18px;letter-spacing:-.02em}
+.inventory strong{font-size:14px;margin-left:auto;font-weight:620;white-space:nowrap;color:#405266}
+.inventory>.tile-top+div,.inventory>a{border-color:#e3ecef}
+.inventory>a,.inventory a strong,.inventory .ir-icon{color:var(--ir-green);text-decoration:none}
+.inventory>a:hover{text-decoration:underline}
+.inventory .ir-icon{height:19px;width:19px}
+.advisory{display:flex;align-items:flex-start;gap:14px;margin-top:28px;padding:15px 19px;border:1px solid #e2e9ec;border-radius:10px;background:#f7f9fa;color:#475c6e;font-size:14.5px;line-height:1.62}
+.advisory .ir-icon{color:#276880;margin:2px 0 0}
+.block{padding-block:72px}
+.band{background:#f6f9fa;border-block:1px solid #e7edf0}
+.band:last-child{border-bottom:none}
+.two,.thirds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:30px}
+.thirds{grid-template-columns:repeat(3,minmax(0,1fr));gap:48px}
+.download,.thirds>article{display:flex;flex-direction:column;align-items:start}
+.download{border:1px solid #d8e2e7;border-radius:16px;padding:30px;box-shadow:0 5px 17px #12273d06}
+.tile-top{width:100%}
+.square{height:45px;width:45px;display:grid;place-items:center;background:#e0f7f0;color:#006e57;border-radius:12px}
+.square svg{width:24px;height:24px}
+.download:nth-child(2) .square{background:#ecf1f6;color:#355971}
+.download h3,.thirds h3{margin:20px 0 11px}
+.download h3{font-size:26px}
+.download p,.thirds p,.films p{font-size:16px;line-height:1.6}
+.steps,.reading ol{list-style:none;padding:0;counter-reset:item}
+.steps{margin:20px 0 24px;font-size:15px;color:var(--ir-text)}
+.steps li,.reading ol li{position:relative;padding-left:36px;counter-increment:item}
+.steps li+li{margin-top:12px}
+.steps li::before,.reading ol li::before{content:counter(item);position:absolute;left:0;top:1px;background:#eef4f6;border-radius:50%;color:#26475b;font-size:12.5px;font-weight:670;height:24px;width:24px;display:grid;place-items:center}
+.download .buttons{width:100%;margin-top:auto;padding-top:21px;border-top:1px solid var(--ir-line);gap:13px 21px}
+.utility{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;margin-top:22px;font-size:14px}
+.utility a,.thirds a,.films a,.qa-layout>div:first-child a{text-decoration:none}
+.utility a:hover,.thirds a:hover,.films a:hover,.qa-layout>div:first-child a:hover{text-decoration:underline}
+.thirds p{margin-bottom:18px}
+.thirds a,.films a{font-size:15px;margin-top:auto}
+.films video{width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:var(--ir-navy);border-radius:12px;display:block;margin-bottom:22px}
+.films h3{margin:9px 0}
+.films p{margin-bottom:12px}
+.disclosure,.answers details,.reading details{border-block:1px solid var(--ir-line)}
+.films+.disclosure{margin-top:30px}
+.ir-page main summary{display:flex;align-items:center;gap:20px;justify-content:space-between;list-style:none;padding:19px 0;cursor:pointer;font-weight:650;color:var(--ir-navy);line-height:1.45}
+.ir-page main summary::-webkit-details-marker{display:none}
+.ir-page main summary:after{content:"+";color:#00765e;font-size:23px;font-weight:400;line-height:1}
+.ir-page main details[open]>summary:after{content:"−"}
+.ir-page main details[open]>:last-child{margin:0 0 22px}
+.ir-page main details+details{border-top:none}
+.qa-layout{display:grid;grid-template-columns:.8fr 1.4fr;gap:64px}
+.qa-layout h2{margin-bottom:20px}
+.article-layout{display:grid;grid-template-columns:250px minmax(0,775px);justify-content:space-between;gap:clamp(42px,7vw,100px);padding:56px 0 82px}
+.toc{position:sticky;top:30px;align-self:start;border-right:1px solid var(--ir-line);padding-right:24px;font-size:14.5px}
+.toc .mini-label{margin:0 0 15px 10px}
+.toc nav,.toc a{display:flex}
+.toc nav{flex-direction:column;gap:4px}
+.toc a{padding:10px 9px;gap:12px;line-height:1.48;border-radius:7px;text-decoration:none;font-weight:590;align-items:center;color:#3d546a}
+.toc a span{font-weight:520;font-size:13px;color:#64788a;font-variant-numeric:tabular-nums}
+.toc .toc-cta{margin-top:14px;border-top:1px solid var(--ir-line);padding-top:18px;border-radius:0;color:var(--ir-green)}
+.toc a:hover{background:#f1f8f7}
+.reading{max-width:100%;min-width:0}
+.reading>section+section{border-top:1px solid var(--ir-line);margin-top:44px;padding-top:42px}
+.reading h2{font-size:clamp(27px,2.5vw,35px);margin:0 0 18px;letter-spacing:-.035em}
+.reading h3{font-size:21px;letter-spacing:-.02em;margin:24px 0 10px}
+.reading p,.reading li,.reader-notes p{font-size:17px;line-height:1.69;color:var(--ir-text);overflow-wrap:anywhere}
+.reading p+p,.reading p+ol,.reading p+a{margin-top:16px}
+.reading p+a{display:inline-block}
+.reading ul{padding-left:21px}
+.reading li+li{margin-top:16px}
+.step-label{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.step-label span{background:#dcf7ee;display:grid;place-items:center;border-radius:7px;width:33px;height:30px;letter-spacing:.01em;font-size:14px}
+.reading figure,.reading details{margin:25px 0 0;border:1px solid var(--ir-line);background:#f6f9fa;border-radius:12px;padding:0 21px}
+.reading figure{text-align:center;padding:22px}
+.reading figure img{display:block;width:100%;height:auto;margin:auto;border:1px solid #e1eaed;border-radius:9px}
+.reading .fig-side-panel img{max-width:410px}
+.reading .fig-field-review img{max-width:625px}
+.reading figcaption{font-size:14px;color:var(--ir-muted);margin-top:13px}
+.reading .forms{margin:26px 0;display:grid;gap:0;border:1px solid var(--ir-line);border-radius:13px;overflow:hidden}
+.forms>div{padding:22px}
+.forms>div+div{border-top:1px solid var(--ir-line)}
+.forms h3{display:flex;align-items:center;flex-wrap:wrap;margin:0 0 9px;gap:10px;font-size:19px}
+.forms p{font-size:16px}
+.reader-layout{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:clamp(32px,6vw,88px);align-items:start}
+.reader-box{margin:0;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.reader-box figure{background:#f2f7f9;overflow:hidden;border-radius:12px;margin-top:10px}
+.reader-box img{width:100%;height:auto;display:block}
+.reader-notes h2{margin-bottom:16px}
+.reader-notes p{margin:0 0 23px}
+.reader-notes .subtle{font-size:14px;margin-top:24px}
+.small-block p{margin-top:14px}
+@media(max-width:1080px){.ir-home .ir-duo{grid-template-columns:1.1fr 1fr;gap:30px}.ir-home h1{font-size:5.15vw}.demo-body,.demo-top,.demo-more{padding-inline:19px}.ir-duo .buttons{gap:10px}.action{padding-inline:14px;font-size:14px}.article-layout{grid-template-columns:210px minmax(0,1fr);gap:44px}.toc{padding-right:14px}.thirds{gap:28px}.reader-box label span{display:none}}
+@media(max-width:935px){.ir-duo,.ir-home .ir-duo{grid-template-columns:1fr;gap:35px}.ir-lead,.ir-home{padding:49px 0}.ir-home h1,h1{font-size:clamp(44px,7vw,60px)}.ir-home .intro{max-width:640px}.demo-box,.inventory{max-width:620px;justify-self:start;width:100%}.inventory{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}.inventory .tile-top{grid-column:1/-1}.article-layout{grid-template-columns:1fr;padding-top:30px;gap:38px}.toc{position:static;border:none;border-bottom:1px solid var(--ir-line);padding:0 0 20px}.toc nav{display:grid;grid-template-columns:repeat(2,1fr)}.toc .toc-cta{display:none}.two,.thirds,.qa-layout{grid-template-columns:1fr;gap:28px}.thirds{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.reader-layout{grid-template-columns:1fr}.reader-box{max-width:600px;width:100%;margin:auto}.reader-notes{max-width:600px;margin:auto}.block{padding-block:54px}.view-install .ir-lead .ir-duo{gap:24px}.ir-lead:before{opacity:.4}}
+@media(max-width:640px){.ir-lead,.ir-home{padding:34px 0 38px}.ir-home h1,h1{font-size:clamp(37px,8.85vw,48px);line-height:1.08;margin:18px 0}.intro{font-size:17px}.overline{font-size:12px;gap:9px}.ir-lead .buttons,.download .buttons{display:grid;grid-template-columns:1fr;text-align:center}.action{font-size:15px;min-height:46px}.buttons{margin-top:22px}.after{font-size:12px;gap:10px}.after span{padding-left:10px}.demo-top{padding:17px}.demo-body{padding:18px 15px 9px}.demo-top span{font-size:12px}.demo-body .mini-label{font-size:13px}.demo-more{padding:14px 16px}.form-select label{font-size:11.5px;padding:10px 0}.form-select{gap:4px}.form-select h2{font-size:21px;margin-top:16px}.form-select dl{font-size:13px}.form-select dt{padding-right:12px}.form-select dd{overflow-wrap:anywhere}.thirds{grid-template-columns:1fr;gap:33px}.block{padding-block:44px}.advisory{margin:21px 0 0;font-size:14px;padding:14px;gap:10px}.download{padding:21px}.inventory{display:block;padding:3px 17px}.inventory>*{font-size:14px;gap:9px}.inventory strong{font-size:13px}.inventory .tile-top{font-size:16px}.toc a{font-size:13px;padding:9px 3px;gap:7px}.toc .mini-label{margin-left:3px}.toc nav{gap:4px 10px}.reading p,.reading li,.reader-notes p{font-size:16px}.reading figure{padding:12px}.reading details{padding:0 14px}.reading figure img{border-radius:5px}.forms>div{padding:17px}.article-layout{padding-bottom:48px}.reader-box label{font-size:15px}.ir-lead:before{display:none}}
+@media(max-width:360px){.overline{font-size:11.5px}.form-select label{font-size:10px}.toc nav{grid-template-columns:1fr}.after span{border:none;padding-left:0}.ir-home h1{font-size:34px}.inventory>*{font-size:13px}.inventory strong{font-size:12px}}
+@media print{body{font-size:11pt}.ir-lead,.ir-home,.block{background:none;padding:18px 0}.ir-lead:before,.buttons,.after,.toc,.inventory,.demo-box,.films,.utility,.reader-box label,.reader-box input{display:none}.article-layout,.ir-duo,.ir-home .ir-duo,.reader-layout,.two,.thirds{display:block;padding:10px 0}.reading>section+section{margin-top:14px;padding-top:14px}.reading p,.reading li{font-size:11pt}.reader-box figure{display:block;break-after:page}.reader-box img{max-height:85vh;width:auto;max-width:100%}.reading figure,.reading li,h2,h3,.forms>div{break-inside:avoid}h2,h3{break-after:avoid}h1{font-size:30pt}.reading figure img{max-height:260px;width:auto;max-width:100%}}
+#page-1:checked~figure:nth-of-type(1){display:block}
+#page-2:checked~figure:nth-of-type(2){display:block}
+#page-3:checked~figure:nth-of-type(3){display:block}
+#page-4:checked~figure:nth-of-type(4){display:block}
+#page-5:checked~figure:nth-of-type(5){display:block}
+#page-6:checked~figure:nth-of-type(6){display:block}
+#page-7:checked~figure:nth-of-type(7){display:block}
+.article-layout:has(#install:target) .toc a[href="#install"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#intake:target) .toc a[href="#intake"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#draft:target) .toc a[href="#draft"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#check:target) .toc a[href="#check"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#forms:target) .toc a[href="#forms"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#updates:target) .toc a[href="#updates"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#before:target) .toc a[href="#before"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#public:target) .toc a[href="#public"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#files:target) .toc a[href="#files"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#access:target) .toc a[href="#access"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#entry:target) .toc a[href="#entry"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#clear:target) .toc a[href="#clear"]{background:#dcf7ee;color:#00654f}
+.article-layout:has(#report:target) .toc a[href="#report"]{background:#dcf7ee;color:#00654f}
+.keep{white-space:nowrap}
+</style></head>
+<body class="ir-page view-privacy"><div class="ir-header" id="top">
+<a class="ir-skip" href="#content">Skip to content</a>
+<div class="ir-frame ir-row"><a class="ir-wordmark" href="./" aria-label="ImmiRelay home"><img alt="ImmiRelay" width="746" height="148" src="ImmiRelay-Primary.svg"></a>
+<nav class="ir-links" aria-label="Main"><a href="./">Overview</a><a href="install.html">Setup guide</a><a href="household-tests.html">Practice</a><a href="case-review.html">Case review</a><a href="privacy.html" aria-current="page">Privacy</a></nav>
+<a href="Portal-Copilot-v0.7.0.zip" download class="ir-get"><svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>Download<span class="ir-get-extra"> kit</span></span></a>
+<details class="ir-mobile"><summary aria-label="Menu"><svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 6h18M3 12h18M3 18h18"/></svg><svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M5 5l14 14M5 19 19 5"/></svg></summary>
+<nav aria-label="Mobile"><a href="./">Overview</a><a href="install.html">Setup guide</a><a href="household-tests.html">Practice</a><a href="case-review.html">Case review</a><a href="privacy.html" aria-current="page">Privacy</a><a href="ImmiRelay.html">Sample intake</a><a href="./#videos">Videos</a><a href="https://github.com/jainishkumar/ImmiRelay">GitHub <svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 17 18 6M8 6h10v10"/></svg></a></nav></details>
+</div></div>
+<main id="content" tabindex="-1">
+<section class="ir-lead"><div class="ir-frame"><div class="overline"><span class="flag">Data handling</span> Portal Copilot v0.7.0 &nbsp;·&nbsp; ImmiRelay v0.5.0</div>
+<h1>Privacy and <em>permissions</em></h1><p class="intro">Understand where a client’s answers go, what the extension can access and which files remain on your device.</p>
+<div class="buttons"><a href="#access" class="action primary"><svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 2C9 4 5 5 3.5 5v6c0 5 3.5 9 8.5 11 5-2 8.5-6 8.5-11V5C19 5 15 4 12 2ZM8.5 12l2.3 2.4 4.9-5.1"/></svg> Review permissions</a><a href="https://github.com/jainishkumar/ImmiRelay/blob/main/SECURITY.md" class="action secondary">Security notes <svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 17 18 6M8 6h10v10"/></svg></a></div>
+</div></section><div class="ir-frame article-layout"><aside class="toc"><div class="mini-label">On this page</div><nav aria-label="On this page"><a href="#before"><span>01</span>Before you begin</a><a href="#public"><span>02</span>Public example</a><a href="#files"><span>03</span>Local files</a><a href="#access"><span>04</span>Extension access</a><a href="#entry"><span>05</span>Supervised entry</a><a href="#clear"><span>06</span>Clear and delete</a><a href="#report"><span>07</span>Report a problem</a></nav><a class="toc-cta" href="install.html"><svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1Zm0 0v14"/></svg> Setup guide</a></aside><div class="reading">
+<section id="before"><h2>Before opening a file</h2><p><b>Independent security and privacy assessment is pending.</b> Your firm must approve the deployment, purpose, consent, access, retention, deletion and incident procedures before processing personal information. Use a managed device and approved channels. Never send client files to the developer.</p></section>
+
+<section id="public"><h2>Public example</h2><p>GitHub Pages serves static files, including videos. The host receives normal web request information such as IP address. The sample has no client login, case inbox, external analytics or case upload endpoint. Filters and preview values are processed in the browser.</p>
+</section>
+
+<section id="files"><h2>Local files</h2><p>The offline app and extension process names, dates, family and immigration answers in memory. Only the offline app accepts attachments. An encrypted backup includes them. <b>Share answers</b> includes everyone’s answers and history, including sensitive answers. It excludes attachments, checklist statuses and the case label. Verify the recipient. Give the passphrase separately. There is no recovery service. </p><p>The renamed document ZIP is <b>unencrypted</b>. Files are not scanned for malware.</p>
+</section>
+
+<section id="access"><h2>Extension access</h2><ul><li><b>sidePanel</b> displays answers in the browser.</li><li><b>clipboardWrite</b> copies an answer when requested. Clipboard history and sync may retain it.</li><li><b>activeTab and scripting</b> let you request a check on the current authorized tab. For supported English PR Portal screens, the check uses visible text and controls to identify the form and role, field formats and blank status. It returns fixed metadata locally. Scans do not transmit intake answers. The check monitors the active document for up to 45 seconds. No permanent host permission or remote scripts are included.</li></ul>
+</section>
+
+<section id="entry"><h2>Supervised entry</h2><p>Verify the client’s authority, the permitted use of the portal, and your professional and privacy obligations before opening a real record. The preview has been tested on offline layouts. Live IRCC compatibility and persistence are unverified. Never use someone else’s account credentials.</p>
 <p><b>Check active form</b> inspects supported controls. <b>Fill</b> sends your selected values and the comparison fields needed for the current section into an isolated script on the active page. Approved values placed in that page can be read by the portal and its scripts. They may be saved immediately. Partial changes may remain after an error. The extension cannot undo them. It does not upload files, sign or submit an application.</p>
 <p><b>Download report</b> creates an optional local JSON file with version, portal role, form category, outcome and counts. It excludes answers, names, dates, field labels, page links and case identifiers. Review it before sharing. No report is sent automatically.</p>
 <p><a href="install.html">How to check one field</a> · <a href="Portal-Copilot-v0.7.0-Field-Guide.pdf" download>Download the guide</a></p>
-<h2>Clear and delete</h2><p>Clear session in both tools. A 15-minute idle limit is a fallback and may be delayed during browser suspension. Delete downloads, local backups and other copies, including shared and synced copies. Clear clipboard history, empty trash, then remove the extension if no longer needed. The app cannot erase copies held elsewhere.</p>
-<h2>Report a problem</h2><p>Stop using the affected build and inform your firm’s privacy lead if you suspect exposure. For help, use <a href="https://github.com/jainishkumar/ImmiRelay/issues">the project issue tracker</a> with a redacted example only. Never publish a vulnerability, passwords, case details or private screenshots. Contact the maintainer privately for sensitive reports.</p></main></body></html>
+</section>
+
+<section id="clear"><h2>Clear and delete</h2><p>Clear session in both tools. A 15-minute idle limit is a fallback and may be delayed during browser suspension. Delete downloads, local backups and other copies, including shared and synced copies. Clear clipboard history, empty trash, then remove the extension if no longer needed. The app cannot erase copies held elsewhere.</p>
+</section>
+
+<section id="report"><h2>Report a problem</h2><p>Stop using the affected build and inform your firm’s privacy lead if you suspect exposure. For help, use <a href="https://github.com/jainishkumar/ImmiRelay/issues">the project issue tracker</a> with a redacted example only. Never publish a vulnerability, passwords, case details or private screenshots. Contact the maintainer privately for sensitive reports.</p></section>
+</div></div>
+</main>
+<footer class="ir-footer"><div class="ir-frame">
+<div class="ir-foot-grid"><div><a class="ir-wordmark" href="./" aria-label="ImmiRelay home"><img alt="ImmiRelay" width="746" height="148" src="ImmiRelay-Primary.svg"></a><p>Developed by <b>Flownex</b><br>Free tools for the Non-Express Entry PR Portal.</p></div>
+<div><b>Tools</b><a href="Portal-Copilot-v0.7.0.zip" download>Portal Copilot v0.7.0</a><a href="ImmiRelay.zip" download>Client intake v0.5.0</a><a href="ImmiRelay.html">Sample intake</a><a href="household-tests.html">Practice cases</a></div>
+<div><b>Learn</b><a href="install.html">Setup guide</a><a href="Portal-Copilot-v0.7.0-Field-Guide.pdf" download>PDF checklist</a><a href="case-review.html">Case review</a><a href="./#videos">Videos</a></div>
+<div><b>Project</b><a href="privacy.html">Privacy</a><a href="https://github.com/jainishkumar/ImmiRelay">GitHub <svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 17 18 6M8 6h10v10"/></svg></a><a href="https://github.com/jainishkumar/ImmiRelay/blob/main/CHANGELOG.md">Release notes</a><a href="SHA256SUMS.txt">SHA-256 checksums</a></div></div>
+<div class="ir-end"><span>Independent of IRCC and the Government of Canada.</span><a href="#top">Back to top <svg aria-hidden="true" class="ir-icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></a></div></div></footer></body></html>

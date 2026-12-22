@@ -1,5 +1,8 @@
 <div align="center">
-  <img src="brand/ImmiRelay-Primary.svg" width="390" alt="ImmiRelay">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/ImmiRelay-Reverse.svg">
+    <img src="brand/ImmiRelay-Primary.svg" width="325" alt="ImmiRelay">
+  </picture>
   <p>Developed by <strong>Flownex</strong></p>
   <p><strong>Non-Express Entry PR Portal intake · Free for RCICs and immigration teams</strong></p>
   <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/install.html">Installation guide</a> · <a href="https://jainishkumar.github.io/ImmiRelay/#videos">Watch demo and setup videos</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
@@ -93,7 +96,10 @@ Choose **Form preview → Scan preview**. Compare the proposed answers with the 
 
 [Illustrated installation guide](https://jainishkumar.github.io/ImmiRelay/install.html) · [Checksums](https://jainishkumar.github.io/ImmiRelay/SHA256SUMS.txt) · [Privacy](https://jainishkumar.github.io/ImmiRelay/privacy.html)
 
-<img src="brand/Portal-Copilot.svg" width="280" alt="Portal Copilot">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/Portal-Copilot-Reverse.svg">
+  <img src="brand/Portal-Copilot.svg" width="250" alt="Portal Copilot">
+</picture>
 
 Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a dedicated profile.
 
@@ -164,7 +170,9 @@ The app uses HTML, CSS, JavaScript and Web Crypto. No server, account or API key
 |---|---|
 | [web/](web/) | Shared intake interface, schema, validation and local export logic |
 | [extension/](extension/) | Manifest V3 side panel, action handler and compatibility checks |
-| [docs/](docs/) | GitHub Pages website and downloadable bundles |
+| [website/](website/) | Shared navigation, page templates, styles and public page generator |
+| [docs/](docs/) | Generated GitHub Pages website and downloadable bundles |
+| [Logo kit](https://jainishkumar.github.io/ImmiRelay/ImmiRelay-Logos.zip) | Current transparent wordmarks, dark variants and icons |
 | [brand/](brand/) | ImmiRelay and Portal Copilot artwork and screenshots |
 | [tests/](tests/) | Synthetic test cases and browser checks |
 | [build.py](build.py) | Builds the single-file intake, copies shared assets and packages the two ZIP files |

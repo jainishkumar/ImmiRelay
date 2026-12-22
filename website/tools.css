@@ -1,0 +1,20 @@
+.ir-tool{margin:0;background:var(--ir-bg);color:var(--ir-navy)}
+.ir-workspace{min-height:75vh;outline:none}
+.tool-household-tests .ir-workspace>header{display:none}
+.tool-household-tests .ir-workspace main{width:min(1160px,calc(100% - 96px));padding-block:48px 64px}
+.tool-household-tests .ir-workspace h1{font:700 clamp(32px,3.7vw,46px)/1.1 var(--ir-font);letter-spacing:-.045em;margin:12px 0}
+.tool-household-tests .ir-workspace .kicker{color:var(--ir-green);font-size:12px;font-weight:700;letter-spacing:.09em}
+.tool-household-tests .stats{background:var(--ir-navy);border-radius:14px;padding-block:24px;margin:26px 0}
+.tool-household-tests .ir-workspace .primary{background:#006854}
+.tool-household-tests .ir-workspace .card{border-color:var(--ir-line);border-radius:14px}
+.tool-ImmiRelay .sidebar .brand,.tool-ImmiRelay .sidebar .subbrand,.tool-ImmiRelay .topbar .actions a[href="./"]{display:none}
+.tool-ImmiRelay .sidebar{background:var(--ir-navy);border-radius:12px;height:auto;top:18px;align-self:start;padding-top:12px}
+.tool-ImmiRelay .shell{max-width:1440px;margin:auto;padding:26px 3%;grid-template-columns:232px minmax(0,1fr);gap:20px;min-height:80vh}
+.tool-ImmiRelay .topbar{border-radius:12px 12px 0 0}
+.tool-ImmiRelay .sidebar .navlabel{margin-top:12px}
+.tool-ImmiRelay .main{min-width:0}
+.tool-ImmiRelay .content{padding-inline:0}
+.tool-ImmiRelay .ir-header,.tool-ImmiRelay .ir-footer{--ir-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+@media(max-width:1080px){.tool-household-tests .ir-workspace main{width:calc(100% - 64px)}.tool-ImmiRelay .shell{grid-template-columns:200px minmax(0,1fr)}}
+@media(max-width:1000px){.tool-ImmiRelay .shell{display:block;padding:15px}.tool-ImmiRelay .sidebar{display:flex;gap:5px;overflow:auto;position:static;align-items:center;padding:8px;margin-bottom:12px}.tool-ImmiRelay .sidebar .navbtn{flex:0 0 auto;width:auto;white-space:nowrap;margin:0}.tool-ImmiRelay .sidebar .navlabel,.tool-ImmiRelay .sidebar .footer{display:none}}
+@media(max-width:640px){.tool-household-tests .ir-workspace main{width:calc(100% - 40px);padding-top:26px}.tool-ImmiRelay .shell{padding:12px}.tool-ImmiRelay .content{min-width:0}}

@@ -7,6 +7,10 @@ Keep the RCIC kit, PDF, website and GitHub downloads on the same approved versio
 - [Illustrated setup](https://jainishkumar.github.io/ImmiRelay/install.html)
 - [Public checksums](https://jainishkumar.github.io/ImmiRelay/SHA256SUMS.txt)
 
+## Website changes
+
+Use the templates in `website/` and the single header and footer in `website/render.py`. Run `python build.py` from the repository root. The two interactive views receive the same navigation after the offline downloads have been packaged. Check that design-only releases keep the published ZIP and PDF digests unchanged. Run `python tests/publication.py` and `python tests/hosted.py` to check the generated pages, all download targets, responsive layout and logo dimensions.
+
 ## Prepare the release
 
 1. Start from current main. Read `release/current.json` for the kit and intake versions. Change the extension version in that record, the Chrome manifest, display strings, diagnostics and installed tests. For changes to the client intake, update its version in the record and in `web/app.js`. The build uses the intake sources for shared files.

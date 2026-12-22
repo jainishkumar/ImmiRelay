@@ -7,7 +7,13 @@ from urllib.parse import urlsplit
 import fitz
 
 root=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root))
+from website.render import public_view, marketing, META
 doc=root/'docs'
+for name in META:
+    assert (doc/(name+'.html')).read_text()==marketing(name),name
+assert b'<rect' not in (root/'brand/ImmiRelay-Primary.svg').read_bytes()
+
 release=json.loads((root/'release/current.json').read_text())
 ver=release['version']
 intake=release['intake']
@@ -35,7 +41,12 @@ with fitz.open(stream=guide,filetype='pdf') as pdf:
     assert 'public website offers a read-only extension' not in body
     assert all(token in body for token in ['0008','5669','5406','5562',intake,zipname])
 check_sums((doc/'SHA256SUMS.txt').read_text(),lambda n:(doc/n).read_bytes(),
-           {zipname,pdfname,'Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf','ImmiRelay.html','ImmiRelay.zip'})
+           {zipname,pdfname,'ImmiRelay-Logos.zip','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf','ImmiRelay.html','ImmiRelay.zip'})
+with ZipFile(doc/'ImmiRelay-Logos.zip') as logos:
+    assert len(logos.namelist())==9
+    for member in logos.namelist():
+        assert member.endswith('.svg') and '/' not in member
+        assert logos.read(member)==(root/'brand'/member).read_bytes()
 with ZipFile(io.BytesIO(kit)) as z:
     assert not z.testzip()
     paths=z.namelist()
@@ -46,7 +57,12 @@ with ZipFile(io.BytesIO(kit)) as z:
     approved_ext={'Portal-Copilot/'+n for n in ('manifest.json','sidepanel.html','app.js','background.js','copilot.js','core.js','logos.js','schema.js','rows.js','target.js','style.css','copilot-16.png','copilot-24.png','copilot-32.png','copilot-48.png','copilot-128.png')}
     assert set(paths)==set(resources)|approved_ext|{'SHA256SUMS.txt'}
     check_sums(z.read('SHA256SUMS.txt').decode(),z.read,set(paths)-{'SHA256SUMS.txt'})
-    for n,p in resources.items():assert z.read(n)==p.read_bytes(),n
+    for n,p in resources.items():
+        data=z.read(n)
+        if n in ['ImmiRelay.html','Household-tests.html']:
+            data=public_view(p.stem,data)
+        assert data==p.read_bytes(),n
+    intake_html=z.read('ImmiRelay.html')
     for n in approved_ext:assert z.read(n)==(root/'extension'/Path(n).name).read_bytes(),n
     manifest=json.loads(z.read('Portal-Copilot/manifest.json'))
     assert manifest['version']==ver and ver in manifest['action']['default_title']
@@ -60,7 +76,8 @@ with ZipFile(io.BytesIO(kit)) as z:
         if not ref.startswith(('https://','#')): assert ref in paths,ref
 with ZipFile(doc/'ImmiRelay.zip') as z:
     assert set(z.namelist())=={'ImmiRelay.html','START-HERE.txt'}
-    for n in z.namelist():assert z.read(n)==(doc/n).read_bytes()
+    assert z.read('ImmiRelay.html')==intake_html
+    assert z.read('START-HERE.txt')==(doc/'START-HERE.txt').read_bytes()
 class LocalLinks(HTMLParser):
     def handle_starttag(self,tag,attrs):
         for k,v in attrs:

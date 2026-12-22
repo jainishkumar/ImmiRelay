@@ -70,3 +70,6 @@ if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRON
   subprocess.run(['xvfb-run','-a',sys.executable,'tests/installed_entry.py'],check=True)
 if os.environ.get('GITHUB_ACTIONS') == 'true':
   subprocess.run([sys.executable,'tests/households.py'],check=True)
+
+if os.environ.get('GITHUB_ACTIONS') == 'true':
+  subprocess.run([sys.executable,'tests/row_entry.py'],check=True)

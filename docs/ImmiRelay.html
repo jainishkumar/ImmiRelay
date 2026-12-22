@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iPUS0A0N4jK2Lng1/FFteAK2I94xl6sdCYf6RW0QcSQ=' 'sha256-hXZKPMbAOva5ROaG3L2ks4d92MSgXX1FtQGqAUN74Ow=' 'sha256-8/tQldEfMvLGISXXi8MU1ackq38TLPbmIqxdq0LHaeA=' 'sha256-M12GygkagRL8quX0UBNRYbVbrHV125cnkLD+U2gkr/Y='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; worker-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMjAiIGhlaWdodD0iMzIwIiB2aWV3Qm94PSIwIDAgMzIwIDMyMCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTMgNTYpIHNjYWxlKDEpIj48cGF0aCBmaWxsPSIjMDBDRkEyIiBkPSJNNzIgMEgxNjVRMjIxIDAgMjQwIDU2SDI1MVYzN0wyOTQgNzYgMjUxIDExNFY5NkgyNDBRMjMxIDEyNSAyMDAgMTQzTDI0NSAyMDhIMjAwTDE2MSAxNTJIMTI1VjE2NUw4OSAxMzQgMTI1IDEwM1YxMTZIMTY5VjEyNkwyMjcgNzYgMTY5IDI2VjM3SDEyMlE5NCAzNyA3MiA1M1oiLz4KPHBhdGggZmlsbD0iIzEwMUYzMyIgZD0iTTAgMTM0IDQ0IDk0VjExM0g1NVE3MCA1OCAxMjQgNThIMTcwVjQ2TDIwNSA3NiAxNzAgMTA2VjkzSDEyNVY4M0w2NiAxMzQgMTI1IDE4M1YyMDhRNzMgMjA1IDU1IDE1M0g0NFYxNzNaIi8+PC9nPjwvc3ZnPg=="><title>ImmiRelay | Non-Express Entry PR Portal intake</title><style>:root {
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iPUS0A0N4jK2Lng1/FFteAK2I94xl6sdCYf6RW0QcSQ=' 'sha256-hXZKPMbAOva5ROaG3L2ks4d92MSgXX1FtQGqAUN74Ow=' 'sha256-8/tQldEfMvLGISXXi8MU1ackq38TLPbmIqxdq0LHaeA=' 'sha256-tDfoptuvZ/YYKuOhR8FelIpOr+agdOTjNvp6ZPkNBeo='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; worker-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMjAiIGhlaWdodD0iMzIwIiB2aWV3Qm94PSIwIDAgMzIwIDMyMCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTMgNTYpIHNjYWxlKDEpIj48cGF0aCBmaWxsPSIjMDBDRkEyIiBkPSJNNzIgMEgxNjVRMjIxIDAgMjQwIDU2SDI1MVYzN0wyOTQgNzYgMjUxIDExNFY5NkgyNDBRMjMxIDEyNSAyMDAgMTQzTDI0NSAyMDhIMjAwTDE2MSAxNTJIMTI1VjE2NUw4OSAxMzQgMTI1IDEwM1YxMTZIMTY5VjEyNkwyMjcgNzYgMTY5IDI2VjM3SDEyMlE5NCAzNyA3MiA1M1oiLz4KPHBhdGggZmlsbD0iIzEwMUYzMyIgZD0iTTAgMTM0IDQ0IDk0VjExM0g1NVE3MCA1OCAxMjQgNThIMTcwVjQ2TDIwNSA3NiAxNzAgMTA2VjkzSDEyNVY4M0w2NiAxMzQgMTI1IDE4M1YyMDhRNzMgMjA1IDU1IDE1M0g0NFYxNzNaIi8+PC9nPjwvc3ZnPg=="><title>ImmiRelay | Non-Express Entry PR Portal intake</title><style>:root {
   --nav: #101f33;
   --nav2: #15354c;
   --ink: #192e3d;
@@ -1928,7 +1928,7 @@ button:disabled {
         'Confirm the person, form and exact question before copying an answer. Keep example answers out of live files.',
       ) +
       (panel
-        ? '<div class="banner">Portal Copilot · Developed by Flownex<br>Non-Express Entry PR Portal · Select the principal applicant and IMM 0008. No signatures or submission.<div id="portalControls"></div></div>'
+        ? '<div class="banner">Portal Copilot · Developed by Flownex<br>Non-Express Entry PR Portal · Check the person and form. No signatures or submission.<div id="portalControls"></div></div>'
         : '') +
       selectPeople() +
       '<div class="card"><div class="grid"><div class="field"><label>Application form</label><select id="form">' +
@@ -2155,11 +2155,14 @@ button:disabled {
       );
       if (
         view === 'guide' &&
-        cur() === c.adults[0] &&
-        form === 'IMM 0008' &&
+        ((cur() === c.adults[0] && form === 'IMM 0008') ||
+         (['IMM 5669', 'IMM 5406', 'IMM 5562'].includes(form) &&
+          (c.adults.includes(cur()) || R.adultChild(cur())))) &&
         typeof attachCopilot === 'function'
       )
         attachCopilot(cur(), {
+          form, person: cur().role, answers: R.guide(c,form,cur().id),
+          issues: R.issues(c).items.length > 0,
           opened: caseLoaded && c.handoff === 'answers',
           pnp: c.program === 'pnp',
           demo: !!c.demo || /^demo\b/i.test(c.label) || /^DEMO-/i.test(cur().data.passport || ''),

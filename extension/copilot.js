@@ -23,6 +23,11 @@ function attachCopilot(principal, context) {
     'small',
     'Open the extension on the intended tab with the icon or Ctrl+Shift+Y (Mac ⌘⇧Y). Review matching blanks. Existing names, birth dates and mailing country are compared locally before entry.',
   );
+  const rows=['IMM 5669','IMM 5406','IMM 5562'].includes(context.form);
+  const spec=rows?{form:context.form,person:context.person}:null;
+  const rowAnswers=new Map((context.answers||[]).filter(a=>a.form===context.form&&a.key.includes('.')).map(a=>[a.key,a.value]));
+  const invoke = req => rows ? {func:inspectRows,args:[spec,req]} : {func:inspectPrincipal,args:[req]};
+  if(rows)add(root,'small','Only explicitly numbered, fully blank rows can be matched. Confirm the person and every row number. Add rows manually. Background questions, declarations, signatures and unrecognized fields stay manual.');
   const scan = add(root, 'button', 'Check active form', 'btn primary small');
   const out = add(root, 'output', '');
   out.setAttribute('aria-live', 'polite');
@@ -45,8 +50,7 @@ function attachCopilot(principal, context) {
       const tab = await target();
       const [frame] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        func: inspectPrincipal,
-        args: [null],
+        ...invoke(null),
       });
       if (!root.isConnected) return;
       const result = frame?.result;
@@ -71,22 +75,26 @@ function attachCopilot(principal, context) {
           'Open a PNP file exported with Share answers. Full backups and other programs stay read only.');
         return;
       }
+      if(rows&&context.issues){
+        add(out,'div','Resolve the intake review findings before entering history rows.');
+        return;
+      }
       const actions = add(out, 'div', '', 'entry');
-      add(actions,'strong','Principal applicant · ' + IR.personName(principal));
+      add(actions,'strong',(context.person||'Principal applicant') + ' · ' + IR.personName(principal));
       add(actions,'small','Confirm the intended file and each answer. Uncheck any value you want to leave out.');
       const choices = [];
       const skipped = [];
       for (const f of fields) {
-        const value = principal.data[f.key];
-        if (!f.available || typeof value !== 'string' || !value.trim()) {
-          skipped.push(f.name + (!f.available ? ' · already set or unavailable' : ' · no separate answer'));
+        const value = rows ? rowAnswers.get(f.key) : principal.data[f.key];
+        if (!f.available || typeof value !== 'string' || !value.trim() || (rows && value==='Present')) {
+          skipped.push(f.name + (!f.available ? ' · already set or unavailable' : value==='Present'?' · confirm ongoing manually':' · no separate answer'));
           continue;
         }
         const row = add(actions,'label','');
         const box = add(row,'input','');
         box.type = 'checkbox';
         box.dataset.entry = f.key;
-        box.checked = true;
+        box.checked = !rows || choices.length < 100;
         const pair = add(row,'span','');
         add(pair,'small', f.name + ' · ' + f.format + ' · blank');
         add(pair,'bdi',f.format === 'YYYY/MM/DD' ? value.replaceAll('-', '/') : value);
@@ -110,7 +118,7 @@ function attachCopilot(principal, context) {
       const selected = () => choices.filter(({box}) => box.checked).map(({key,value}) => ({key,value}));
       function refresh() {
         const n=selected().length;
-        apply.disabled=!approved.checked || n===0;
+        apply.disabled=!approved.checked || n===0 || n>100;
         apply.textContent='Fill '+n+' selected field'+(n===1?'':'s');
       }
       for (const {box} of choices) box.onchange = () => {approved.checked=false; refresh();};
@@ -138,7 +146,7 @@ function attachCopilot(principal, context) {
           if (current.id !== tab.id || current.url !== tab.url || !root.isConnected) throw Error();
           const [res] = await chrome.scripting.executeScript({
             target:{tabId:tab.id,documentIds:[frame.documentId]},
-            func: inspectPrincipal, args:[{token,batch,role,compare}],
+            ...invoke({token,batch,role,compare}),
           });
           const r = res?.result;
           if (r?.error) out.textContent = r.error;

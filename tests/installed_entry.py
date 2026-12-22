@@ -8,6 +8,7 @@ import os,sys,subprocess,ctypes as ct,json,hashlib
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
+from row_entry import cases,rowdoc,checkpage,fixture_url
 from profile_entry import root, url, markup, answers, verify
 if not (os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted'
     and os.environ.get('DISPLAY','').startswith(':') and 'xvfb' in os.environ.get('XAUTHORITY','')):
@@ -36,7 +37,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
     ext=base/'Portal-Copilot'
     fn=(ext/'target.js').read_text()
     m=json.loads((ext/'manifest.json').read_text())
-    assert m['version']=='0.5.0' and not m.get('host_permissions') and not m.get('content_scripts')
+    assert m['version']=='0.6.0' and not m.get('host_permissions') and not m.get('content_scripts')
     print('Entry test artifact SHA-256',hashlib.sha256(archive.read_bytes()).hexdigest(),flush=True)
     cx=pw.chromium.launch_persistent_context(str(base/'profile'),headless=False,executable_path=os.environ['CHROME'],
         ignore_default_args=['--disable-extensions'],args=['--disable-extensions-except='+str(ext),'--load-extension='+str(ext),
@@ -46,6 +47,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         assert worker.url.startswith('chrome-extension://')
         def route(r):
             if r.request.url==url and r.request.method=='GET': r.fulfill(body=markup(role),content_type='text/html; charset=utf-8')
+            elif r.request.url==fixture_url and r.request.method=='GET':r.fulfill(body=specimen,content_type='text/html; charset=utf-8')
             else:r.abort()
         cx.route('https://**/*',route)
         cx.route('http://**/*',lambda r:r.abort())
@@ -54,12 +56,27 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         panel=cx.new_page()
         panel.set_default_timeout(6000)
         panel.goto(worker.url.rsplit('/',1)[0]+'/sidepanel.html')
-        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.5.0'
+        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.6.0'
         case=base/'fixture.immirelay'
         case.write_text(panel.evaluate("""async data=>{
           const c=IR.empty();
           IR.configure(c,{program:'pnp',marital:'Single',partner:false,count:0,label:'Local CI fixture'});
-          c.adults[0].data=data;
+          const a=c.adults[0];
+          a.data={...data,marital:'Single',birthplace:'Example Town, UK',citizenship:'United Kingdom',
+            passport:'LOCAL-TEST',passport_country:'United Kingdom',passport_expiry:'2032-01-01',
+            address:'319 Example Avenue, Ottawa, Ontario',residence_status:'Worker',occupation:'Analyst',
+            mother_tongue:'French',languages:'Both',national_id:'No',siblings_answer:'No',children_answer:'No',
+            travel_answer:'Yes',org_answer:'No',gov_answer:'No',mil_answer:'No'};
+          for(let i=1;i<=13;i++)a.data['q'+i]='No';
+          a.rows={
+            personal:[{from:'2016-01',to:'',activity:'Analyst',organization:'Example Studio',location:'Ottawa, Canada',status:'Worker'}],
+            addresses:[{from:'2016-01',to:'',address:a.data.address}],
+            education:[{from:'2009-09',to:'2012-06',institution:'Example College',location:'Sample, UK',credential:'Diploma'}],
+            parents:[{name:'Taylor Example',relationship:'Mother',maiden:'Sample',dob:'1960-03-12',address:'Example Town, UK'},
+              {name:'Jordan Example',relationship:'Father',dob:'1959-05-01',address:'Example Town, UK'}],
+            travel:[{departure:'2024-01-02',return:'2024-01-05',destination:'Lyon, France',reason:'Visit, four days'}]
+          };
+          if(IR.issues(c).items.length)throw Error('Unexpected validation result on CI sample');
           return await IR.seal(IR.handoff(c),'Test-passphrase-2026');
         }""",answers))
         panel.locator('[data-action="open"]').first.click()
@@ -128,6 +145,43 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
                     panel.locator('#portalControls').screenshot(path=proof/f'{role}-local-ui.png')
             verify(page)
             print('PASS encrypted handoff to packaged check, approval, two fills and read-back',role,flush=True)
+            # Only intercepted fixtures. Switch the person/form via the package controls.
+            for spec in cases:
+                specimen=rowdoc(role,spec)
+                page.goto(fixture_url);page.bring_to_front()
+                panel.locator('#form').select_option(spec[0])
+                panel.get_by_role('button',name='Check active form').click()
+                try:
+                    panel.locator('#authorizeEntry').wait_for(state='attached',timeout=5500)
+                except Exception:
+                    print('Row check status',panel.locator('#portalControls output').inner_text()[:140],flush=True)
+                    raise
+                n=len(spec[3])
+                assert panel.locator('[data-entry]').count()==n
+                panel.locator('#authorizeEntry').check()
+                panel.locator('#portalControls .entry button').click()
+                panel.get_by_text(f'{n} of {n} read back.',exact=False).first.wait_for(state='attached',timeout=5500)
+                checkpage(page,spec)
+                print('PASS installed row entry',role,spec[0],spec[1],n,'fields',flush=True)
+            # The principal applicant IMM 0008 identity section uses the initial
+            # protected name and date matcher independently of the other rows.
+            specimen=(('My applications' if role=='applicant' else 'Your applications dashboard')+
+                '<main><h1>IMM 0008</h1><fieldset><legend>Principal applicant</legend>'+
+                '<label for="name">Family name(s)</label><input id="name">'+
+                '<label for="given">Given name(s)</label><input id="given">'+
+                '<label for="birth">Date of birth</label><input type="date" id="birth">'+
+                '<label for="untouched">Declaration</label><input id="untouched"></fieldset></main>')
+            page.goto(fixture_url);page.bring_to_front()
+            panel.locator('#form').select_option('IMM 0008')
+            panel.get_by_role('button',name='Check active form').click()
+            panel.locator('#authorizeEntry').check()
+            panel.locator('#portalControls .entry button').click()
+            panel.get_by_text('3 of 3 read back.',exact=False).first.wait_for(state='attached',timeout=5500)
+            assert page.locator('#name').input_value()==answers['surname']
+            assert page.locator('#given').input_value()==answers['given']
+            assert page.locator('#birth').input_value()==answers['dob']
+            assert not page.locator('#untouched').input_value()
+            print('PASS installed IMM 0008 identity',role,'3 fields',flush=True)
             page.close()
     finally:
         cx.close()

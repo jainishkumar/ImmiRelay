@@ -27,7 +27,7 @@ for name in ['logos.js','schema.js','core.js','app.js','style.css']:
 
 # Only these files ship. Never include development profiles or workspace files.
 sources = ["app.js","background.js","copilot.js","core.js","logos.js","manifest.json",
-           "schema.js","sidepanel.html","style.css","target.js"] + [
+           "schema.js","sidepanel.html","style.css","target.js","rows.js"] + [
            f"copilot-{n}.png" for n in (16,24,32,48,128)]
 def package(filename, verification=False):
  with ZipFile(filename,"w") as z:
@@ -35,17 +35,19 @@ def package(filename, verification=False):
    data = Path("extension",name).read_bytes()
    if verification and name=="manifest.json":
     m=json.loads(data)
-    m["version"]="0.5.0"
-    m["version_name"]="0.5.0 supervised entry"
+    m["version"]="0.6.0"
+    m["version_name"]="0.6.0 supervised entry"
     m["name"]="ImmiRelay | Portal Copilot · Entry check"
-    m["description"]="Developed by Flownex. Review and fill selected blank Non-Express Entry PNP profile fields in an authorized test draft."
-    m["action"]["default_title"]="Portal Copilot | Entry check 0.5.0"
+    m["description"]="Developed by Flownex. Review and fill selected blank Non-Express Entry PNP profile fields and numbered rows in test drafts."
+    m["action"]["default_title"]="Portal Copilot | Entry check 0.6.0"
     data=json.dumps(m,indent=2).encode()
+   if verification and name=="app.js":
+    data=data.replace(b"v0.5.0<br>", b"v0.6.0<br>")
    if verification and name=="copilot.js":
     if data.count(b"const DRAFT_VERIFICATION = false;")!=1:
      raise ValueError("Expected a single verification switch")
     data=data.replace(b"const DRAFT_VERIFICATION = false;",b"const DRAFT_VERIFICATION = true;")
-    data=data.replace(b'Verification build',b'Verification build 0.5.0')
+    data=data.replace(b'Verification build',b'Verification build 0.6.0')
    z.writestr(ZipInfo("Portal-Copilot/"+name),data,compress_type=ZIP_DEFLATED)
 package("docs/Portal-Copilot.zip")
 if len(sys.argv)==3 and sys.argv[1]=="--verification":

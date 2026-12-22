@@ -453,7 +453,7 @@
         'Confirm the person, form and exact question before copying an answer. Keep example answers out of live files.',
       ) +
       (panel
-        ? '<div class="banner">Portal Copilot · Developed by Flownex<br>Non-Express Entry PR Portal · Select the principal applicant and IMM 0008. No signatures or submission.<div id="portalControls"></div></div>'
+        ? '<div class="banner">Portal Copilot · Developed by Flownex<br>Non-Express Entry PR Portal · Check the person and form. No signatures or submission.<div id="portalControls"></div></div>'
         : '') +
       selectPeople() +
       '<div class="card"><div class="grid"><div class="field"><label>Application form</label><select id="form">' +
@@ -680,11 +680,14 @@
       );
       if (
         view === 'guide' &&
-        cur() === c.adults[0] &&
-        form === 'IMM 0008' &&
+        ((cur() === c.adults[0] && form === 'IMM 0008') ||
+         (['IMM 5669', 'IMM 5406', 'IMM 5562'].includes(form) &&
+          (c.adults.includes(cur()) || R.adultChild(cur())))) &&
         typeof attachCopilot === 'function'
       )
         attachCopilot(cur(), {
+          form, person: cur().role, answers: R.guide(c,form,cur().id),
+          issues: R.issues(c).items.length > 0,
           opened: caseLoaded && c.handoff === 'answers',
           pnp: c.program === 'pnp',
           demo: !!c.demo || /^demo\b/i.test(c.label) || /^DEMO-/i.test(cur().data.passport || ''),

@@ -54,6 +54,11 @@ function attachCopilot(principal, context) {
         out.textContent = result?.error || 'Unknown form. Use manual review.';
         return;
       }
+      if (result.manual) {
+        out.textContent =
+          'Representative setup detected. Confirm the program, category, client email and title manually. Copilot cannot create applications or send invitations.';
+        return;
+      }
       const { kind, role, fields, token } = result;
       add(out, 'div', kind + ' · ' + role + ' role · ' + fields.length + ' recognized');
       for (const f of fields)

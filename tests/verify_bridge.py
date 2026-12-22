@@ -16,7 +16,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
     for file,demo in [('docs/Portal-Copilot.zip',False),(private,True),(private,False)]:
       tab=browser.new_page()
       tab.set_default_timeout(3000)
-      tab.route('**/*',lambda r:r.fulfill(body=markup,content_type='text/html'))
+      tab.route('**/*',lambda r:r.fulfill(body=markup,content_type='text/html; charset=utf-8'))
       tab.goto(url)
       with ZipFile(file) as zipfile:
         for name in ['target.js','copilot.js']:

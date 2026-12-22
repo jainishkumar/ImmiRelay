@@ -7,7 +7,7 @@ with sync_playwright() as pw:
  page=b.new_page()
  fn=Path('extension/target.js').read_text()
  host='https://prson-srpel.apps.cic.gc.ca'
- page.route('**/*',lambda r:r.fulfill(status=200,body=doc,content_type='text/html'))
+ page.route('**/*',lambda r:r.fulfill(status=200,body=doc,content_type='text/html; charset=utf-8'))
  def scan():return page.evaluate('('+fn+')(null)')
  def put(s,k='surname',value='Morgan',role=None):
   return page.evaluate('a=>('+fn+')(a)',dict(token=s['token'],role=role or s['role'],key=k,value=value))
@@ -48,4 +48,10 @@ with sync_playwright() as pw:
  doc='My applications'+base+'<div style="position:fixed;inset:0;background:white"></div>'
  page.goto(host+'/en/application/fixture');assert put(scan()).get('error') and not page.locator('#name').input_value()
  print('PASS blocked wrong origins, roles, unsupported steps, duplicate, hidden, obscured and ambiguous controls')
+ doc='<h1>Your applications dashboard</h1>'+''.join('<label>'+label+'</label>' for label in ['Program under which you are applying','Category you’re applying under:',"Client's email","Confirm client's email",'Custom application title:'])+'<input type="email" value="do-not-return@example.invalid">'
+ page.goto(host+'/en/application/new')
+ creation=scan()
+ assert creation.get('manual') and not creation['fields'] and 'example.invalid' not in str(creation)
+ assert put({'token':'no','role':'representative'}).get('error')
+ print('PASS representative setup recognized, client email kept manual')
  b.close()

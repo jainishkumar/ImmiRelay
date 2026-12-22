@@ -32,6 +32,25 @@ function inspectPrincipal(request) {
       body,
     ) || location.pathname.startsWith('/en/rep/');
   const role = applicant === representative ? 'unknown' : applicant ? 'applicant' : 'representative';
+  // Both roles can use the same application prefix. Creation and client
+  // contact are manual regardless of the build. Do not read contact values.
+  if (/^\/en\/(?:rep\/)?application\/new\/?$/.test(location.pathname)) {
+    const labels = all('label').map(text);
+    const known = [
+      'Program under which you are applying',
+      'Category you’re applying under:',
+      "Client's email",
+      "Confirm client's email",
+      'Custom application title:',
+    ];
+    if (
+      request ||
+      role !== 'representative' ||
+      !known.every((label) => labels.some((v) => v.replace(/\s*\*$/, '') === label))
+    )
+      return deny('Application creation is manual. No supported draft fields.');
+    return { kind: 'Representative application setup', role, fields: [], manual: true };
+  }
   const profile =
     /^\/en\/(?:rep\/)?application\/profile\/[^/]+\/?$/.test(location.pathname) &&
     /\byour profile\b/i.test(body) &&

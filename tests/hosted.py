@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  errors=[]
  def route(r):
   u=r.request.url
-  if u in [base,base+'media/demo.jpg',base+'media/setup.jpg',base+'media/demo.mp4',base+'media/setup.mp4',base+'portal-copilot.svg',base+'favicon.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
+  if u in [base,base+'media/extensions.png',base+'media/demo.jpg',base+'media/setup.jpg',base+'media/demo.mp4',base+'media/setup.mp4',base+'portal-copilot.svg',base+'favicon.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
    return r.fulfill(path=str(Path('docs')/(u[len(base):] or 'index.html')))
   errors.append(u);r.abort()
  page.route('**/*',route)
@@ -37,3 +37,6 @@ for name in ['ImmiRelay-Primary','Portal-Copilot']:
  assert b64encode(asset) in ZipFile('docs/Portal-Copilot.zip').read('Portal-Copilot/logos.js')
 for page in ['docs/index.html','README.md','docs/ImmiRelay.html','docs/START-HERE.txt','extension/manifest.json']:
  assert 'Non-Express Entry PR Portal' in Path(page).read_text()
+assert 'href="install.html"' in Path('docs/index.html').read_text()
+assert 'manifest.json' in Path('docs/install.html').read_text()
+assert Path('docs/media/extensions.png').stat().st_size>4000

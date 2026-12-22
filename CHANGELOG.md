@@ -1,5 +1,13 @@
 # Change log
 
+## 0.4.0 — 2026-12-22
+
+- Added follow-up drafts for specific people and an encrypted Share answers export.
+- Restricted record imports and added attachment, idle-session and form-context checks.
+- Added a visual guide for Chrome Load unpacked, a privacy notice, ZIP checksums and negative tests.
+- The public ZIP keeps live pages read-only. Assisted draft entry is under separate verification.
+
+
 ## 0.3.5
 
 - Unified both product wordmarks across the landing page, offline tool and extension.

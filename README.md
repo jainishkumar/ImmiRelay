@@ -1,7 +1,7 @@
 <div align="center">
   <img src="brand/ImmiRelay-Primary.svg" width="390" alt="ImmiRelay">
   <p><strong>Non-Express Entry PR Portal practice · Free for RCICs and immigration teams</strong></p>
-  <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/#videos">Watch demo and setup videos</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
+  <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/install.html">Installation guide</a> · <a href="https://jainishkumar.github.io/ImmiRelay/#videos">Watch demo and setup videos</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
 
@@ -44,7 +44,8 @@ Under **Documents**, mark each planning item as received, missing, not applicabl
 
 | Output | Intended use | Important limit |
 |---|---|---|
-| Encrypted `.immirelay` file | Reopen the practice case or hand it to another tester | The recipient needs the password. There is no recovery service. |
+| Encrypted `.immirelay` file | Reopen the full case offline, including any attachments | The recipient needs the password. There is no recovery service. |
+| Share answers | Give a reviewer an encrypted copy of every household member’s answers | Leaves out attachments, file label and checklist statuses. Keep a separate backup. |
 | Renamed document ZIP | Review filenames and original attachments locally | Unencrypted. The internal index is for review only. No automatic upload, compression of document content or malware scan. |
 
 ### 4. Review proposed answers
@@ -52,6 +53,8 @@ Under **Documents**, mark each planning item as received, missing, not applicabl
 Choose **Practice portal → Scan practice form**. Compare the proposed answers with the selected person. Approve the matches, then choose **Simulate layout change** and **Introduce unknown question**. The six example questions have known alternate labels. The seventh declaration should remain blank.
 
 ![Practice form showing six matched fields and an unknown question left for review](brand/screens/practice.png)
+
+**Draft follow-up questions.** In Review & validate, select the intended person under Client follow-up. Review the suggested questions about missing dates and family or travel details. Copy them only after checking the recipient. Edits to the draft are temporary. The tool sends no messages.
 
 ## Offline intake
 
@@ -66,6 +69,8 @@ Choose **Practice portal → Scan practice form**. Compare the proposed answers 
 
 ## Portal Copilot
 
+[Illustrated installation guide](https://jainishkumar.github.io/ImmiRelay/install.html) · [Checksums](https://jainishkumar.github.io/ImmiRelay/SHA256SUMS.txt) · [Privacy](https://jainishkumar.github.io/ImmiRelay/privacy.html)
+
 <img src="brand/Portal-Copilot.svg" width="280" alt="Portal Copilot">
 
 Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a separate test profile.
@@ -74,7 +79,7 @@ Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer
 2. Enter `chrome://extensions` in Chrome’s address bar. Enable **Developer mode** and select **Load unpacked**.
 3. Select the extracted **Portal-Copilot** folder containing `manifest.json`. Keep this folder on disk.
 4. In the extensions menu, pin **ImmiRelay | Portal Copilot**. Look for the navy tile with mint and white arrows. Click it to open the side panel.
-5. Select **Demo** or **Open case**. For an imported case, choose the downloaded `.immirelay` file and enter its passphrase.
+5. Select **Demo** or **Open case**. For an imported case, use **Share answers** in the offline tool first. Portal Copilot rejects attachments. Choose the downloaded `.immirelay` file and enter its passphrase.
 6. Check the person and form, filter by question, and copy one answer to a scratch document. Never paste fictional information into a government service.
 7. Choose **Practice form** to test matching. Select **Clear session** when finished. Clear downloads and clipboard history separately.
 

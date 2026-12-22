@@ -40,7 +40,8 @@ def package(filename, verification=False):
     m["action"]["default_title"]="Portal Copilot | Verification"
     data=json.dumps(m,indent=2).encode()
    if verification and name=="copilot.js":
-    assert data.count(b"const DRAFT_VERIFICATION = false;")==1
+    if data.count(b"const DRAFT_VERIFICATION = false;")!=1:
+     raise ValueError("Expected a single verification switch")
     data=data.replace(b"const DRAFT_VERIFICATION = false;",b"const DRAFT_VERIFICATION = true;")
    z.writestr(ZipInfo("Portal-Copilot/"+name),data,compress_type=ZIP_DEFLATED)
 package("docs/Portal-Copilot.zip")

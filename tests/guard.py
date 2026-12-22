@@ -1,33 +1,51 @@
+"""No government connection. Playwright fulfills every request in memory."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
  page=b.new_page()
- # All requests are intercepted. There is no connection to a government website.
- doc='<h1>IMM 0008</h1><fieldset><legend>Principal applicant</legend><label for="name">Family name *</label><input id="name" maxlength="20"><label for="unk">Declaration</label><input id="unk"></fieldset>'
- page.route('**/*',lambda r:r.fulfill(status=200,body=doc,content_type='text/html'))
- page.goto('https://prson-srpel.apps.cic.gc.ca/en/application/fixture')
  fn=Path('extension/target.js').read_text()
+ host='https://prson-srpel.apps.cic.gc.ca'
+ page.route('**/*',lambda r:r.fulfill(status=200,body=doc,content_type='text/html'))
  def scan():return page.evaluate('('+fn+')(null)')
- def put(snapshot):return page.evaluate('a=>('+fn+')({id:"0",snapshot:JSON.stringify(a),value:"Morgan"})',snapshot['fields'])
- s=scan();assert s['fields'][0]['label']=='Family name'
- assert put(s)['verified'];assert page.locator('#name').input_value()=='Morgan';assert not page.locator('#unk').input_value()
- page.locator('#name').fill('Existing')
- assert put(scan()).get('error');assert page.locator('#name').input_value()=='Existing'
- page.locator('#name').fill('');page.locator('label').first.evaluate("e=>e.textContent='Something else'")
- assert put(s).get('error');assert not page.locator('#name').input_value()
- page.locator('legend').evaluate("e=>e.textContent='Spouse'")
- assert scan().get('error')
- page.goto('https://example.org/en/application/fixture');assert scan().get('error')
- print('PASS isolated page fixture, read-back, occupied field, changed label, spouse, other origin')
- fields=''.join('<div><label>'+label+'</label><div><input type="text" value="Fixture"></div></div>' for label in ['Family name(s)','Given name(s)','Date of birth (YYYY/MM/DD)'])
- doc='<h1>Your profile</h1><h2>Principal applicant</h2><fieldset>'+fields+'</fieldset>'
- page.goto('https://prson-srpel.apps.cic.gc.ca/en/application/profile')
- profile=scan()
- assert len(profile['profile'])==3 and 'Fixture' not in str(profile)
- assert put(s).get('error')
- page.locator('label').first.evaluate("el=>el.textContent='Changed field'")
- assert scan().get('error')
- print('PASS read-only profile, no answers returned, changed question blocked')
+ def put(s,k='surname',value='Morgan',role=None):
+  return page.evaluate('a=>('+fn+')(a)',dict(token=s['token'],role=role or s['role'],key=k,value=value))
+ fields=''.join('<div><label for="%s">%s</label><div><input id="%s" type="text" %s></div></div>'%(id,label,id,attrs) for id,label,attrs in [('name','Family name(s)','maxlength="12"'),('given','Given name(s)',''),('birth','Date of birth (YYYY/MM/DD)','placeholder="YYYY/MM/DD"')])
+ profile='<h1>Your profile</h1><p>Principal applicant</p><fieldset>'+fields+'</fieldset>'
+ base='<h1>IMM 0008</h1><fieldset><legend>Principal applicant</legend><label for="name">Family name *</label><input id="name" maxlength="20"><label for="unk">Declaration</label><input id="unk"></fieldset>'
+ for role,title in [('applicant','My applications'),('representative','Your applications dashboard')]:
+  doc=title+profile
+  page.goto(host+'/en/application/profile/fixture')
+  s=scan();assert s['role']==role and len(s['fields'])==3
+  assert put(s,role='unknown').get('error')
+  assert put(scan(),value='A'*13).get('error')
+  assert put(scan(),'dob','1998-02-29').get('error')
+  assert put(scan(),'dob','1998-02-28')['verified']
+  assert page.locator('#birth').input_value()=='1998/02/28'
+  assert put(scan(),'given','Alex')['verified']
+  assert put(scan())['verified']
+  assert 'Morgan' not in str(scan()) and '1998' not in str(scan())
+  assert put(scan(),value='Unexpected').get('error')
+  assert page.locator('#name').input_value()=='Morgan'
+  doc=title+base;page.goto(host+'/en/application/fixture')
+  s=scan();assert len(s['fields'])==1
+  assert put(s)['verified'] and not page.locator('#unk').input_value()
+  page.locator('#name').fill('')
+  assert put(s).get('error')
+  s=scan();page.locator('#name').evaluate("e=>e.replaceWith(e.cloneNode())")
+  assert put(s).get('error')
+  s=scan();page.locator('label').first.evaluate("e=>e.textContent='Changed question'")
+  assert put(s).get('error') and not page.locator('#name').input_value()
+  print('PASS synthetic '+role+' profile, date conversion, IMM 0008, no overwrite, no replay or stale nodes')
+ for bad in [base.replace('Principal applicant','Spouse'),base.replace('Declaration','Surname'),base.replace('id="name"','hidden id="name"'),base+'<input type="password">',base+'<dialog open>Stop</dialog>',profile.replace('YYYY/MM/DD','DD/MM/YYYY'),profile+profile]:
+  doc='My applications'+bad;page.goto(host+'/en/application/profile/fixture')
+  assert scan().get('error'),bad
+ for url in ['https://example.org/en/application/fixture',host+'/en/application/dashboard',host+'/en/rep/login',host+'/en/application/submit',host+'/fr/application/fixture']:
+  doc='My applications'+base;page.goto(url);assert scan().get('error')
+ doc=base;page.goto(host+'/en/application/fixture')
+ assert scan()['role']=='unknown' and put(scan()).get('error')
+ doc='My applications'+base+'<div style="position:fixed;inset:0;background:white"></div>'
+ page.goto(host+'/en/application/fixture');assert put(scan()).get('error') and not page.locator('#name').input_value()
+ print('PASS blocked wrong origins, roles, unsupported steps, duplicate, hidden, obscured and ambiguous controls')
  b.close()

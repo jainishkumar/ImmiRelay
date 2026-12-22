@@ -1,0 +1,33 @@
+rules:
+ - id: no-remote-services
+   languages: [javascript]
+   message: Unexpected outbound or remote code operation
+   severity: ERROR
+   pattern-either:
+     - pattern: fetch(...)
+     - pattern: new XMLHttpRequest(...)
+     - pattern: new WebSocket(...)
+     - pattern: navigator.sendBeacon(...)
+     - pattern: eval(...)
+     - pattern: new Function(...)
+     - pattern: import(...)
+ - id: no-persistent-storage
+   languages: [javascript]
+   message: Unexpected persistence or sensitive logging
+   severity: ERROR
+   pattern-either:
+     - pattern: localStorage.$X(...)
+     - pattern: sessionStorage.$X(...)
+     - pattern: indexedDB.$X(...)
+     - pattern: chrome.storage.$X.$Y(...)
+     - pattern: document.cookie = $VAL
+     - pattern: console.log(...)
+ - id: no-form-submission
+   languages: [javascript]
+   message: Unexpected form submission
+   severity: ERROR
+   pattern-either:
+     - pattern: $FORM.submit(...)
+     - pattern: $FORM.requestSubmit(...)
+     - pattern: document.write(...)
+     - pattern: navigator.clipboard.readText(...)

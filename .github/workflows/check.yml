@@ -30,6 +30,9 @@ jobs:
           playwright install chromium --no-shell
           export CHROME=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start();print(p.chromium.executable_path);p.stop()')
           node tests/test_core.cjs
+          node tests/privacy.cjs
+          python tests/verify_bridge.py
+          git diff --exit-code -- web extension docs
           python tests/hosted.py
           python tests/guard.py
           python matrix.py

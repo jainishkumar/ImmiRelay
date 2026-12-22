@@ -1,4 +1,4 @@
-ImmiRelay 0.3  |  Non-Express Entry PR Portal practice
+ImmiRelay 0.4  |  Non-Express Entry PR Portal practice
 Sample application — Provincial Nominee Program (PNP) with a spouse.
 Express Entry profiles and applications are outside scope.
 For RCICs and immigration teams practicing with fictional records only.
@@ -16,6 +16,7 @@ The session clears after 15 minutes of inactivity. Save work frequently.
 5. Use Save encrypted and a unique password of at least 12 characters.
    Check that the .immirelay file downloaded. Use Open case to restore it.
    Keep the password separately. There is no password recovery.
+   Use Share answers to give Portal Copilot an encrypted copy without attachments or checklist statuses. This does not back up your full file.
 6. Try Practice portal, Scan practice form, then Approve and fill matched
    fields. Change the layout and add an unknown question. Notice what is
    skipped. The simulator has six example fields. It never connects to IRCC.

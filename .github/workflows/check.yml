@@ -42,3 +42,14 @@ jobs:
           path: practice-run.webm
           retention-days: 7
           if-no-files-found: error
+      - name: Capture install guide in a new disposable profile
+        run: |
+          source /tmp/ir-check/bin/activate
+          export CHROME=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start();print(p.chromium.executable_path);p.stop()')
+          python tests/setup_capture.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImmiRelay-install-guide
+          path: setup-captures/
+          retention-days: 3
+          if-no-files-found: error

@@ -13,3 +13,4 @@ tests/test-results.json
 !docs/github-preview.png
 !brand/screens/*.png
 .venv/
+setup-captures/

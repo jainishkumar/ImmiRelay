@@ -1,5 +1,7 @@
+const DRAFT_VERIFICATION = false;
 // A fresh toolbar click gives temporary access to a single active page.
-function attachCopilot(principal, allowWrite) {
+function attachCopilot(principal, context) {
+ const allowWrite = false;
  const root=document.getElementById('portalControls');
  if(!root)return;
  const output=document.createElement('div');
@@ -29,8 +31,8 @@ function attachCopilot(principal, allowWrite) {
    const fields=frame.result.fields;
    const rows=IR.match(fields,principal);
    const ready=rows.filter(r=>['given','surname','dob'].includes(r.key)&&r.status==='matched'&&r.empty&&rows.filter(o=>o.key===r.key).length===1);
-   output.textContent=ready.length+' unique blank identity field(s). '+(allowWrite?'Verify before filling.':'Read-only preview. Practice answers stay here.');
-   if(!allowWrite)return;
+   output.textContent=ready.length+' unique blank identity field(s). '+((allowWrite&&DRAFT_VERIFICATION)?'Verify before filling.':'Read-only preview. Practice answers stay here.');
+   if(!allowWrite||!DRAFT_VERIFICATION)return;
    for(const row of ready){
     const action=document.createElement('button');
     action.className='btn small';

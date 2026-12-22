@@ -7,3 +7,12 @@
 .sidebar .brand img{background:white;padding:6px 10px;border-radius:8px;box-sizing:content-box;max-width:calc(100% - 20px)!important}
 
 .copilot-logo{display:block;width:210px;max-width:100%;height:auto}.panel .topbar strong{display:block}
+.request textarea{display:block;resize:vertical;width:100%;min-height:190px;margin-top:12px;padding:16px;line-height:1.55;border:1px solid #9fb9c8;border-radius:12px}
+.request{border-top:4px solid #007861}.request .bottom{margin-top:12px}
+#portalControls{margin-top:10px;display:grid;gap:10px}
+#portalControls .btn{white-space:normal}
+#portalControls output,.copyvalue,.rowline,.pill,.topbar strong{overflow-wrap:anywhere}
+#portalControls label{display:flex;gap:10px;align-items:flex-start}
+#portalControls input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:#007861}
+#portalControls output:empty{display:none}
+button:disabled{cursor:default;opacity:.58}

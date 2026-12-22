@@ -686,12 +686,19 @@
         typeof attachCopilot === 'function'
       )
         attachCopilot(cur(), {
-          form, person: cur().role, answers: R.guide(c,form,cur().id),
+          form, person: cur().role,
+          roster: allPeople().map(p => ({role:p.role, name:R.personName(p)})),
+          answers: R.guide(c,form,cur().id),
           issues: R.issues(c).items.length > 0,
           opened: caseLoaded && c.handoff === 'answers',
           pnp: c.program === 'pnp',
           demo: !!c.demo || /^demo\b/i.test(c.label) || /^DEMO-/i.test(cur().data.passport || ''),
         });
+      else if (view === 'guide' && $('#portalControls')) {
+        $('#portalControls').textContent = form === 'IMM 0008'
+          ? 'Only the principal applicant can be checked here. Switch to that person or review these answers manually.'
+          : 'Manual review for this selection. Choose an eligible person with IMM 0008, IMM 5669, IMM 5406 or IMM 5562 to check the active form.';
+      }
     }
     window.scrollTo(0, 0);
   }

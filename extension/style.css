@@ -787,3 +787,32 @@ button:disabled {
 #portalControls .entry .entry-confirm { font-size: 13px; background: #fff8e9; border-color: #d4b35f; line-height: 1.5; }
 #portalControls .entry button { width: 100%; white-space: normal; }
 #portalControls .entry summary { cursor: pointer; font-weight: 600; }
+/* Compact review controls for the Chrome side panel. */
+#portalControls > * { min-width: 0; }
+#portalControls .cp-meter:not(:empty) {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;
+}
+#portalControls .cp-meter:empty, #portalControls .cp-report[hidden] {display:none}
+#portalControls .cp-meter > div {
+  background:white; border:1px solid #badad4; color:#103648; text-align:center;
+  border-radius:9px; padding:8px 1px; font-size:12px;
+}
+#portalControls .cp-meter b {display:block; font-size:20px; line-height:1.2}
+#portalControls .cp-meter .cp-failed, #portalControls .cp-warning,
+#portalControls .cp-person small:last-child:not(:empty) {color:#902f21}
+#portalControls .cp-title {font-weight:600; margin-bottom:8px}
+#portalControls .cp-person {padding:12px; border-radius:9px; color:white; background:#0c293e}
+#portalControls .cp-person > small {color:#ecf8fb; margin-top:4px}
+#portalControls .cp-person small:last-child:not(:empty) {background:#fff3db; padding:6px; border-radius:5px}
+#portalControls .cp-person label {
+  display:block; padding:0; border:0; background:transparent;
+  font-size:13px; color:white; margin:9px 0 4px;
+}
+#portalControls .cp-person select {width:100%; max-width:100%; padding:8px; color:#0c293e; background:white}
+#portalControls .cp-group {display:grid; gap:4px; padding:5px; border:1px solid #8dbbb3; border-radius:10px}
+#portalControls .cp-group .cp-row-title {color:#084b40; background:#d4efe9; border-color:transparent}
+#portalControls .cp-report {display:grid; gap:5px; border-top:1px solid #b2d3cc; padding-top:10px}
+#portalControls .cp-report small {font-size:12px; line-height:1.45}
+#portalControls .cp-success {display:block; color:#07594c; padding:6px 0}
+#portalControls summary {cursor:pointer; font-weight:600; margin:5px 0}
+#portalControls .entry bdi {display:block}

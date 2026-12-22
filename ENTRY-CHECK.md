@@ -1,24 +1,32 @@
-# Portal Copilot 0.5.0 · supervised entry candidate
+# Portal Copilot 0.7.0 · supervised entry
 
-Developed by Flownex for ImmiRelay. The public release links still point to the read-only product. The operator edition is for testing an English, Non-Express Entry PNP principal applicant draft. It does not verify government authorization, a saved application or an independent privacy review.
+An ImmiRelay tool developed by Flownex for English Non-Express Entry PNP drafts. Version 0.7.0 is an opt-in testing build. The public download on the main site remains read-only. Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
 
-## Rebuild
+## Install and open
 
-Run `python build.py --verification ../entry-check.zip` from this checkout with Python 3. The operator archive is kept outside the project. Use the matching offline `docs/ImmiRelay.html` with that archive. Normal builds have no write action. Unpacked extension copies require a manual upgrade.
+1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.7.0**. Unpacked folders require manual updates.
+2. Open the offline **ImmiRelay.html**. Open or prepare the PNP intake. Save a secure backup and resolve review findings. Use **Share answers** to create a new encrypted reviewer file. The file excludes attachments and may contain the whole household. Protect the passphrase separately.
+3. Use an approved environment and an authorized draft. Never place invented data in a real record. Do not open a real case solely for experimentation. A change could be saved immediately. Obtain the applicable privacy, organizational and portal approvals first.
+4. On the intended tab, click the extension icon or use Ctrl+Shift+Y on Windows or Command+Shift+Y on Mac if assigned. Choose **Open case** in the panel. Open the encrypted shared file. Pick the right person and form. Use IMM 0008 for the principal applicant profile.
+5. **Check active form** reads the supported layout. Review the account role, draft, person, date of birth, numbered rows, labels and proposed values. In a household, choose the person shown in the portal again. The extension cannot establish ownership of a blank draft.
+6. If entry is authorized, start with one verified blank field. Uncheck everything else and check the authorization box. Choose **Fill selected fields** within 45 seconds. Skipping the rest of a numbered row may leave that row manual. Use an identity field for a single-field check. Any change to selections clears approval.
+7. Inspect the form after each attempt. Stop on an unexpected change, failed check or missing result. Check the actual portal before any retry. Portal Copilot does not add rows, click Save, move forward, sign, pay, invite, upload or submit. There is no automatic rollback.
+8. **Download report** is optional. Open the JSON locally and check it before sharing. Clear both sessions. Manage downloads, clipboard history and backups separately.
 
-## Check a permitted draft
+## Scope
 
-1. Use an authorized test record and approved environment only. Never enter invented identity details into a real filing. Do not make a new file, issue an invitation or submit anything for this test.
-2. In the offline intake, select the PNP pathway and complete the principal applicant identity and **PR Portal profile**. Check consistency with **Contact & status**. Only separately supplied answers are eligible. Older files need the optional profile fields before you export. Keep an original backup since older releases cannot read the new fields.
-3. Use **Share answers** with a unique passphrase. Send credentials separately if transferring the encrypted answers. The encrypted file excludes documents but can contain answers for every household member.
-4. Extract the archive. In Chrome, disable older copies, open Manage extensions, enable Developer mode, choose **Load unpacked** and select the folder containing manifest.json. Check version 0.5.0 and the **Entry check** title.
-5. On the intended tab activate the extension icon or its assigned shortcut, normally Ctrl+Shift+Y (Command+Shift+Y on Mac). Open the shared file in **Open case**. Select the principal applicant and IMM 0008. Choose **Check active form**.
-6. Compare the role, applicant, file, individual labels and values. A blank draft gives the extension no independent way to establish the person's identity. Deselect unwanted answers, confirm and choose **Fill selected fields** within 45 seconds. The portal could save an edit immediately. Inspect the result before any further action.
-7. Check again after Country activates Province/State. Different residential addresses and unsupported options remain manual. Inspect any partial changes directly. There is no automatic retry, rollback, save, click-through, signature or submission.
-8. Record the version, role, section, counts and outcome only. No names, screenshots, URLs, credentials or case files. Clear both sessions and manage local downloads under your privacy policy.
+| Surface | Scope of the entry check |
+| --- | --- |
+| Principal applicant profile | Identity, correspondence language, separate mailing fields and residential-same question. Check again after Country enables Province/State. A different residential address stays manual. |
+| IMM 0008 | Recognized principal applicant surname, given names and birth date only. |
+| IMM 5669 | Supported, explicitly numbered rows for education, personal history, addresses, memberships, government roles and military history. Background questions stay manual. |
+| IMM 5406 | Supported numbered parents, children and siblings for the selected person. |
+| IMM 5562 | Supported numbered trip dates, combined destination and combined purpose details. Split fields stay manual. |
 
-## Coverage and evidence
+**Limits** · Only recognized controls in a matching English layout count. The exact label, control type, form and selected person matter. A populated or ambiguous row, missing end date marked Present, unsupported split, duplicate number or blocked control needs manual review. No row is inferred from display order. Entries are capped at 100 selected fields per scan.
 
-The draft profile recognizes three identity fields, correspondence language, nine mailing controls and one residential-same question. Only recognized principal applicant identity fields are supported on IMM 0008. Representative setup, spouse/dependant entry, history tables and every other form stay manual. The date mask is recognized only on the English profile. An updated page, expired approval, unknown role, conflicting existing identity, changed tab or ambiguous target blocks the action. Navigation alone does not grant access.
+**Reading results** · Matched shows selected blanks before entry and verified values afterward. Skipped covers recognized fields left out or unattempted. Failed covers attempted values that did not read back correctly. If the connection is interrupted, treat all selected fields as unconfirmed. Read-back checks visible controls after a brief delay. It cannot establish that IRCC accepted or saved an answer.
 
-Run `node tests/test_core.cjs`, `node tests/privacy.cjs` and the Playwright scripts with CHROME set to an isolated test browser. The packaged test uses a disposable CI display and intercepted pages. The test cannot establish IRCC acceptance. Use only a separately authorized session to check insertion and persistence for each role. Independent security and privacy review must be reported separately.
+## Reproduction
+
+Run `python build.py --verification ../entry-check.zip` from this checkout. A normal build produces the public read-only archive. Run the Node tests and `python tests/verify_bridge.py` with Playwright and CHROME pointing to a separate Chromium test executable. Use `python tests/entry_matrix.py` for the extended isolated field checks. The workflow runs the installed extension in a disposable virtual display on a GitHub-hosted runner. Test fixtures are local. Source and checks do not constitute an independent assessment.

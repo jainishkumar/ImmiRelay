@@ -4,7 +4,11 @@
 function inspectPrincipal(request) {
   const deny = (error) => ({ error });
   const previous = globalThis.__immiRelayPending;
-  delete globalThis.__immiRelayPending;
+  if (!request?.watch) {
+    previous?.stop?.();
+    delete globalThis.__immiRelayPending;
+  }
+  if (request?.watch && (!previous || previous.token !== request.token)) return {valid:false};
   if (
     window !== top ||
     location.origin !== 'https://prson-srpel.apps.cic.gc.ca' ||
@@ -51,11 +55,13 @@ function inspectPrincipal(request) {
       return deny('Application creation is manual. No supported draft fields.');
     return { kind: 'Representative application setup', role, fields: [], manual: true };
   }
+  const formIds = () => all('h1,h2,h3,h4,legend,[role=heading]').flatMap(
+    e => text(e).match(/\bIMM\s*\d{4}\b/gi) || []);
   const profile =
     /^\/en\/(?:rep\/)?application\/profile\/[^/]+\/?$/.test(location.pathname) &&
     /\byour profile\b/i.test(body) &&
     /\bprincipal applicant\b/i.test(body) &&
-    !/\bIMM\s*0008\b/i.test(body);
+    !/\bIMM\s*0008\b/i.test(body) && !formIds().length;
   const allowed = [
     ['surname', 'Family name(s)', /^(?:family name(?:\(s\))?|surname|last name)$/i],
     ['given', 'Given name(s)', /^(?:given name(?:s|\(s\))?|first and middle names)$/i],
@@ -95,6 +101,8 @@ function inspectPrincipal(request) {
     scope = groups[0].box;
     items = groups[0].inputs.map(field);
     kind = 'Profile';
+    if (headings.some(h => scope.contains(h) && /spouse|partner|depend[ae]nt|parent|guardian|signature/i.test(text(h))))
+      return deny('Unclear applicant context.');
     if (
       !['Family name(s)', 'Given name(s)', 'Date of birth (YYYY/MM/DD)'].every((expected) =>
         items.some((f) => f.label === expected),
@@ -104,7 +112,7 @@ function inspectPrincipal(request) {
       return deny('Unable to confirm profile fields and date format.');
   } else {
     const principal = headings.filter((el) => /^principal applicant$/i.test(text(el)));
-    if (principal.length !== 1 || !headings.some((el) => /\bIMM\s*0008\b/i.test(text(el))))
+    if (principal.length !== 1 || formIds().length !== 1 || !/^IMM\s*0008$/i.test(formIds()[0]))
       return deny('No supported principal applicant section.');
     scope = principal[0].closest('fieldset,section');
     kind = 'IMM 0008';
@@ -185,19 +193,33 @@ function inspectPrincipal(request) {
     // Only send an availability flag. Never return an existing value.
     compare: !isBlank(f) && (identity.includes(f.key) || f.key === 'mail_country'),
   }));
+  const regions = [...new Set(items.map(f => f.owner))];
+  const layout = () => regions.map(box => all('legend,h1,h2,h3,h4,[role=heading],label,input,select,textarea',box)
+    .map(e => [e.tagName,e.type,e.id,e.getAttribute('for'),e.getAttribute('aria-label'),e.getAttribute('aria-labelledby'),
+               e.hasAttribute('required'),e.placeholder,e.readOnly,e.disabled,
+               e.matches('legend,h1,h2,h3,h4,[role=heading],label') ? text(e) : '']));
   const snapshot = JSON.stringify([
-    location.href, role, kind, fields,
+    location.href, role, kind, fields, layout(),
     items.map((f) => [f.label, f.el.maxLength, f.el.name, f.el.id, f.el.pattern, f.el.min, f.el.max,
-      f.select ? [...f.el.options].map((o) => [o.text,o.disabled]) : undefined]),
+      f.select ? [...f.el.options].map((o) => [o.text,o.value,o.disabled,o.hidden]) : undefined]),
   ]);
   const nodes = items.flatMap((f) => [f.owner, ...(f.radios || [f.el])]);
   if (!request) {
     const token = crypto.randomUUID();
-    const check = { token, scope, nodes, snapshot, expiry: performance.now() + 45000 };
-    globalThis.__immiRelayPending = check;
-    setTimeout(() => {
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    const revoke = () => {
+      stop();
       if (globalThis.__immiRelayPending?.token === token) delete globalThis.__immiRelayPending;
-    }, 45000);
+    };
+    for (const name of ['visibilitychange','pagehide','popstate','hashchange','input','change']) {
+      window.addEventListener(name, event => {
+        if (['input','change'].includes(name) && !regions.some(box => box.contains(event.target))) return;
+        revoke();
+      }, {capture:true, signal:controller.signal});
+    }
+    setTimeout(revoke, 45000);
+    globalThis.__immiRelayPending = { token, scope, nodes, snapshot, stop, expiry: performance.now() + 45000 };
     return { kind, role, fields, token };
   }
   if (!previous || previous.expiry < performance.now() || previous.token !== request.token ||
@@ -207,6 +229,7 @@ function inspectPrincipal(request) {
   if (role === 'unknown' || request.role !== role || document.visibilityState !== 'visible')
     return deny('Confirm the account role on the intended visible tab.');
 
+  if (request.watch === true) return {valid:true};
   const batch = request.batch || [{key: request.key, value: request.value}];
   if (!Array.isArray(batch) || !batch.length || batch.length > fields.length ||
     new Set(batch.map((a) => a.key)).size !== batch.length) return deny('Review the selection again.');
@@ -261,7 +284,14 @@ function inspectPrincipal(request) {
   const order = (p) => p.f.key === 'mail_country' ? 2 : p.f.radios ? 1 : 0;
   plans.sort((a,b) => order(a)-order(b));
   const original = location.href;
-  const here = () => document.visibilityState === 'visible' && location.href === original &&
+  const samePerson = () => profile
+    ? /\byour profile\b/i.test(document.body.innerText) && /\bprincipal applicant\b/i.test(document.body.innerText) &&
+      !formIds().length && !all('h1,h2,h3,h4,legend,[role=heading]',scope).some(h=>/spouse|partner|depend[ae]nt|parent|guardian|signature/i.test(text(h)))
+    : formIds().length === 1 && /^IMM\s*0008$/i.test(formIds()[0]) &&
+      all('h1,h2,h3,h4,legend,[role=heading]').filter(e=>/^principal applicant$/i.test(text(e))).length === 1 &&
+      all('h1,h2,h3,h4,legend,[role=heading]',scope).some(e=>/^principal applicant$/i.test(text(e))) &&
+      !all('h1,h2,h3,h4,legend,[role=heading]',scope).some(h=>/spouse|partner|depend[ae]nt|parent|guardian|declaration|signature/i.test(text(h)));
+  const here = () => samePerson() && document.visibilityState === 'visible' && location.href === original &&
     visible(scope) && !document.querySelector('input[type=password]') &&
     !all('dialog[open],[aria-modal=true],[role=alertdialog]').length &&
     (applicant === /\bmy applications\b/i.test(document.body.innerText)) &&
@@ -287,8 +317,11 @@ function inspectPrincipal(request) {
   const accepted = (p) => bound(p) && p.el.validity.valid &&
     (p.f.radios ? p.el.checked && p.f.radios.filter((e) => e.checked).length === 1 : p.el.value === p.value);
   const report = () => {
-    const verified = here() && agrees() ? plans.slice(0,attempted).filter(accepted).length : 0;
-    return {verified: verified === plans.length, count:verified, attempted, selected:plans.length};
+    const good = here() && agrees();
+    const status = plans.slice(0,attempted).map(p=>({key:p.f.key,ok:good && !!accepted(p)}));
+    const verified = status.filter(x=>x.ok).length;
+    return {verified: verified === plans.length, count:verified, attempted, selected:plans.length,
+      ...(request.explain ? {status} : {})};
   };
   for (const p of plans) {
     if (performance.now()>previous.expiry || !canPlace(p) || !plans.slice(0,attempted).every(accepted)) break;

@@ -64,6 +64,8 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
 
 # Run offline only. Install the exact packaged build in an isolated virtual
 # desktop on the repository's Linux runner, never on a connected user profile.
+from entry_safety import test as safety_test
+safety_test()
 from profile_entry import run
 run()
 if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':

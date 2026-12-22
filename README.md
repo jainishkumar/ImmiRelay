@@ -7,7 +7,7 @@
 </div>
 
 > [!NOTE]
-> **Public release 0.5.0** · Portal Copilot checks visible fields and supports manual copying. The separate [supervised entry candidate](ENTRY-CHECK.md) is for authorized test drafts only. Official portal entry, persistence and independent security review remain unverified.
+> **Public release 0.5.0** · Portal Copilot checks visible fields and supports manual copying. The separate [0.7.0 supervised entry candidate](ENTRY-CHECK.md) is for authorized test drafts only. Official portal entry, persistence and independent security review remain unverified.
 
 **Available today** · ImmiRelay supports preparation for the Canadian Non-Express Entry PR Portal only. The first tools are the offline intake and Portal Copilot for Chrome. Flownex plans to add more tools to ImmiRelay. Future features have no announced release date.
 
@@ -103,7 +103,7 @@ Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer
 <img src="brand/screens/copilot.png" width="385" alt="Portal Copilot showing form selection, answer filter and separate household profiles">
 </details>
 
-**What does Check active form do?** Activate Portal Copilot on the intended tab using its icon or Ctrl+Shift+Y (Command+Shift+Y on Mac, if assigned). The optional check looks for a supported English applicant profile or a uniquely identified principal applicant section of IMM 0008. It reports limited layout information. It does not establish that every question is mapped. Unsupported screens require manual review. The public ZIP is read-only on portal pages. The separate entry check has no verified government write or persistence result for either account role.
+**What does Check active form do?** Activate Portal Copilot on the intended tab using its icon or Ctrl+Shift+Y (Command+Shift+Y on Mac, if assigned). The optional check looks for a supported English applicant profile, the principal applicant section of IMM 0008 or explicitly numbered rows of IMM 5669, IMM 5406 and IMM 5562. It reports limited layout information. It does not establish that every question is mapped. Unsupported screens require manual review. The public ZIP is read-only on portal pages. The separate entry check has no verified government write or persistence result for either account role.
 
 **Updating and removing it.** Extract the new ZIP into a clean folder. Disable older versions under `chrome://extensions`, then load the new folder and verify its version. Use the matching offline intake and keep your original backups. Older tools cannot read all new fields. To uninstall, click Remove, handle files under the firm’s retention policy and turn off Developer mode if you no longer need it.
 

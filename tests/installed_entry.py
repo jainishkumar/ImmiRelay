@@ -37,7 +37,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
     ext=base/'Portal-Copilot'
     fn=(ext/'target.js').read_text()
     m=json.loads((ext/'manifest.json').read_text())
-    assert m['version']=='0.6.0' and not m.get('host_permissions') and not m.get('content_scripts')
+    assert m['version']=='0.7.0' and not m.get('host_permissions') and not m.get('content_scripts')
     print('Entry test artifact SHA-256',hashlib.sha256(archive.read_bytes()).hexdigest(),flush=True)
     cx=pw.chromium.launch_persistent_context(str(base/'profile'),headless=False,executable_path=os.environ['CHROME'],
         ignore_default_args=['--disable-extensions'],args=['--disable-extensions-except='+str(ext),'--load-extension='+str(ext),
@@ -56,7 +56,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         panel=cx.new_page()
         panel.set_default_timeout(6000)
         panel.goto(worker.url.rsplit('/',1)[0]+'/sidepanel.html')
-        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.6.0'
+        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.7.0'
         case=base/'fixture.immirelay'
         case.write_text(panel.evaluate("""async data=>{
           const c=IR.empty();
@@ -182,6 +182,20 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
             assert page.locator('#birth').input_value()==answers['dob']
             assert not page.locator('#untouched').input_value()
             print('PASS installed IMM 0008 identity',role,'3 fields',flush=True)
+            with panel.expect_download(timeout=8000) as artifact:
+                panel.locator('#cpDownload').click()
+            report=json.loads(artifact.value.path().read_text())
+            assert report==dict(version='0.7.0',portal=role,surface='IMM 0008',outcome='read_back',
+                matched=3,skipped=0,failed=0,selected=3,attempted=3,readBack=3,unconfirmed=0)
+            page.reload()
+            page.bring_to_front()
+            panel.get_by_role('button',name='Check active form').click()
+            panel.locator('#authorizeEntry').check()
+            page.locator('#birth').evaluate('e=>e.replaceWith(e.cloneNode())')
+            panel.get_by_text('Approval cleared.',exact=False).first.wait_for(state='attached',timeout=9000)
+            assert not panel.locator('#authorizeEntry').count()
+            assert not page.locator('#name').input_value()
+            print('PASS installed report export and automatic layout change handling',role,flush=True)
             page.close()
     finally:
         cx.close()

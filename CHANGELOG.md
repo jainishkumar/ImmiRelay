@@ -1,5 +1,17 @@
 # Change log
 
+## 0.7.0 · supervised entry candidate · 22 December 2026
+
+- Watch the approved tab, document, supported controls and options during the 45-second review. Clear stale approval and recheck before entry.
+- Require household person selection, compare recognized existing identity details and stop on conflicting sections.
+- Display matched, skipped and failed counts, field outcomes and an optional fixed-schema report.
+- Group numbered rows for review, recognize additional explicit numbering and date formats, and stop after a conflicting change.
+- Add offline regression checks, including the operator ZIP, report contents and 270 simulated form sections. Live compatibility and independent review remain unverified.
+
+## 0.6.0 · supervised entry candidate · 22 December 2026
+
+- Added supervised entry for recognized blank numbered rows on IMM 5669, IMM 5406 and IMM 5562.
+
 ## 0.5.0 — 2026-12-22
 
 - Credited Flownex as the developer of ImmiRelay and clarified the Non-Express Entry PR Portal scope.

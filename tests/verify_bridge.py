@@ -68,3 +68,5 @@ from profile_entry import run
 run()
 if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
   subprocess.run(['xvfb-run','-a',sys.executable,'tests/installed_entry.py'],check=True)
+if os.environ.get('GITHUB_ACTIONS') == 'true':
+  subprocess.run([sys.executable,'tests/households.py'],check=True)

@@ -63,7 +63,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         panel.locator('#casefile').set_input_files(str(case))
         panel.locator('#password').fill('Test-passphrase-2026')
         panel.locator('[data-action="modalgo|open"]').click()
-        panel.locator('#portalControls button').first.wait_for()
+        panel.locator('[data-copy="Example Avenue"]').first.wait_for(state='attached')
         assert panel.locator('[data-copy="Example Avenue"]').count()==1
         print('PASS installed operator ZIP imported encrypted attached-file-free intake.',flush=True)
         # Use the action's one-tab grant. The foreground page stays on an

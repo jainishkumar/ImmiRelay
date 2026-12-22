@@ -64,7 +64,7 @@ with TemporaryDirectory() as work, sync_playwright() as playwright:
     page.locator('[data-copy="Morgan"]').first.click()
     page.get_by_text('Answer copied',exact=False).wait_for()
     pause()
-    page.get_by_text('Practice form',exact=True).click()
+    page.get_by_text('Form preview',exact=True).click()
     pause()
     click('scan')
     click('fill')

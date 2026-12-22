@@ -1,5 +1,13 @@
 # Change log
 
+## 0.4.1 — 2026-12-22
+
+- Put the offline RCIC intake and encrypted reviewer handoff first.
+- Separated the optional household example from the new-file workflow.
+- Added a manual-only representative setup guard. No email entry or invitations.
+- Added direct installation instructions, privacy notes and review checks.
+
+
 ## 0.4.0 — 2026-12-22
 
 - Added follow-up drafts for specific people and an encrypted Share answers export.

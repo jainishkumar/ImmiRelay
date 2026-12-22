@@ -1,5 +1,5 @@
-name: Practice tool feedback
-description: Report a problem or suggest an improvement using fictional information only.
+name: ImmiRelay feedback
+description: Report a problem or suggest an improvement using redacted information only.
 body:
   - type: markdown
     attributes:
@@ -14,6 +14,6 @@ body:
   - type: textarea
     attributes:
       label: What did you try and what would you expect?
-      description: Include version, browser and steps with a fictional example.
+      description: Include version, browser and steps with a redacted example.
     validations:
       required: true

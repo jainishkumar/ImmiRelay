@@ -34,7 +34,7 @@
     ['documents', 'Documents'],
     ['review', 'Review & validate'],
     ['guide', 'Filing assistant'],
-    ['practice', 'Practice portal'],
+    ['practice', 'Form preview'],
   ];
   if (online) nav.splice(0, 1);
   const allPeople = () => [...c.adults, ...c.children];
@@ -179,7 +179,7 @@
         'Choose the application pathway and household. The intake adapts to the family and selected program.',
       ) +
       '<div class="card"><div class="cardhead"><h2>Application profile</h2>' +
-      button('Load fictional demo', 'demo', 'small') +
+      button('Open example', 'demo', 'small') +
       '</div><div class="grid">' +
       '<div class="field span2"><label>Case reference / client label</label><input id="label" value="' +
       esc(c.label) +
@@ -211,10 +211,10 @@
       '<div class="field"><label>Dependent children (accompanying or not)</label><input id="count" type="number" min="0" max="30" step="1" value="' +
       c.children.length +
       '"></div>' +
-      '</div><div class="banner">Practice with fictional data only. Answers stay in browser memory. Save an encrypted case file before closing or reloading this page. No account or server is required.</div><div class="bottom">' +
+      '</div><div class="banner">Before entering client information, confirm your firm has approved this workflow and you have authority to collect it. Use a trusted device. Save an encrypted copy before closing.</div><div class="bottom">' +
       button('Create / update case', 'applysetup', 'primary') +
       '</div></div>' +
-      '<div class="grid"><div class="card"><h2>Client intake</h2><p class="muted">One profile for each applicant, partner and dependant. Includes timelines, family members and program-specific questions.</p></div><div class="card"><h2>Filing assistant</h2><p class="muted">Use the built-in filing assistant or the optional Chrome developer extension. Copy verified answers, one at a time. Simulated autofill is available only in the practice portal.</p></div></div>'
+      '<div class="grid"><div class="card"><h2>Client intake</h2><p class="muted">One profile for each applicant, partner and dependant. Includes timelines, family members and program-specific questions.</p></div><div class="card"><h2>Filing assistant</h2><p class="muted">Review answers by person and form in the app or Portal Copilot. Copy a verified answer at a time. Form preview is local. You control entry in the official portal.</p></div></div>'
     );
   }
   function intake() {
@@ -447,7 +447,7 @@
     return (
       header(
         'Filing assistant',
-        'Check the person and question before copying. Practice with fictional data only. Never paste test answers into a live application.',
+        'Confirm the person, form and exact question before copying an answer. Keep example answers out of live files.',
       ) +
       (panel
         ? '<div class="banner">Portal Copilot · Check the principal applicant and intended tab before continuing. No signatures or submission.<div id="portalControls"></div></div>'
@@ -524,10 +524,10 @@
     let fields = simFields();
     return (
       header(
-        'Practice portal',
-        'A fictional simulator for demonstrating the semantic field matching engine. This is not the IRCC portal and does not connect to it.',
+        'Form preview',
+        'Check how the principal applicant’s answers map to six fields. The preview runs locally and does not update IRCC.',
       ) +
-      '<div class="demo"><article class="card"><div class="mockhead">Training application · Principal applicant</div>' +
+      '<div class="demo"><article class="card"><div class="mockhead">Local preview · Principal applicant</div>' +
       fields
         .map(
           (f) =>
@@ -547,13 +547,13 @@
       '<div class="banner">' +
       (simChanged
         ? 'Layout changed: labels, IDs and order were modified.'
-        : 'Baseline training layout.') +
+        : 'Original field order.') +
       '</div></article><article class="card"><h2>' +
       copilotLogo() +
       '</h2><p class="mini">Selected: ' +
       esc(R.personName(c.adults[0])) +
       '</p>' +
-      button('Scan practice form', 'scan', 'primary') +
+      button('Scan preview', 'scan', 'primary') +
       ' ' +
       button('Simulate layout change', 'change', 'small') +
       ' ' +
@@ -616,7 +616,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">Free preview · v0.4<br>Independent • No affiliation with IRCC.<br>Fictional data only.</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.4.1<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +
@@ -626,8 +626,8 @@
         ? ''
         : button('Save encrypted', 'save', 'small primary') + button('Share answers', 'share', 'small')) +
       button('Clear session', 'clear', 'small') +
-      (panel ? button('Demo', 'demo', 'small') : '') +
-      '</div></header><div class="notice">Non-Express Entry PR Portal practice &nbsp; / &nbsp; Fictional data only · Save often · Cleared after 15 min idle · No live filing</div><div class="content">' +
+      (panel ? button('Example', 'demo', 'small') : '') +
+      '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
       ({ setup, intake, program, documents: docs, review, guide, practice }[view] || setup)() +
       '</div></main></div>';
     document.querySelectorAll('.field').forEach((node, i) => {
@@ -661,14 +661,14 @@
       document.querySelector('.actions').innerHTML =
         '<a class="btn small" href="./">Home</a> <a class="btn small primary" href="ImmiRelay.zip" download>Get offline tool</a>';
       document.querySelector('.notice').textContent =
-        'Non-Express Entry PR Portal • Fictional sample • Read-only answers • Download the free ZIP to edit offline';
+        'Non-Express Entry PR Portal • Example file • Read-only answers • Download the intake to start a new file';
     }
     if (panel) {
       const bar = document.querySelector('.actions');
       bar.appendChild(
         Object.assign(document.createElement('button'), {
           className: 'btn small',
-          textContent: view === 'practice' ? 'Filing assistant' : 'Practice form',
+          textContent: view === 'practice' ? 'Filing assistant' : 'Form preview',
           onclick: () => {
             view = view === 'practice' ? 'guide' : 'practice';
             render();
@@ -697,7 +697,7 @@
       marital: 'Married',
       partner: true,
       count: 0,
-      label: 'Demo · Morgan household',
+      label: 'Example · Morgan household',
     });
     c.demo = true;
     const a = c.adults[0],
@@ -706,7 +706,7 @@
       surname: 'Morgan',
       given: 'Alex',
       dob: '1995-08-14',
-      birthplace: 'Fictional city, Canada',
+      birthplace: 'Example City, Canada',
       citizenship: 'United Kingdom',
       gender: 'Other',
       marital: 'Married',
@@ -819,7 +819,7 @@
     view = panel ? 'guide' : 'intake';
     section = 'identity';
     render();
-    show('Fictional sample loaded — not real client data');
+    show('Example loaded. Clear the session to start a client file.');
   }
   function closeModal() {
     modal?.querySelectorAll('input').forEach((e) => (e.value = ''));
@@ -840,7 +840,7 @@
         : 'Open encrypted case') +
       '</h2><p class="muted">' +
       (mode === 'share'
-        ? 'Downloads an encrypted copy with answers for everyone in this case. It excludes attachments, the case label and document statuses. Confirm the recipient. This does not save your full case. Use a unique passphrase of at least 12 characters and share it separately.'
+        ? 'Downloads an encrypted copy with answers for everyone in this case. It excludes attachments, the case label and document statuses. Confirm authorization to share every household member’s answers. Use an approved secure channel. This does not back up the full case. Use a unique passphrase of at least 12 characters and share it separately.'
         : mode === 'save'
           ? 'Choose a unique password (12+ characters). Share it separately if you send the case file to a practitioner. There is no recovery service.'
           : 'Use a trusted .immirelay file. Enter its passphrase. Portal Copilot needs a copy without attachments. Opening replaces the current in-memory case.') +
@@ -1054,7 +1054,7 @@
           break;
         }
         case 'demo':
-          if (changed && !confirm('Replace this session with a fictional demo? Save your case first.'))
+          if (changed && !confirm('Replace this session with the household example? Save your case first.'))
             return;
           demoCase();
           break;
@@ -1210,7 +1210,7 @@
           if (!simFilled) {
             render();
             show('Read-back verification failed');
-          } else show('Practice fields filled and verified; unknown fields left blank');
+          } else show('Preview verified. Unknown fields left blank.');
           break;
       }
     } catch (err) {

@@ -12,9 +12,9 @@ with sync_playwright() as p:
  page.locator('#program').select_option('family');page.locator('#marital').select_option('Married');page.locator('#count').fill('2')
  page.get_by_role('button',name='Create / update case').click();assert page.locator('[data-action^="person|"]').count()==4
  page.get_by_role('button',name='Program questions').click();assert page.get_by_role('button',name='Sponsor and file details').count()==1;ok('Conditional sponsorship modules + 4 family profiles')
- page.get_by_role('button',name='Case setup').click();page.on('dialog',lambda d:d.accept());page.get_by_role('button',name='Load fictional demo').click();assert page.locator('[data-key=surname]').input_value()=='Morgan';ok('Synthetic case loads')
+ page.get_by_role('button',name='Case setup').click();page.on('dialog',lambda d:d.accept());page.get_by_role('button',name='Open example').click();assert page.locator('[data-key=surname]').input_value()=='Morgan';ok('Synthetic case loads')
  page.get_by_role('button',name='Review & validate').click();assert page.get_by_text('Uncovered months: 2021-07 through 2021-08').count()==1;assert page.get_by_text('Sibling details required').count()==1;ok('Timeline gaps and missing sibling detected')
- page.get_by_role('button',name='Practice portal').click();page.get_by_role('button',name='Scan practice form').click();assert page.get_by_text('6 / 6 fields matched').count()==1
+ page.get_by_role('button',name='Form preview').click();page.get_by_role('button',name='Scan preview').click();assert page.get_by_text('6 / 6 fields matched').count()==1
  page.get_by_role('button',name='Approve and fill matched fields').click();assert page.locator('[data-sim=old-0]').input_value()=='Morgan';assert page.get_by_text('Read-back verified').count()==1;ok('Six mapped practice fields populated and verified')
  page.get_by_role('button',name='Simulate layout change').click();assert page.get_by_text('6 / 6 fields matched').count()==1
  page.get_by_role('button',name='Introduce unknown question').click();assert page.get_by_text('6 / 7 fields matched').count()==1
@@ -41,7 +41,7 @@ with sync_playwright() as p:
  sp=cx.new_page();sp.goto('chrome-extension://'+eid+'/sidepanel.html');sp.wait_for_selector('h1');assert sp.locator('h1').inner_text()=='Filing assistant'
  sp.get_by_role('button',name='Open case').click();sp.locator('#casefile').set_input_files(str(fn));sp.locator('#password').fill('Demo-password-2026');sp.get_by_role('button',name='Decrypt & open').click();sp.get_by_text('Encrypted case opened').wait_for();assert sp.locator('[data-copy="Morgan"]').count()>=1
  ok('Installed Chromium Manifest V3 extension opens and imports the encrypted case')
- sp.get_by_text('Practice form',exact=True).click()
+ sp.get_by_text('Form preview',exact=True).click()
  sp.locator('[data-action=scan]').click()
  sp.locator('[data-action=fill]').click()
  assert sp.locator('[data-sim=old-0]').input_value()=='Morgan'

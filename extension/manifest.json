@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ImmiRelay | Portal Copilot",
-  "version": "0.3.5",
-  "description": "Review practice answers locally. Optional one-tab form compatibility check. No live entry in this preview.",
+  "version": "0.3.6",
+  "description": "Non-Express Entry PR Portal practice for RCICs. Review fictional PNP answers locally. No live filing.",
   "minimum_chrome_version": "116",
   "permissions": [
     "sidePanel",
@@ -11,7 +11,7 @@
     "scripting"
   ],
   "action": {
-    "default_title": "ImmiRelay | Portal Copilot",
+    "default_title": "Portal Copilot | Non-Express Entry PR Portal practice",
     "default_icon": {
       "16": "copilot-16.png",
       "24": "copilot-24.png",

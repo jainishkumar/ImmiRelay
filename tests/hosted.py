@@ -24,3 +24,13 @@ with sync_playwright() as pw:
  assert page.get_by_text("Get offline tool").get_attribute("href")=="ImmiRelay.zip"
  assert not errors,errors
  print('Hosted fixture passed. No unexpected requests or editable case fields.')
+from pathlib import Path
+from base64 import b64encode
+from zipfile import ZipFile
+for name in ['ImmiRelay-Primary','Portal-Copilot']:
+ asset=Path('brand',name+'.svg').read_bytes()
+ assert Path('docs',name+'.svg').read_bytes()==asset
+ assert b64encode(asset) in Path('docs/ImmiRelay.html').read_bytes()
+ assert b64encode(asset) in ZipFile('docs/Portal-Copilot.zip').read('Portal-Copilot/logos.js')
+for page in ['docs/index.html','README.md','docs/ImmiRelay.html','docs/START-HERE.txt','extension/manifest.json']:
+ assert 'Non-Express Entry PR Portal' in Path(page).read_text()

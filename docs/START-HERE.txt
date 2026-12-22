@@ -1,4 +1,6 @@
-ImmiRelay 0.3  |  Free independent training preview
+ImmiRelay 0.3  |  Non-Express Entry PR Portal practice
+Sample application — Provincial Nominee Program (PNP) with a spouse.
+Express Entry profiles and applications are outside scope.
 For RCICs and immigration teams practicing with fictional records only.
 
 The session clears after 15 minutes of inactivity. Save work frequently.

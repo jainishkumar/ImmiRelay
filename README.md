@@ -1,9 +1,11 @@
 <div align="center">
   <img src="brand/ImmiRelay-Primary.svg" width="390" alt="ImmiRelay">
-  <p><strong>Free Canadian permanent residence intake practice for RCICs and immigration teams</strong></p>
+  <p><strong>Non-Express Entry PR Portal practice · Free for RCICs and immigration teams</strong></p>
   <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
+
+**Which files?** Canadian permanent residence files prepared through the PR Portal outside Express Entry. The example follows a **Non-Express Entry Provincial Nominee Program (PNP)** household with a spouse. Express Entry profiles and electronic applications after an Express Entry invitation are outside scope. [Read the IRCC instructions for this pathway](https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/non-express-entry/apply.html).
 
 ImmiRelay helps a team practice the handoff from a client questionnaire to a file reviewer. Create a fictional household, check work and address histories, organize supporting records and open the same answers in a Chrome side panel. The starting example takes about two minutes and requires no account.
 

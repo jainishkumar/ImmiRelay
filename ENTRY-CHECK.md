@@ -1,6 +1,6 @@
 # Portal Copilot 0.7.0 · supervised entry
 
-An ImmiRelay tool developed by Flownex for English Non-Express Entry PNP drafts. Version 0.7.0 is an opt-in testing build. The public download on the main site remains read-only. Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
+An ImmiRelay tool developed by Flownex for English Non-Express Entry PNP drafts. Version 0.7.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0.zip) or the [four-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
 
 ## Install and open
 
@@ -29,4 +29,4 @@ An ImmiRelay tool developed by Flownex for English Non-Express Entry PNP drafts.
 
 ## Reproduction
 
-Run `python build.py --verification ../entry-check.zip` from this checkout. A normal build produces the public read-only archive. Run the Node tests and `python tests/verify_bridge.py` with Playwright and CHROME pointing to a separate Chromium test executable. Use `python tests/entry_matrix.py` for the extended isolated field checks. The workflow runs the installed extension in a disposable virtual display on a GitHub-hosted runner. Test fixtures are local. Source and checks do not constitute an independent assessment.
+Run `python build.py --verification ../entry-check.zip` from this checkout. This exports the extension-only payload for comparison. A normal build produces the public kit with this same payload and the offline resources. Run the Node tests and `python tests/verify_bridge.py` with Playwright and CHROME pointing to a separate Chromium test executable. Use `python tests/entry_matrix.py` for the extended isolated field checks. The workflow runs the installed extension in a disposable virtual display on a GitHub-hosted runner. Test fixtures are local. Source and checks do not constitute an independent assessment.

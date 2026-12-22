@@ -1,0 +1,20 @@
+# Publish Portal Copilot
+
+Keep the RCIC kit, PDF, website and GitHub downloads on the same approved version. The intake has a separate version. Preserve the stable URLs for old bookmarks.
+
+- [Current RCIC kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip)
+- [Current PDF field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-Field-Guide.pdf)
+- [Illustrated setup](https://jainishkumar.github.io/ImmiRelay/install.html)
+- [Public checksums](https://jainishkumar.github.io/ImmiRelay/SHA256SUMS.txt)
+
+## Prepare the release
+
+1. Start from current main. Read `release/current.json` for the kit and intake versions. Change the extension version in that record, the Chrome manifest, display strings, diagnostics and installed tests. For changes to the client intake, update its version in the record and in `web/app.js`. The build uses the intake sources for shared files.
+2. Update the illustrated guide and save it as `docs/Portal-Copilot-Field-Guide.pdf`. Check the version, all links and the checklist. Record its SHA-256 in the release record. Refresh the screenshots with locally generated examples only.
+3. Update the homepage, install guide, practice page source, case review, privacy notice, README, ENTRY-CHECK, SECURITY, change log, intake instructions and the two files under `release/`. Update supported fields, limits and the status of live verification accurately. Preserve historical test dates. Do not include client data or account captures.
+4. Install the isolated build dependencies listed in README. Run `python build.py --verification ../operator.zip` to make an extension-only ZIP for testing. Compare the file list and manifest permissions against the prior version. Test in a disposable profile using the offline suites. After verifying the artifact, record its SHA-256 in the release record and `release/TEST-RESULTS.txt`.
+5. Run `python build.py` to produce matching versioned and stable ZIPs, the standalone PDF, offline practice page, intake downloads and checksums. Files inside the full kit are explicitly enumerated. Keep the current PDF and its in-kit copy identical. Retain existing pinned links when publishing subsequent versions.
+6. Run `python tests/publication.py`, `python tests/hosted.py`, `python tests/verify_bridge.py` and the remaining tests listed in README. Include generated files in the same release commit. CI checks the public package, install, matching and approval flow on intercepted pages. The tests cannot confirm saved live government values or independent security assessment.
+7. Publish that commit to GitHub and the Pages source together. Verify the public homepage, installation page, direct ZIP and guide after deployment. Compare each downloaded file with the checksums and confirm the extension version after extraction. Document any remaining deployment or verification gap.
+
+Rollback by publishing a reviewed prior release set together. Unpacked Chrome installations require a manual switch to the desired folder. Do not replace individual kit files in a user’s installed directory.

@@ -11,6 +11,8 @@ with TemporaryDirectory() as work, sync_playwright() as playwright:
         with ZipFile(root/'docs'/f'{name}.zip') as z:
             assert z.testzip() is None
             for path in z.namelist():
+                if name=='Portal-Copilot' and not path.startswith('Portal-Copilot/'):
+                    continue  # Kit extras are checked byte-for-byte by publication.py.
                 local=root/('extension' if name=='Portal-Copilot' else 'docs')/Path(path).name
                 assert z.read(path)==local.read_bytes()
             z.extractall(folder)

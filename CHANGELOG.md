@@ -1,6 +1,9 @@
 # Change log
 
-## 0.7.0 · supervised entry candidate · 22 December 2026
+## 0.7.0 · supervised entry preview · 23 December 2026
+
+- [Download the kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0.zip) or the [field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.7.0-Field-Guide.pdf). This release includes the previously tested extension, compatible offline intake v0.5.0, a checklist and 36 offline examples.
+- Added stable download links and a publication check for the kit, guide, versions, checksums, website and repository.
 
 - Watch the approved tab, document, supported controls and options during the 45-second review. Clear stale approval and recheck before entry.
 - Require household person selection, compare recognized existing identity details and stop on conflicting sections.

@@ -2,6 +2,12 @@ from pathlib import Path
 import json,sys
 from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
 import hashlib,base64
+import subprocess,io,re
+release=json.loads(Path('release/current.json').read_text())
+version=release['version']
+intake=release['intake']
+if not all(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',n) for n in (version,intake)):
+ raise SystemExit('Invalid release version')
 w=Path('web')
 # The web, offline and extension views share the same two outlined wordmarks.
 def data_asset(name):
@@ -23,37 +29,65 @@ with ZipFile('docs/ImmiRelay.zip','w') as z:
  for f in ['ImmiRelay.html','START-HERE.txt']:
   z.writestr(ZipInfo(f),Path('docs',f).read_bytes(),compress_type=ZIP_DEFLATED)
 for name in ['logos.js','schema.js','core.js','app.js','style.css']:
- Path('extension',name).write_bytes((w/name).read_bytes())
+ data=(w/name).read_bytes()
+ if name=='app.js':
+  marker=f'v{intake}<br>'.encode()
+  if data.count(marker)!=1:raise SystemExit("Verify the intake version")
+  data=data.replace(marker,f'v{version}<br>'.encode())
+ Path('extension',name).write_bytes(data)
 
 # Only these files ship. Never include development profiles or workspace files.
 sources = ["app.js","background.js","copilot.js","core.js","logos.js","manifest.json",
            "schema.js","sidepanel.html","style.css","target.js","rows.js"] + [
            f"copilot-{n}.png" for n in (16,24,32,48,128)]
-def package(filename, verification=False):
- with ZipFile(filename,"w") as z:
-  for name in sorted(sources):
-   data = Path("extension",name).read_bytes()
-   if verification and name=="manifest.json":
-    m=json.loads(data)
-    m["version"]="0.7.0"
-    m["version_name"]="0.7.0 supervised entry"
-    m["name"]="ImmiRelay | Portal Copilot · Entry check"
-    m["description"]="Developed by Flownex. Check and fill selected blanks in authorized English Non-Express Entry PNP drafts. Review every edit."
-    m["action"]["default_title"]="Portal Copilot | Entry check 0.7.0"
-    data=json.dumps(m,indent=2).encode()
-   if verification and name=="app.js":
-    data=data.replace(b"v0.5.0<br>", b"v0.7.0<br>")
-   if verification and name=="copilot.js":
-    if data.count(b"const DRAFT_VERIFICATION = false;")!=1:
-     raise ValueError("Expected a single verification switch")
-    data=data.replace(b"const DRAFT_VERIFICATION = false;",b"const DRAFT_VERIFICATION = true;")
-    data=data.replace(b'Verification build',b'Verification build 0.7.0')
-   z.writestr(ZipInfo("Portal-Copilot/"+name),data,compress_type=ZIP_DEFLATED)
-package("docs/Portal-Copilot.zip")
-if len(sys.argv)==3 and sys.argv[1]=="--verification":
+def sha(data):
+ return hashlib.sha256(data).hexdigest()
+
+def archive(content):
+ out=io.BytesIO()
+ with ZipFile(out,"w") as z:
+  for name in sorted(content):
+   z.writestr(ZipInfo(name),content[name],compress_type=ZIP_DEFLATED)
+ return out.getvalue()
+
+# Installable payload. The public kit and the isolated CI install must contain
+# the same extension files. No separate live flag is turned on during packaging.
+payload={"Portal-Copilot/"+name:Path("extension",name).read_bytes() for name in sources}
+ext=archive(payload)
+if len(sys.argv)==3 and sys.argv[1]=='--verification':
  out=Path(sys.argv[2]).resolve()
- if Path.cwd().resolve() in out.parents:
-  raise SystemExit("Use a private directory outside this project for the verification build")
- package(out,True)
-paths=['ImmiRelay.zip','Portal-Copilot.zip','ImmiRelay.html']
-Path("docs/SHA256SUMS.txt").write_text("".join(hashlib.sha256(Path("docs",p).read_bytes()).hexdigest()+"  "+p+"\n" for p in paths))
+ if Path.cwd().resolve() in out.parents:raise SystemExit('Use a temporary path outside the project')
+ out.write_bytes(ext)
+elif len(sys.argv)>1:
+ raise SystemExit('Usage: python build.py [--verification /temporary/path.zip]')
+
+subprocess.run([sys.executable,'qa/build.py'],check=True)
+doc=Path('docs')
+guide=(doc/'Portal-Copilot-Field-Guide.pdf').read_bytes()
+tag=f'Portal-Copilot-v{version}'
+guide_name=tag+'-Field-Guide.pdf'
+meta=json.loads(payload['Portal-Copilot/manifest.json'])
+if version!=meta['version'] or version not in meta['version_name']:
+ raise SystemExit("Release version differs from the Chrome manifest")
+if sha(guide)!=release['guide_sha256']:
+ raise SystemExit("Review the new PDF and update release/current.json")
+# A new release may require an isolated test build before its hash is pinned.
+if sha(ext)!=release['extension_sha256'] and len(sys.argv)==1:
+ raise SystemExit('Review the new extension ZIP before updating release/current.json: '+sha(ext))
+kit=dict(payload)
+kit.update({
+ 'ImmiRelay.html':(doc/'ImmiRelay.html').read_bytes(),
+ 'Household-tests.html':(doc/'household-tests.html').read_bytes(),
+ 'START-HERE.html':Path('release/START-HERE.html').read_bytes(),
+ 'TEST-RESULTS.txt':Path('release/TEST-RESULTS.txt').read_bytes(),
+ guide_name:guide,
+})
+kit['SHA256SUMS.txt']=''.join(sha(kit[n])+'  '+n+'\n' for n in sorted(kit)).encode()
+bundle=archive(kit)
+# Stable links keep existing bookmarks valid. Versioned files support pinned
+# downloads and avoid serving an earlier release from a client cache.
+for name in ['Portal-Copilot.zip',tag+'.zip']:
+ (doc/name).write_bytes(bundle)
+(doc/guide_name).write_bytes(guide)
+paths=['ImmiRelay.zip','ImmiRelay.html','Portal-Copilot.zip','Portal-Copilot-Field-Guide.pdf',tag+'.zip',guide_name]
+(doc/'SHA256SUMS.txt').write_text(''.join(sha((doc/name).read_bytes())+'  '+name+'\n' for name in paths))

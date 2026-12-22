@@ -6,6 +6,14 @@ on:
       - 'extension/**'
       - 'web/**'
       - 'tests/**'
+      - 'qa/**'
+      - 'release/**'
+      - 'build.py'
+      - 'docs/**'
+      - 'README.md'
+      - 'ENTRY-CHECK.md'
+      - 'SECURITY.md'
+      - 'CHANGELOG.md'
       - '.github/workflows/check.yml'
 permissions:
   contents: read

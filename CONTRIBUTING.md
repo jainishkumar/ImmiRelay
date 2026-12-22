@@ -4,7 +4,7 @@ Start with a public issue describing a reproducible problem or a specific traini
 
 1. Use a focused branch and keep unrelated edits out of the pull request.
 2. Edit shared code in `web/`. The build overwrites the matching files in `extension/`.
-3. Run `python build.py` and the [test commands](README.md#development). Include regenerated bundles for distribution changes.
+3. Run `python build.py` and the [test commands](README.md#development). Include regenerated bundles for distribution changes. Follow [RELEASING.md](RELEASING.md) and run `python tests/publication.py` before publishing.
 4. Verify the website, extracted intake and side panel using example cases. Describe expected behavior, actual results, browsers tested and any limits.
 5. Explain any new permissions, network access or changes to storage, files, data retention or the case format. Avoid silent migrations and unreviewed government-site actions.
 

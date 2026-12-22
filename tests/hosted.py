@@ -5,14 +5,37 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--no-sandbox'])
  page=b.new_page();page.set_default_timeout(3000)
  base='https://jainishkumar.github.io/ImmiRelay/'
+ version=__import__('json').loads(Path('release/current.json').read_text())['version']
+ kit=f'Portal-Copilot-v{version}.zip'
+ guide=f'Portal-Copilot-v{version}-Field-Guide.pdf'
  errors=[]
  def route(r):
   u=r.request.url
-  if u in [base,base+'media/extensions.png',base+'media/demo.jpg',base+'media/setup.jpg',base+'media/demo.mp4',base+'media/setup.mp4',base+'portal-copilot.svg',base+'favicon.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
+  if u in [base+f'media/Schedule-A-{i:02d}.jpg' for i in range(1,8)] or u in [base,base+'media/extensions.png',base+'media/field-review.png',base+'media/side-panel.png',base+'media/intake-controls.png',base+'install.html',base+'privacy.html',base+'case-review.html',base+kit,base+guide,base+'media/demo.jpg',base+'media/setup.jpg',base+'media/demo.mp4',base+'media/setup.mp4',base+'portal-copilot.svg',base+'favicon.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
    return r.fulfill(path=str(Path('docs')/(u[len(base):] or 'index.html')))
   errors.append(u);r.abort()
  page.route('**/*',route)
  page.on('pageerror',lambda e:errors.append(str(e)))
+ for path in ['', 'install.html','case-review.html','privacy.html']:
+  page.goto(base+path)
+  for width in [375,1360]:
+   page.set_viewport_size({'width':width,'height':850})
+   assert page.evaluate('document.documentElement.scrollWidth')<=width,(path,width)
+  if path in ['', 'install.html']:
+   # Serve the downloads from the checked-out product without relying
+   # on a live site. Chromium downloads bypass Playwright route handlers.
+   direct=b.new_page(accept_downloads=True)
+   direct.set_default_timeout(5000)
+   direct.goto(Path('docs',path or 'index.html').resolve().as_uri())
+   for name in [kit,guide]:
+    anchor='a[download][href="'+name+'"]'
+    assert page.locator(anchor).count()>0
+    with direct.expect_download() as get:
+     direct.locator(anchor).first.click()
+    assert get.value.path().read_bytes()==Path('docs',name).read_bytes()
+    assert name==get.value.suggested_filename
+   direct.close()
+   print('PASS ZIP + guide downloads, mobile and desktop layouts',path or 'homepage')
  page.goto(base)
  assert page.locator("#videos video[controls]").count()==2
  for video in page.locator("#videos video").all():
@@ -35,8 +58,10 @@ for name in ['ImmiRelay-Primary','Portal-Copilot']:
  assert Path('docs',name+'.svg').read_bytes()==asset
  assert b64encode(asset) in Path('docs/ImmiRelay.html').read_bytes()
  assert b64encode(asset) in ZipFile('docs/Portal-Copilot.zip').read('Portal-Copilot/logos.js')
-for page in ['docs/index.html','README.md','docs/ImmiRelay.html','docs/START-HERE.txt','extension/manifest.json']:
+for page in ['docs/index.html','README.md','docs/ImmiRelay.html','docs/START-HERE.txt']:
  assert 'Non-Express Entry PR Portal' in Path(page).read_text()
 assert 'href="install.html"' in Path('docs/index.html').read_text()
 assert 'manifest.json' in Path('docs/install.html').read_text()
 assert Path('docs/media/extensions.png').stat().st_size>4000
+
+assert 'Non-Express Entry PNP' in Path('extension/manifest.json').read_text()

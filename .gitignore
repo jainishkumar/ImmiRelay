@@ -15,3 +15,10 @@ tests/test-results.json
 .venv/
 setup-captures/
 !docs/media/extensions.png
+
+!docs/Portal-Copilot-v*.zip
+!docs/Portal-Copilot-Field-Guide.pdf
+!docs/Portal-Copilot-v*-Field-Guide.pdf
+!docs/media/field-review.png
+!docs/media/side-panel.png
+!docs/media/intake-controls.png

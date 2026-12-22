@@ -1,0 +1,91 @@
+ImmiRelay by Flownex   |   Portal Copilot 0.7.0   |   22 December 2026
+Supervised entry preview for English Non-Express Entry PNP files
+
+Open START-HERE.html for installation. The extension is in Portal-Copilot/.
+ImmiRelay.html is the compatible offline intake, version 0.5.0. The step-by-step
+PDF is included in this kit and available on the ImmiRelay downloads page.
+
+WHAT THE TESTS ESTABLISH
+
+1. Installed extension test
+   In a disposable Chromium profile with offline, intercepted pages, an
+   encrypted answers-only file was opened by the packaged extension.
+   The test checked temporary tab access, the panel page, approval,
+   insertion and on-screen read-back for both simulated account layouts.
+   It also exercised report download and replaced the same-looking date
+   control after approval to check automatic invalidation.
+
+   Per role   Profile      13 controls, then Province/State separately
+              IMM 0008     3 identity controls
+              IMM 5669     5 personal, 3 education and 2 address controls
+              IMM 5406     4 parent controls
+              IMM 5562     4 trip controls
+
+2. Installed household review
+   36 files 12 with review findings 71 people 284 form selections 8447 answer slots 8048 populated
+   The examples include expected intake problems. This checks the filing
+   assistant across household types. It does not place these example files
+   in any government account.
+
+3. Extended entry-engine test
+   The same packaged functions ran on locally constructed HTML for
+   24 fictional households under both roles. The runner excluded the
+   12 examples with review findings. This run checks exact value placement
+   on controlled layouts. Each number includes both portal roles.
+
+   Form          Sections        Values read back
+   IMM 0008           48                  144
+   IMM 5669           82                2,008
+   IMM 5406           82                2,248
+   IMM 5562           58                  848
+   Total             270                5,248
+
+   These are repeated field values. Coverage of real IRCC forms is partial.
+   The included Household-tests.html is for separate local practice with
+   the 36 examples. Demo files cannot enable portal entry. Their public
+   passphrase is ImmiRelay-Examples-2026. Never reuse it for real data.
+
+4. Safety and privacy regression checks
+   Applicant and spouse selection, changed tab, route, labels, options
+   and controls, approval reset, replay prevention, duplicate rows, existing
+   values, delayed rejection, partial attempts, date formats, unknown pages,
+   example restrictions, report allowlist and network / storage APIs.
+   No extra permissions were added. These tests are internal checks.
+
+LIMITS AND RECOVERY
+
+• Live applicant and representative entry and saved results are unverified.
+  A third-party security and privacy assessment is still outstanding.
+• Use Check active form to inspect a page. Fill changes actual controls.
+  Only use true, confirmed information in an authorized, approved workflow.
+  Portal code may autosave edits before any deliberate save or navigation.
+• A blank draft cannot establish its owner's identity. Compare the applicant,
+  form and exact question yourself. Matching labels cannot prove meaning.
+• Unknown layouts and split fields need manual entry. No auto-creation of
+  rows, upload, signing, declaration, payment, navigation or submission.
+• An approval lasts at most 45 seconds and is consumed by one attempt.
+  If the page changes or the check expires, recheck the intended document.
+• Matched counts selected blanks before entry and confirmed values afterward.
+  Skipped includes unselected and unattempted recognized controls. Failed
+  counts attempted edits that did not read back. If unconfirmed is positive,
+  verify all selected fields yourself. Never assume an interrupted write
+  was rolled back. Do not blindly repeat the operation.
+• Review the optional JSON report before sharing. It contains only version,
+  portal role, form category, outcome and counts. No automated reporting.
+  Avoid sharing screenshots, passphrases, client details or portal links.
+• Clear sessions and manage local files, clipboard and backups separately.
+
+REPRODUCIBILITY
+
+Source revision
+https://github.com/jainishkumar/ImmiRelay/tree/d69330fdd72d8df09d1d3e86945f6a9228ec87bd
+
+Installed-extension test
+https://github.com/jainishkumar/ImmiRelay/actions/runs/51133349211
+
+SHA-256 of the generated extension-only archive tested in CI
+988f057d37366bf8ba2ce12e591a6b77ec62baa9e4345ed56c228860f9c5b5b9
+
+The Portal-Copilot/ folder contains the unmodified contents of that
+archive. The outer kit has extra instructions and offline tools, so its
+hash differs. SHA256SUMS.txt records each file inside this package.

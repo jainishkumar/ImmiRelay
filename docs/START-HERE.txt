@@ -32,7 +32,11 @@ SHARE AND REVIEW
 6. In Portal Copilot choose Open case, select the answers file and
    enter the passphrase. In Filing assistant, verify the person, form
    and exact question before copying one answer at a time.
-   The portal check is read-only. Entry, review and filing remain manual.
+   Portal Copilot v0.7.0 offers supervised entry in eligible English PNP
+   sections. Check active form is read-only. Fill can change a real draft.
+   The portal may save immediately. Verify authority, permission and privacy
+   first. Live compatibility and independent review remain unverified.
+   For the kit and PDF guide visit https://jainishkumar.github.io/ImmiRelay/#tools
    For installation see https://jainishkumar.github.io/ImmiRelay/install.html
 7. Clear both sessions and clipboard history when finished. Handle
    backups, downloads and synced copies under your retention policy.

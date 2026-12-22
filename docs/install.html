@@ -1,22 +1,68 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Install Portal Copilot | ImmiRelay</title><link rel="icon" href="favicon.svg"><style>body{max-width:840px;margin:auto;padding:3% 5% 5%;color:#101f33;font:18px/1.55 system-ui}nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-bottom:1px solid #cddce0;padding:10px 0 22px}nav img{width:200px;display:block}a{color:#006751;font-weight:620;text-underline-offset:4px}small{display:block;margin-top:32px;letter-spacing:.1em;font-weight:700;font-size:13px;color:#006751}h1,h2{line-height:1.14;letter-spacing:-.04em}h1{font-size:clamp(35px,6vw,56px);margin:12px 0}h2{margin:34px 0 8px}img{max-width:100%;height:auto}main>img{border-radius:12px;border:1px solid #cedde3}li{margin:12px 0}code{background:#e5f6f1;color:#00543d;overflow-wrap:anywhere}.links{display:flex;flex-wrap:wrap;gap:12px}.links a{padding:10px 14px;background:#101f33;color:white;border-radius:9px;text-decoration:none}.links a:first-child{background:#00cfa2;color:#101f33}@media print{body{font-size:11pt}h2,img{break-inside:avoid}h2{break-after:avoid}main>img{width:75%}}</style></head><body><nav><a href="./"><img src="ImmiRelay-Primary.svg" alt="ImmiRelay home"></a><a href="./#tools">Downloads</a></nav><main><small>NON-EXPRESS ENTRY PR PORTAL INTAKE</small><h1>Install Portal Copilot</h1>
-<p>Use desktop Chrome 122 or later in a dedicated work profile. You can <a href="ImmiRelay.html">view the example</a> without an extension. The walkthrough uses a Non-Express Entry PNP example.</p>
-<div class="links"><a href="Portal-Copilot.zip" download>Get Portal Copilot</a> <a href="ImmiRelay.zip" download>Get ImmiRelay</a> <a href="./#videos">Watch the setup video</a></div>
-<h2>1. Extract both ZIP files</h2>
-<p>Download from this site. Check the <a href="SHA256SUMS.txt">file hashes</a> against your download. For example, in Windows PowerShell in your download folder run <code>Get-FileHash .\Portal-Copilot.zip -Algorithm SHA256</code>. On Mac use <code>shasum -a 256 Portal-Copilot.zip</code> in Terminal. Stop if the hash differs.</p>
-<p>On Windows, right-click each ZIP and select <b>Extract All</b>. On Mac, double-click each archive. Keep the extracted folders in a permanent location. Open the extension folder and locate <code>manifest.json</code>. Remember that folder.</p>
-<h2>2. Turn on Developer mode</h2>
-<p>Enter <code>chrome://extensions</code> in the Chrome address bar. Switch on <b>Developer mode</b> at the top right. Click <b>Load unpacked</b> on the left. The screenshot shows the installed result in a clean Chromium test profile.</p>
-<img src="media/extensions.png" alt="Chrome Extensions showing Developer mode at the top right, Load unpacked at the top left and the installed Portal Copilot card.">
-<h2>3. Select the folder with manifest.json</h2>
-<p>Select the extracted <b>Portal-Copilot</b> folder itself. If Chrome reports a missing manifest, open the outer folder and select the inner folder containing <code>manifest.json</code>. If your organization disables developer extensions, contact your administrator.</p>
-<p>Check that the <b>ImmiRelay | Portal Copilot</b> card shows version 0.5.0 and is enabled. Click Chrome’s puzzle-piece menu, pin Portal Copilot and click the navy arrow icon. Choose <b>Example</b> to check the side panel.</p>
-<p>For an optional field check, activate Portal Copilot on the intended tab using its icon or <b>Ctrl+Shift+Y</b> (Command+Shift+Y on Mac, if available). You can check the assigned shortcut in Chrome’s extension settings. Select the principal applicant and IMM 0008, then choose <b>Check active form</b>. The public ZIP reports recognized fields and leaves entry to you.</p>
-<h2>4. Move answers from intake to review</h2>
-<ol><li>Open the extracted <b>ImmiRelay.html</b>. Choose your pathway and family details, then <b>Create / update case</b>. For a walkthrough use <b>Open example</b> instead. Under <b>Review &amp; validate</b>, check the draft questions for the selected person.</li>
-<li>Choose <b>Share answers</b> to create a reviewer copy. Enter a unique passphrase of 12–256 characters twice. Choose <b>Encrypt &amp; download</b>. Send the file and passphrase by separate secure channels. <b>Save encrypted</b> is the full backup method.</li>
-<li>In the pinned extension, choose <b>Open case</b>. Use the <code>.immirelay</code> answers file and its passphrase. The panel refuses files with attachments.</li>
-<li>Check the person and form. Select <b>Form preview</b> → <b>Scan preview</b>. Review and approve the matches. Change the layout, introduce an unknown question and try again. Six fields should match. The seventh stays blank.</li>
-<li>Select <b>Clear session</b> in both tools. Handle downloads under your firm’s retention policy, clear clipboard history and close the work profile.</li></ol>
-<h2>Update or remove</h2>
-<p>Unpacked extensions do not automatically update. Extract a fresh release into a clean folder. Remove the older extension from <code>chrome://extensions</code>, then load the new folder. Keep the original encrypted backup and upgrade the offline intake and extension together. Versions before 0.5.0 cannot open files with the new separate profile answers. To uninstall, choose <b>Remove</b>, delete the extension folder and switch off Developer mode if no longer needed.</p>
-<p>Never paste example values into a government service. The public ZIP checks compatible labels on request. It only fills the built-in local preview. <a href="privacy.html">See permissions and privacy</a>.</p></main></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Install Portal Copilot v0.7.0 | ImmiRelay by Flownex</title>
+<meta name="description" content="Download and install Portal Copilot, share encrypted intake answers and check four English Non-Express Entry PNP forms.">
+<link rel="icon" href="portal-copilot.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#102438;background:#f3f8fa;font:16px/1.6 system-ui,sans-serif}
+nav,main,footer{max-width:1050px;margin:auto;padding:22px 4%}nav,nav div,.actions,footer{display:flex;flex-wrap:wrap;gap:17px;align-items:center;justify-content:space-between}
+nav img{width:195px;display:block}a{color:#006451;font-weight:680;text-underline-offset:4px}
+header{background:#102438;color:white;padding:30px;border-radius:18px}header p{max-width:700px;color:#e1eef3}header small{color:#65e9ce}.actions{justify-content:flex-start}.actions a{color:white}
+a.btn{border-radius:9px;display:inline-block;padding:12px 17px;background:#4be4c2;color:#102438;text-decoration:none}
+a:focus-visible{outline:3px solid #db932c;outline-offset:3px}h1,h2,h3{letter-spacing:-.035em;line-height:1.14}h1{font-size:clamp(34px,4vw,48px);margin:12px 0}h2{font-size:26px;margin:4px 0 16px}h3{font-size:20px;margin:0}
+aside{margin:17px 0;background:#fff4de;color:#663d0c;padding:14px 19px;border-radius:10px}
+section{padding:26px;border:1px solid #d6e4e6;border-radius:14px;margin:17px 0;background:white}
+small{color:#006451;font-size:12px;font-weight:740;letter-spacing:.08em}figure{margin:12px 0}img{max-width:100%;display:block}figcaption{color:#45606c;font-size:14px;margin-top:5px}figure img{border-radius:9px;border:1px solid #cadde0}
+.split{display:grid;grid-template-columns:1fr 36%;gap:28px;align-items:start}.split>*{min-width:0}.split figure{margin:0}.split figure img{max-width:100%;width:100%}
+code{overflow-wrap:anywhere;font-size:.94em;background:#f1f6f7;border-radius:4px;padding:2px 4px}
+li{margin:7px 0}ol{padding-left:22px}li::marker{color:#006451;font-weight:740}
+.forms{display:grid;grid-template-columns:1fr 1fr;gap:14px}.forms div{background:#eff8f6;border-radius:11px;padding:16px}.forms p{margin:8px 0 0}
+footer{font-size:14px}summary{cursor:pointer;color:#006451;font-weight:700}
+@media(max-width:770px){.split,.forms{grid-template-columns:1fr;gap:16px}header,section{padding:19px}.split figure{max-width:340px}nav,main{padding-block:14px}nav div{font-size:14px}}
+</style></head>
+<body>
+<nav><a href="./"><img src="ImmiRelay-Primary.svg" alt="ImmiRelay home"></a><div><a href="./#tools">Downloads</a><a href="#forms">Form coverage</a><a href="privacy.html">Privacy</a></div></nav>
+<main>
+<header><small>FOR RCICs &nbsp; / &nbsp; SUPERVISED ENTRY PREVIEW</small><h1>Set up Portal Copilot v0.7.0</h1>
+<p>From offline client intake to a one-field check on an English Non-Express Entry PNP draft. One ZIP includes the Chrome extension, the compatible ImmiRelay v0.5.0 intake, a checklist and practice cases.</p>
+<div class="actions"><a class="btn" href="Portal-Copilot-v0.7.0.zip" download>Download the kit ↓</a><a href="Portal-Copilot-v0.7.0-Field-Guide.pdf" download>Get the four-page PDF ↓</a><a href="household-tests.html">Try an example</a></div></header>
+<aside><b>Before using client information</b> &nbsp; Live IRCC entry and saved results remain unverified. Independent security and privacy assessment is pending. Confirm client authority, firm safeguards and permitted use under the portal terms. Use offline examples until these points are resolved. A real draft may save edits immediately.</aside>
+<section><small>01 &nbsp; / &nbsp; INSTALL</small><h2>Load the extension from a permanent folder</h2>
+<ol><li>Download the kit. On Windows, right-click the file and select <b>Extract All</b>. On Mac, double-click it. Keep the extracted folder in a permanent location. Open <b>START-HERE.html</b>.</li>
+<li>In a dedicated desktop Chrome profile, go to <code>chrome://extensions</code>. Disable any previous copy. Turn on <b>Developer mode</b> and select <b>Load unpacked</b>.</li>
+<li>Select the inner <b>Portal-Copilot</b> folder containing <code>manifest.json</code>. Confirm <b>Entry check</b> and <b>0.7.0</b>. Pin Portal Copilot from the extensions menu.</li>
+<li>Start with <b>Household-tests.html</b> for 36 offline cases. Example files cannot enable portal entry. Never put fictional answers in an IRCC account.</li></ol>
+<details><summary>Verify the downloaded file</summary><p>Compare the download with the <a href="SHA256SUMS.txt">published SHA-256 checksums</a>. In the download folder, run <code>Get-FileHash .\Portal-Copilot-v0.7.0.zip -Algorithm SHA256</code> in Windows PowerShell or <code>shasum -a 256 Portal-Copilot-v0.7.0.zip</code> in macOS Terminal. Stop if the digest differs.</p></details></section>
+<section><small>02 &nbsp; / &nbsp; CLIENT INTAKE</small><h2>Prepare an encrypted copy for review</h2>
+<p>Give the client the approved offline <b>ImmiRelay.html</b> through a secure channel. The <a href="ImmiRelay.zip" download>intake-only ZIP</a> is also available. A client completing the intake does not need the extension.</p>
+<ol><li>In <b>Case setup</b>, choose <b>Provincial nominee (non-Express Entry)</b>. Set the relationship status, partner profile and dependants. Choose <b>Create / update case</b>.</li>
+<li>Complete <b>Client intake</b> for each person, including the principal applicant’s separate PR Portal profile. Complete <b>Program questions</b> and resolve issues under <b>Review &amp; validate</b>.</li>
+<li>Use <b>Save encrypted</b> to keep a full backup. Then choose <b>Share answers</b>, enter a unique passphrase of at least 12 characters twice, and select <b>Encrypt &amp; download</b>. Send the household answers file and passphrase separately.</li></ol>
+<figure><img src="media/intake-controls.png" alt="Offline intake toolbar with Save encrypted and Share answers"><figcaption>The answers copy excludes attachments. Export a new copy after corrections.</figcaption></figure></section>
+<section class="split"><div><small>03 &nbsp; / &nbsp; OPEN THE DRAFT</small><h2>Match the person and form</h2>
+<p>Use the appropriate <a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/partners-service-providers/authorized-paid-representatives-portal/sign-in-permanent-residence-portal-representatives.html">representative portal</a> or <a href="https://www.canada.ca/en/immigration-refugees-citizenship/services/application/pr-portal.html">applicant portal</a>. Representatives use their own accounts. Never use a client’s password.</p>
+<ol><li>Open the intended English draft. Click the extension icon on that tab or use <b>Ctrl+Shift+Y</b> if assigned (Command+Shift+Y on Mac).</li><li>Choose <b>Open case</b>, select the <code>ImmiRelay_answers_….immirelay</code> file, enter the passphrase and click <b>Decrypt &amp; open</b>.</li><li>In <b>Filing assistant</b>, choose the person and form below the check area. Use IMM 0008 for the principal applicant profile. <b>Form preview</b> is local practice only.</li></ol></div>
+<figure><img src="media/side-panel.png" alt="Portal Copilot side panel showing Open case, Clear session and Form preview"><figcaption>Open the encrypted answers file from the pinned extension.</figcaption></figure></section>
+<section class="split"><div><small>04 &nbsp; / &nbsp; SUPERVISED ENTRY</small><h2>Check one field first</h2>
+<ol><li>Choose <b>Check active form</b>. This step inspects the layout without entering answers.</li><li>Compare the account role, draft, person, birth date and question with the source documents. If prompted, confirm the matching household member again.</li>
+<li>On a profile or identity section, clear <b>Select all eligible fields</b> and select one genuinely blank, verified field. Never erase an answer to create a test.</li>
+<li>Only when authorized, confirm and choose <b>Fill 1 selected field</b> within 45 seconds. A changed tab, layout, person or selection can clear approval. Recheck the intended form.</li>
+<li>Compare the displayed result. Read-back checks the visible control only. If saving is authorized and intended, save through the portal and reopen the same section to verify persistence. There is no automatic rollback.</li></ol>
+<h3>What do the counts mean?</h3>
+<p><b>Matched</b> counts selected blanks before entry and confirmed values afterward. <b>Skipped</b> covers recognized controls left out or unattempted. <b>Failed</b> means the tool could not confirm an attempted edit. Review every unknown question manually.</p>
+<p>If anything looks wrong, stop. Check the actual values before retrying. <b>Download report</b> produces an optional JSON file with version, role, outcome, form category and counts. Inspect it before sharing.</p></div>
+<figure><img src="media/field-review.png" alt="Example selection with one given-name field approved and two fields skipped"><figcaption>Illustration from the extension using fictional data and a simulated layout.</figcaption></figure></section>
+<section id="forms"><small>05 &nbsp; / &nbsp; PARTIAL FORM COVERAGE</small><h2>Repeat the check for each relevant section</h2>
+<p>Add needed rows in the portal yourself. Compare the explicit row number with the intake. Approve only the intended blank rows. Partly filled rows stay manual. Recheck after any change of person or form.</p>
+<div class="forms">
+<div><h3>IMM 0008 · Generic application</h3><p>Principal applicant family name, given names and birth date. The separate profile also supports selected mailing fields and language. Check again after Country enables Province/State.</p></div>
+<div><h3>IMM 5669 · Schedule A</h3><p>Supported numbered rows for education, personal history, addresses, organizations, government roles and military history. Review each adult separately. Background answers and explanations stay manual.</p></div>
+<div><h3>IMM 5406 · Additional family</h3><p>Recognized parent, child and sibling rows. Verify relationships from the selected person’s perspective. Enter unsupported and split questions manually.</p></div>
+<div><h3>IMM 5562 · Travel</h3><p>Recognized numbered trip dates and combined destination and purpose fields. Match each traveller. Check separate fields, durations and no-travel answers manually.</p></div>
+</div><p><a href="https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/non-express-entry/documents.html">IRCC instructions for Non-Express Entry PNP files ↗</a></p>
+<p>Copilot never signs, submits, pays or uploads. Clear both sessions when finished. Manage downloads, clipboard history and backups under your firm’s retention policy.</p></section>
+<section><small>06 &nbsp; / &nbsp; MAINTENANCE</small><h2>Update or remove Portal Copilot</h2><p>Unpacked extensions require manual updates. Save work first. Download the current kit, extract it to a clean folder and disable older versions before loading the new copy. To uninstall, choose <b>Remove</b> on the Chrome extensions page. Manage shared copies separately.</p><a href="Portal-Copilot-v0.7.0-Field-Guide.pdf" download>Download the illustrated checklist ↓</a></section>
+</main><footer><a href="./">ImmiRelay home</a><span>Developed by Flownex · Independent of IRCC</span><a href="https://github.com/jainishkumar/ImmiRelay">Source code</a></footer>
+</body></html>

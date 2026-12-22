@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "ImmiRelay | Portal Copilot",
-  "version": "0.5.0",
-  "description": "ImmiRelay by Flownex. Review Non-Express Entry PR Portal answers in a local side panel. This edition checks forms without writing.",
+  "name": "ImmiRelay | Portal Copilot \u00b7 Entry check",
+  "version": "0.7.0",
+  "description": "Developed by Flownex. Check and fill selected blanks in authorized English Non-Express Entry PNP drafts. Review every edit.",
   "minimum_chrome_version": "122",
   "permissions": [
     "sidePanel",
@@ -11,7 +11,7 @@
     "scripting"
   ],
   "action": {
-    "default_title": "Portal Copilot | Non-Express Entry PR Portal intake",
+    "default_title": "Portal Copilot | Entry check 0.7.0",
     "default_icon": {
       "16": "copilot-16.png",
       "24": "copilot-24.png",
@@ -43,5 +43,6 @@
         "mac": "Command+Shift+Y"
       }
     }
-  }
+  },
+  "version_name": "0.7.0 supervised entry"
 }

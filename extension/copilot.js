@@ -1,6 +1,6 @@
 // The public package is read only. build.py enables supervised entry only
 // when asked for a separate operator archive outside the repository.
-const DRAFT_VERIFICATION = false;
+const DRAFT_VERIFICATION = true;
 
 // Construct every report from scratch. No page text, URL, field keys, tokens,
 // timestamps, paths, errors, person labels, answers or application identifiers.
@@ -40,7 +40,7 @@ function attachCopilot(principal, context) {
   const rowAnswers = new Map((context.answers||[]).filter(a => a.form===form && a.key.includes('.')).map(a=>[a.key,a.value]));
   const invoke = req => rows ? {func:inspectRows,args:[spec,req]} : {func:inspectPrincipal,args:[req]};
   const roster = context.roster || [{role:person,name:IR.personName(principal)}];
-  add(root,'strong',DRAFT_VERIFICATION ? 'Verification build · supervised entry' : 'Read-only compatibility check');
+  add(root,'strong',DRAFT_VERIFICATION ? 'Verification build 0.7.0 · supervised entry' : 'Read-only compatibility check');
   add(root,'small','On the intended English draft, click the extension icon or press Ctrl+Shift+Y (Mac ⌘⇧Y). Checking never fills fields.');
   if (rows) add(root,'small','Add rows in the portal manually. Match each number to the intake. Partly filled rows, ongoing end dates and unsupported questions stay manual.');
   const scan = add(root,'button','Check active form','btn primary small');

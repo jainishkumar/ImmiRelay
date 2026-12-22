@@ -8,12 +8,15 @@ with sync_playwright() as pw:
  errors=[]
  def route(r):
   u=r.request.url
-  if u in [base,base+'portal-copilot.svg',base+'favicon.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
+  if u in [base,base+'media/demo.jpg',base+'media/setup.jpg',base+'media/demo.mp4',base+'media/setup.mp4',base+'portal-copilot.svg',base+'favicon.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
    return r.fulfill(path=str(Path('docs')/(u[len(base):] or 'index.html')))
   errors.append(u);r.abort()
  page.route('**/*',route)
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto(base)
+ assert page.locator("#videos video[controls]").count()==2
+ for video in page.locator("#videos video").all():
+  for key in ["poster","src"]:assert (Path("docs")/video.get_attribute(key)).is_file()
  page.get_by_role("link",name="Try a sample case →").click()
  assert page.locator('[data-key=surname]').input_value()=='Morgan'
  for n in ['intake','documents','program','guide','review','practice']:

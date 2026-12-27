@@ -8,7 +8,7 @@ import os,subprocess,sys
 subprocess.run([sys.executable,'tests/publication.py'],check=True)
 subprocess.run(['node','tests/drafts.cjs'],check=True)
 subprocess.run(['node','tests/agent.cjs'],check=True)
-subprocess.run([sys.executable,'tests/desk_browser.py'],check=True)
+subprocess.run(['node','tests/agent_run.cjs'],check=True)
 with TemporaryDirectory() as t,sync_playwright() as pw:
   private=Path(t)/'check.zip'
   subprocess.run([sys.executable,'build.py','--verification',str(private)],check=True)
@@ -80,10 +80,11 @@ def desktop():
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(max_workers=1) as worker:
   desktop_result=worker.submit(desktop)
+  subprocess.run([sys.executable,'tests/desk_browser.py'],check=True)
   if os.environ.get('GITHUB_ACTIONS') == 'true':
     subprocess.run([sys.executable,'tests/row_entry.py'],check=True)
   subprocess.run(['node','tests/invitations.cjs'],check=True)
   subprocess.run([sys.executable,'tests/invitation_flow.py'],check=True)
+  if os.environ.get('GITHUB_ACTIONS') == 'true':
+    subprocess.run([sys.executable,'tests/households.py'],check=True)
   desktop_result.result()
-if os.environ.get('GITHUB_ACTIONS') == 'true':
-  subprocess.run([sys.executable,'tests/households.py'],check=True)

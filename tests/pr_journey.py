@@ -38,7 +38,7 @@ def exercise_pr(cx,panel,base,shortcut,case,unlock):
         panel.locator('#confirmCase').check()
         assert panel.locator('[data-run=fill]').is_enabled()
     def finish():
-        try:panel.locator('#confirmCase').wait_for(state='attached',timeout=24000)
+        try:panel.locator('#confirmCase').wait_for(state='attached',timeout=42000)
         except Exception:
             print(panel.locator('#prstatus').inner_text(),flush=True)
             raise

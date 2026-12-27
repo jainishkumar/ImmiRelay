@@ -118,12 +118,16 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const visited=new Set();
   const signature=p=>JSON.stringify([p.form,p.fields]);
   const routeKey=p=>p.url+'|'+signature(p);
-  let expected='',growth=null;
+  let expected='',growth=null,returnFrom=null;
   for(let step=0;step<100;step++){
     const page=await observe();
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
     expected='';
     const hub=page.form==='Application forms';
+    // Save and continue or Next may open another section or go back to the
+    // overview. Only mark the task after the overview has actually appeared.
+    if(hub&&returnFrom)plan.done.add(A.task(returnFrom));
+    returnFrom=null;
     if(growth){
       A.verifyGrowth(growth.before,page,growth.job);
       const before=await send({...packet(page),operation:'compare'},page.doc);
@@ -174,7 +178,6 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         if(forward.length>1||!forward.length&&back.length>1)stop('More than one next action. Choose the correct page and resume.');
         action=forward[0]||back[0];
         if(!action)stop('No safe next action. Check remaining answers and move to the next form manually.');
-        if(action.kind==='back')plan.done.add(A.task(plan.goal||{dest:page.form}));
       }
     }else{
       plan.goal=null;
@@ -201,6 +204,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       allowAdd:!!job&&!!addRows,addTable:job?.table||'',addOwner:job?.owner||'',index:fresh.actions.indexOf(action)},page.doc);
     expected=action.dest||(action.kind==='back'?'Application forms':'');
     if(!move.moved)stop('The page changed. Check before continuing.');
+    if(!hub&&!job)returnFrom=plan.goal||{dest:page.form};
     let advanced=false;
     for(let n=0;n<26;n++){
       await delay(240);

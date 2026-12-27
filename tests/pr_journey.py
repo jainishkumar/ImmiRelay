@@ -119,6 +119,9 @@ def exercise_pr(cx,panel,base,shortcut,case,unlock):
             assert 'No safe next action' in start('0008') and page.url==home+'0008' and not bad
             from profile_entry import markup, answers
             sites[home+'profile']=markup('applicant').split('<fieldset><legend>Residential address</legend>')[0]+'<button>Save and continue</button></form></main>'
+            assert 'Multiple application areas' in start('profile')
+            assert not page.locator('#given').input_value()
+            sites[home+'profile']=sites[home+'profile'].split('<main>',1)[1].split('</main>',1)[0]
             reason=start('profile')
             assert 'No safe next action' in reason,(reason,panel.locator('#prlog').inner_text())
             expected={**answers,'dob':'1990/08/19','correspondence_lang':'fr','mail_region':'ON','mail_country':'CA'}

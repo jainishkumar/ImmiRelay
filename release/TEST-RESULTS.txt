@@ -1,11 +1,25 @@
-ImmiRelay by Flownex   |   Portal Copilot 0.8.0   |   23 December 2026
-Supervised entry preview for English Non-Express Entry PNP files
+ImmiRelay by Flownex   |   Portal Copilot 0.9.0   |   27 December 2026
+Supervised preview for PNP, Express Entry and visitor visas
 
 Open START-HERE.html for installation. The extension is in Portal-Copilot/.
 ImmiRelay.html is the compatible offline intake, version 0.8.0. The step-by-step
 PDF is included in this kit and available on the ImmiRelay downloads page.
 
-WHAT THE TESTS ESTABLISH
+NEW IN 0.9.0  /  CHECK THE LINKED RUN FOR RESULTS
+
+tests/drafts.cjs covers four local worksheet types, encrypted file round trips,
+invalid inputs, profile carryover and the bundled offline classifier. The
+optional browser model interface uses a controlled test double. This does
+not demonstrate real Gemini Nano availability or answer quality.
+
+tests/desk_browser.py checks the packaged UI with offline fixtures, approval,
+changed controls and read-back. It covers a PNP setup title, Express Entry
+scores, work and passport data and TRV setup, visit and identity controls.
+These are representative examples. No live record creation, government
+connection, PDF validation, uploads or submissions are tested. There is
+no independent security assessment or claim of government approval.
+
+PNP AND INTAKE REGRESSION COVERAGE
 
 0. Account-free intake tests
    The scripted flows cover an intercepted hosted link, a separate HTTPS
@@ -92,7 +106,7 @@ Installed-extension test
 https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml
 
 SHA-256 of the generated extension-only archive tested in CI
-2d7f8ad23b09ea4beed0ef84e45718d8ed13281fe5e531e1ca171cc5691bd0bb
+23d2e6f87c9dcc810b4958be66697af7b93d91965242412663c3c4af4aa32d1e
 
 The Portal-Copilot/ folder contains the unmodified contents of that
 archive. The outer kit has extra instructions and offline tools, so its

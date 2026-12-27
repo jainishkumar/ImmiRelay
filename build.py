@@ -47,11 +47,21 @@ for name in ['logos.js','schema.js','core.js','app.js','style.css']:
   marker=f'v{intake}<br>'.encode()
   if data.count(marker)!=1:raise SystemExit("Verify the intake version")
   data=data.replace(marker,f'v{version}<br>'.encode())
+  # Keep the published, signed v0.8 intake byte-identical. Only the extension
+  # receives an in-memory, one-way bridge and the shared session-reset hook.
+  for before,after in [
+      ('  function resetView() {', '  let desk;\n  function resetView() {\n    desk?.wipe();'),
+      ('    function expired() {', """    if (panel && typeof setupDesk === 'function') {
+      desk = setupDesk({source: () => caseLoaded ? c : null, reset: forget, refresh: render, dl, esc});
+    }
+    function expired() {""")]:
+    if data.count(before.encode())!=1:raise SystemExit('Review the extension session bridge')
+    data=data.replace(before.encode(),after.encode())
  Path('extension',name).write_bytes(data)
 
 # Only these files ship. Never include development profiles or workspace files.
 sources = ["app.js","background.js","copilot.js","core.js","logos.js","manifest.json",
-           "schema.js","sidepanel.html","style.css","target.js","rows.js"] + [
+           "schema.js","sidepanel.html","style.css","target.js","rows.js","drafts.js","assistant.js","entry.js","desk.js","desk.css"] + [
            f"copilot-{n}.png" for n in (16,24,32,48,128)]
 def sha(data):
  return hashlib.sha256(data).hexdigest()

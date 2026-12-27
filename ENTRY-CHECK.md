@@ -1,10 +1,27 @@
-# Portal Copilot 0.8.0 · supervised entry
+# Portal Copilot 0.9.0 · supervised entry
 
-An ImmiRelay tool developed by Flownex for English Non-Express Entry PNP drafts. Version 0.8.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip) or the [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
+An ImmiRelay tool developed by Flownex for PNP, Express Entry and TRV preparation. Version 0.9.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip) or the [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
 
-## Install and open
+## Local applications and AI
 
-1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.8.0**. Unpacked folders require manual updates.
+1. Extract the kit. In Chrome, open `chrome://extensions`, disable older copies, enable Developer mode and select **Load unpacked → Portal-Copilot**. Pin the extension. Open **Open drafts & AI**.
+2. Choose the workflow below. Create a local draft or use matching answers from an open, reviewed intake. Check the principal applicant and authority to reuse the data. Worksheet edits stay separate from the intake.
+3. Use **Ask → Next question**, confirm a reply and inspect **Review** for blank prompts, date checks and document suggestions. The offline intent classifier works without a model download. Optional Chrome AI uses the on-device Prompt API where available and can require an initial download. No API key, paid subscription or cloud inference fallback. Keep identifying data out of chat. Verify all model output yourself.
+4. Choose **Save encrypted** to download a separate .irwork file. Store the passphrase independently and verify reopening. Clear the session when finished. Unsaved work clears after 15 idle minutes.
+5. **Portal** opens the official sign-in page. Use your own authorized account, start or open the actual application manually and match the section. Activate the extension on that tab. Use **Check selected section**, review one blank and authorize **Fill one blank**. Do this only where permitted. Verify the displayed value. Unsupported controls stay manual.
+
+| Worksheet | What it prepares | Portal boundary |
+|---|---|---|
+| Non-Express Entry PNP | Nomination setup, identity, family, histories and a document list | Representative setup title only in this view. Use the original PNP filing assistant and its reviewed handoff for four IMM forms. |
+| Express Entry profile | Eligibility prompts, test results, work, education and settlement | Use the APR eligibility steps and follow the actual result. Selected English controls only. |
+| After an invitation | Carry a profile into a separate worksheet for the invited application. Review changes and histories. | Confirm a real invitation and deadline. Never reuse the profile as a submitted application. |
+| Visitor visa (TRV) | APR case setup, visitor identity, trip details, funds, family and document prompts | One worksheet per visitor. Complete all mandatory questions and validate any required IMM 5257 separately. |
+
+The new entry checks use representative layouts. They do not handle a client’s GCKey. No eligibility ruling, automatic creation of an IRCC record, uploads, signatures, payments or submission. See [IRCC’s APR workflow](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/partners-service-providers/authorized-paid-representatives-portal/user-guide.html) and [Chrome’s model requirements](https://developer.chrome.com/docs/ai/prompt-api). See [how data is handled](SECURITY.md).
+
+## Install and open the PNP filing assistant
+
+1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.9.0**. Unpacked folders require manual updates.
 2. Open the offline **ImmiRelay.html**. Under **Client invitations**, create or unlock the workspace and import the encrypted intake with **Decrypt & review**. Resolve issues. Save a full backup. Click **Prepare Portal Copilot file** and keep its generated password separate. For older manual cases use **Share answers**. See the [complete workflow](README.md#send-a-client-invitation).
 3. Use an approved environment and an authorized draft. Never place invented data in a real record. Do not open a real case solely for experimentation. A change could be saved immediately. Obtain the applicable privacy, organizational and portal approvals first.
 4. On the intended tab, click the extension icon or use Ctrl+Shift+Y on Windows or Command+Shift+Y on Mac if assigned. Choose **Open case** in the panel. Open the encrypted shared file. Pick the right person and form. Use IMM 0008 for the principal applicant profile.

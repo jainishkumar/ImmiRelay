@@ -4,21 +4,38 @@
     <img src="brand/ImmiRelay-Primary.svg" width="325" alt="ImmiRelay">
   </picture>
   <p>Developed by <strong>Flownex</strong></p>
-  <p><strong>Non-Express Entry PR Portal intake · Free for RCICs and immigration teams</strong></p>
+  <p><strong>PR Portal · Express Entry · TRV · Free for RCICs and immigration teams</strong></p>
   <p><a href="https://jainishkumar.github.io/ImmiRelay/">Website</a> · <a href="https://jainishkumar.github.io/ImmiRelay/install.html">Installation guide</a> · <a href="https://jainishkumar.github.io/ImmiRelay/#videos">Watch demo and setup videos</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.html">Try the sample</a> · <a href="https://jainishkumar.github.io/ImmiRelay/ImmiRelay.zip">Get ImmiRelay</a> · <a href="https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip">Get Portal Copilot</a></p>
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
 
-## ImmiRelay and Portal Copilot v0.8.0 for RCICs
+## ImmiRelay and Portal Copilot v0.9.0 for RCICs
 
-**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
+**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
 
-The ZIP includes the Chrome extension, ImmiRelay v0.8.0 offline intake, the PDF with 16 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
+The ZIP includes the Chrome extension, ImmiRelay v0.8.0 offline intake, the PDF with 20 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
 
 > [!IMPORTANT]
-> **Supervised entry preview** · This release can change selected blank fields on supported English Non-Express Entry PNP drafts after user approval. Live IRCC entry and persistence are unverified. Independent security and privacy assessment is pending. Confirm client authority, firm safeguards and allowed portal use. Any edit may be saved immediately.
+> **Supervised entry preview** · The extension can change selected blank controls after authorization. The portal can save edits immediately. Live creation, entry and persistence are unverified. Independent security and privacy assessment remains outstanding. Use synthetic examples only in offline tests.
 
 [Latest kit, stable link](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot.zip) · [Latest PDF, stable link](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-Field-Guide.pdf) · [SHA-256 checksums](https://jainishkumar.github.io/ImmiRelay/SHA256SUMS.txt) · [Test scope](release/TEST-RESULTS.txt)
+
+## Local applications and AI
+
+1. Extract the kit. In Chrome, open `chrome://extensions`, disable older copies, enable Developer mode and select **Load unpacked → Portal-Copilot**. Pin the extension. Open **Open drafts & AI**.
+2. Choose the workflow below. Create a local draft or use matching answers from an open, reviewed intake. Check the principal applicant and authority to reuse the data. Worksheet edits stay separate from the intake.
+3. Use **Ask → Next question**, confirm a reply and inspect **Review** for blank prompts, date checks and document suggestions. The offline intent classifier works without a model download. Optional Chrome AI uses the on-device Prompt API where available and can require an initial download. No API key, paid subscription or cloud inference fallback. Keep identifying data out of chat. Verify all model output yourself.
+4. Choose **Save encrypted** to download a separate .irwork file. Store the passphrase independently and verify reopening. Clear the session when finished. Unsaved work clears after 15 idle minutes.
+5. **Portal** opens the official sign-in page. Use your own authorized account, start or open the actual application manually and match the section. Activate the extension on that tab. Use **Check selected section**, review one blank and authorize **Fill one blank**. Do this only where permitted. Verify the displayed value. Unsupported controls stay manual.
+
+| Worksheet | What it prepares | Portal boundary |
+|---|---|---|
+| Non-Express Entry PNP | Nomination setup, identity, family, histories and a document list | Representative setup title only in this view. Use the original PNP filing assistant and its reviewed handoff for four IMM forms. |
+| Express Entry profile | Eligibility prompts, test results, work, education and settlement | Use the APR eligibility steps and follow the actual result. Selected English controls only. |
+| After an invitation | Carry a profile into a separate worksheet for the invited application. Review changes and histories. | Confirm a real invitation and deadline. Never reuse the profile as a submitted application. |
+| Visitor visa (TRV) | APR case setup, visitor identity, trip details, funds, family and document prompts | One worksheet per visitor. Complete all mandatory questions and validate any required IMM 5257 separately. |
+
+The new entry checks use representative layouts. They do not handle a client’s GCKey. No eligibility ruling, automatic creation of an IRCC record, uploads, signatures, payments or submission. See [IRCC’s APR workflow](https://www.canada.ca/en/immigration-refugees-citizenship/corporate/partners-service-providers/authorized-paid-representatives-portal/user-guide.html) and [Chrome’s model requirements](https://developer.chrome.com/docs/ai/prompt-api). See [how data is handled](SECURITY.md).
 
 ## Send a client invitation
 
@@ -41,9 +58,9 @@ An English Non-Express Entry PNP client can complete the questionnaire on a phon
 
 The English PNP list uses [IMM 0199](https://www.canada.ca/en/immigration-refugees-citizenship/services/application/application-forms-guides/imm0199.html) as a planning reference. Confirm applicability and current official instructions. The client PDF omits names but may disclose family circumstances. Protect it separately. The official checklist and any required declarations still belong in the filing workflow.
 
-**Available today** · ImmiRelay supports preparation for the Canadian Non-Express Entry PR Portal only. The first tools are the offline intake and Portal Copilot for Chrome. Flownex plans to add more tools to ImmiRelay. Future features have no announced release date.
+**Available today** · Portal Copilot includes local PR, Express Entry and visitor visa worksheets. The signed ImmiRelay invitation and household intake cover the Non-Express Entry PR Portal PNP workflow.
 
-**Which files?** Canadian permanent residence files prepared through the PR Portal outside Express Entry. The example follows a **Non-Express Entry Provincial Nominee Program (PNP)** household with a spouse. Express Entry profiles and electronic applications after an Express Entry invitation are outside scope. [Read the IRCC instructions for this pathway](https://www.canada.ca/en/immigration-refugees-citizenship/services/immigrate-canada/provincial-nominees/non-express-entry/apply.html).
+**Which intake files?** The guided PR example follows a non-Express Entry provincial nominee family. Additional planning categories have different requirements.
 
 ImmiRelay brings client intake and file review together. Start a household file, check work and address histories, organize supporting records and open the same answers in a Chrome side panel. Open ImmiRelay.html locally from the kit. No ImmiRelay account is required.
 
@@ -124,9 +141,9 @@ Choose **Form preview → Scan preview**. Compare the proposed answers with the 
 
 Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a dedicated profile.
 
-1. [Download the v0.8.0 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip), extract it to a permanent folder and open **START-HERE.html**.
+1. [Download the v0.9.0 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip), extract it to a permanent folder and open **START-HERE.html**.
 2. Go to `chrome://extensions` and disable previous copies. Enable **Developer mode**, choose **Load unpacked** and select the inner **Portal-Copilot** folder containing `manifest.json`.
-3. Confirm **Entry check** and version **0.8.0**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
+3. Confirm **Entry check** and version **0.9.0**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
 4. For client returns, follow [Send a client invitation](#send-a-client-invitation). For manual cases, complete the household and **PR Portal profile**. Resolve review findings, save a full backup and use **Share answers** with a separate passphrase.
 5. On an authorized English draft, activate the pinned extension on the intended tab. Choose **Open case** and **Decrypt & open** using the answers file. Full backups and examples cannot enable entry. Attachments are refused.
 6. Match the person and form. **Check active form** inspects the page without entering answers. Verify the account role, file, name and birth date. Confirm the person again for a household. On a supported profile clear **Select all eligible fields** and start with one verified blank.

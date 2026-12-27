@@ -1,5 +1,12 @@
 # Change log
 
+## 0.9.0 · local application worksheets · 27 December 2026
+
+- [RCIC kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip) and [field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0-Field-Guide.pdf).
+- Added encrypted drafts, a bundled offline question classifier, optional Chrome on-device AI, document prompts, one-way reuse of principal applicant answers and profile carryover after invitation.
+- Added supervised single-field checks for a representative setup title and selected Express Entry and visitor visa controls. New test cases use intercepted offline layouts. Live IRCC behavior and independent security review remain unverified.
+- Kept the 0.8.0 client invitation page and original PNP assistant compatible. No new Chrome permissions.
+
 ## 0.8.0 · Client invitations and encrypted returns · 23 December 2026
 
 - [Download the complete ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0.zip) and [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.8.0-Field-Guide.pdf).

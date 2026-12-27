@@ -1,7 +1,7 @@
 <section class="ir-lead"><div class="ir-frame ir-duo">
 <div><div class="overline"><span class="flag">RCIC setup guide</span> Portal Copilot v@VERSION@</div>
 <h1>Set up <em>Portal Copilot</em></h1>
-<p class="intro">Create a firm workspace, send an intake invitation and review a Non-Express Entry PNP household before using Chrome.</p>
+<p class="intro">Prepare a PNP, Express Entry or TRV draft in Chrome. For non-Express Entry PNP files, you can also send a secure intake invitation.</p>
 <div class="buttons"><a class="action primary" href="@KIT@" download>@icon:download@ Download kit v@VERSION@</a><a class="action secondary" href="@GUIDE@" download>@icon:document@ Get the PDF guide</a></div>
 </div>
 <aside class="inventory"><div class="tile-top"><b>Inside the download</b><span class="tag">ZIP</span></div>
@@ -18,6 +18,15 @@
 <li>Start with <b>Household-tests.html</b> for 36 offline cases. Example files cannot enable portal entry. Never put fictional answers in an IRCC account.</li></ol>
 <details><summary>Verify the downloaded file</summary><p>Compare the download with the <a href="SHA256SUMS.txt">published SHA-256 checksums</a>. In the download folder, run <code>Get-FileHash .\Portal-Copilot-v@VERSION@.zip -Algorithm SHA256</code> in Windows PowerShell or <code>shasum -a 256 Portal-Copilot-v@VERSION@.zip</code> in macOS Terminal. Stop if the digest differs.</p></details></section>
 
+<section id="worksheets"><div class="step-label"><span>+</span>New in v@VERSION@</div><h2>Choose Open drafts &amp; AI</h2>
+<p>Use one local worksheet per applicant. Choose <b>Create local draft</b> or open a reviewed answers file first and choose <b>Use open intake answers</b>. Check every copied detail. Worksheet changes stay separate from that intake.</p>
+<h3>Pick your workflow</h3><ul><li><b>PR Portal</b> prepares nomination and applicant details. Only the custom title is eligible for setup entry. Use the PNP filing assistant below for four IMM forms.</li>
+<li><b>Express Entry</b> starts with an eligibility worksheet and a profile. After a real invitation, save the profile and select <b>Continue after invitation</b> to review a separate application draft.</li>
+<li><b>Visitor visa</b> covers APR setup, travel dates, purpose, funds, host and supporting evidence. Create a separate worksheet for each person. Complete and validate any required PDF separately.</li></ul>
+<h3>Ask, review and save</h3><p>Try <b>Ask → Next question</b>. Confirm replies or ask for a follow-up. Local suggestions work offline. Optional Chrome AI can require a model download. Keep identifying information out of chat. Review answers and document prompts against the actual requirements.</p>
+<p>Choose <b>Save encrypted</b> to keep an .irwork file. Keep the passphrase separate. Verify reopening before clearing. Unsaved work clears after 15 idle minutes.</p>
+<h3>Transfer one blank at a time</h3><p>In <b>Portal</b>, open the official sign-in page. Use the correct representative account and start or open the actual application yourself. Verify the client. On the intended form, activate the extension. Pick the matching section, then <b>Check selected section</b>. Check the proposed value, confirm authority and choose <b>Fill one blank</b> within 45 seconds. Inspect the result. A field may save immediately. Skip unknown layouts and complete them manually.</p>
+<p>These new checks target selected English representative screens. Personal GCKey access, automatic filing and live verification are outside this preview. <a href="https://www.canada.ca/en/immigration-refugees-citizenship/corporate/partners-service-providers/authorized-paid-representatives-portal/user-guide.html">IRCC representative guide</a></p></section>
 <section id="intake"><div class="step-label"><span>02</span>Prepare the intake</div><h2>Send an invitation from your computer</h2>
 <h3>Set up your firm once</h3>
 <ol><li>Open the extracted <b>ImmiRelay.html</b> locally. Choose <b>Client invitations → Create my workspace</b>. Enter public firm details and an optional logo. Set a unique master password with at least 14 characters.</li>

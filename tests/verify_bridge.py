@@ -6,6 +6,8 @@ from zipfile import ZipFile
 from tempfile import TemporaryDirectory
 import os,subprocess,sys
 subprocess.run([sys.executable,'tests/publication.py'],check=True)
+subprocess.run(['node','tests/drafts.cjs'],check=True)
+subprocess.run([sys.executable,'tests/desk_browser.py'],check=True)
 with TemporaryDirectory() as t,sync_playwright() as pw:
   private=Path(t)/'check.zip'
   subprocess.run([sys.executable,'build.py','--verification',str(private)],check=True)

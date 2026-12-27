@@ -1,7 +1,7 @@
 {
-  "version": "0.8.0",
+  "version": "0.9.0",
   "intake": "0.8.0",
   "channel": "supervised entry preview",
-  "guide_sha256": "8cd61563aca25e098dd03add38d5ef4a7afbedf8c82bfe8a5e2d4c987d8b5a22",
-  "extension_sha256": "2d7f8ad23b09ea4beed0ef84e45718d8ed13281fe5e531e1ca171cc5691bd0bb"
+  "guide_sha256": "72d53960ba258453bca510deb12ef1ab3838d89ded6fc8fe94b9fa8e1fbc87f7",
+  "extension_sha256": "23d2e6f87c9dcc810b4958be66697af7b93d91965242412663c3c4af4aa32d1e"
 }

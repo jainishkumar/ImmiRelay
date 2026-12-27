@@ -619,7 +619,9 @@
       '</article></div>'
     );
   }
+  let desk;
   function resetView() {
+    desk?.wipe();
     clearTimeout(toastTimer);
     $('.toast')?.remove();
     query = '';
@@ -658,7 +660,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.8.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.9.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +
@@ -1306,6 +1308,9 @@
       changed = caseLoaded = false;
       view = panel ? 'guide' : 'setup';
       render();
+    }
+    if (panel && typeof setupDesk === 'function') {
+      desk = setupDesk({source: () => caseLoaded ? c : null, reset: forget, refresh: render, dl, esc});
     }
     function expired() {
       const now = Date.now();

@@ -50,8 +50,9 @@ for name in ['logos.js','schema.js','core.js','app.js','style.css']:
   # Keep the published, signed v0.8 intake byte-identical. Only the extension
   # receives an in-memory, one-way bridge and the shared session-reset hook.
   for before,after in [
-      ('  function resetView() {', '  let desk;\n  function resetView() {\n    desk?.wipe();'),
+      ('  function resetView() {', '  let desk, journey;\n  function resetView() {\n    journey?.wipe();\n    desk?.wipe();'),
       ('    function expired() {', """    if (panel && typeof setupDesk === 'function') {
+      if (typeof setupJourney === 'function') journey=setupJourney({source: () => caseLoaded ? c : null, reset: forget, dl, esc});
       desk = setupDesk({source: () => caseLoaded ? c : null, reset: forget, refresh: render, dl, esc});
     }
     function expired() {""")]:
@@ -59,9 +60,14 @@ for name in ['logos.js','schema.js','core.js','app.js','style.css']:
     data=data.replace(before.encode(),after.encode())
  Path('extension',name).write_bytes(data)
 
+# Both entry modes use the same audited table headings and column aliases.
+row_source=Path('extension/rows.js').read_text()
+rules=row_source.split('const configs=',1)[1].split(';',1)[0]
+assert 'IMM 5669' in rules and 'IMM 5406' in rules and 'IMM 5562' in rules
+Path('extension/pr-rules.js').write_text('// Generated from rows.js by build.py.\nconst PR_ROW_RULES='+rules+';\n')
 # Only these files ship. Never include development profiles or workspace files.
 sources = ["app.js","background.js","copilot.js","core.js","logos.js","manifest.json",
-           "schema.js","sidepanel.html","style.css","target.js","rows.js","drafts.js","assistant.js","entry.js","desk.js","desk.css"] + [
+           "schema.js","sidepanel.html","style.css","target.js","rows.js","drafts.js","assistant.js","entry.js","desk.js","desk.css","portal-step.js","journey.js","journey.css","pr-rules.js"] + [
            f"copilot-{n}.png" for n in (16,24,32,48,128)]
 def sha(data):
  return hashlib.sha256(data).hexdigest()

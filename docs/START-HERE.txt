@@ -51,7 +51,11 @@ SHARE AND REVIEW
 6. In Portal Copilot choose Open case, select the answers file and
    enter the passphrase. In Filing assistant, verify the person, form
    and exact question before copying one answer at a time.
-   Portal Copilot v0.9.0 offers supervised entry in eligible English PNP
+   In Portal Copilot choose Open PR case for one supervised run. Use an
+   encrypted .immirelay file without attachments. Review all answers and
+   check the actual draft after entry. See the installation guide.
+
+   Portal Copilot v0.10.0 offers supervised entry in eligible English PNP
    sections. Check active form is read-only. Fill can change a real draft.
    The portal may save immediately. Verify authority, permission and privacy
    first. Live compatibility and independent review remain unverified.

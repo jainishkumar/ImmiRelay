@@ -1,5 +1,11 @@
 # Change log
 
+## 0.10.0 · PR application preview · 28 December 2026
+
+- [Download the kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.10.0.zip) or [read the new guide](https://jainishkumar.github.io/ImmiRelay/install.html#pr-run).
+- Open an attachment-free PNP case once. Review the household, address missing answers, follow supported pages in an existing draft, and review a per-form record of checked and unchecked answers.
+- Existing Chrome permissions and client intake v0.8.0 remain unchanged. Live entry and saved results remain unverified. No automatic submission.
+
 ## 0.9.0 · local application worksheets · 27 December 2026
 
 - [RCIC kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip) and [field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0-Field-Guide.pdf).

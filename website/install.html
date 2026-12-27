@@ -18,7 +18,15 @@
 <li>Start with <b>Household-tests.html</b> for 36 offline cases. Example files cannot enable portal entry. Never put fictional answers in an IRCC account.</li></ol>
 <details><summary>Verify the downloaded file</summary><p>Compare the download with the <a href="SHA256SUMS.txt">published SHA-256 checksums</a>. In the download folder, run <code>Get-FileHash .\Portal-Copilot-v@VERSION@.zip -Algorithm SHA256</code> in Windows PowerShell or <code>shasum -a 256 Portal-Copilot-v@VERSION@.zip</code> in macOS Terminal. Stop if the digest differs.</p></details></section>
 
-<section id="worksheets"><div class="step-label"><span>+</span>New in v@VERSION@</div><h2>Choose Open drafts &amp; AI</h2>
+<section id="pr-run"><div class="step-label"><span>+</span>New in v@VERSION@</div><h2>Run one PR application</h2>
+<p>For existing English Non-Express Entry PNP drafts. Only use this preview where authorized. Live IRCC compatibility and saving are unverified. Any change can be retained immediately.</p>
+<ol><li>Choose <b>Open PR case</b> in Portal Copilot. You can launch a separate window for your own role. It shares your Chrome profile. Sign in yourself, open the correct unsubmitted draft and click the extension icon in that tab.</li>
+<li>Choose <b>Open PR case</b>. Use an encrypted <b>.immirelay</b> case without attachments or reuse the one already open in the extension. For a client return use <b>Decrypt &amp; review</b> in ImmiRelay.html first. Export answers only if the backup has attachments.</li>
+<li>Check every household member and expand the four forms. Confirm missing details with the applicant. Enter verified corrections and save an encrypted copy. No answer is guessed.</li>
+<li>Verify the person, role, program and application. Choose <b>Review portal</b> for comparisons without writing, or <b>Fill &amp; follow</b> to enter supported blanks. Recognized links and Next buttons can advance automatically. Save and continue requires a separate check. Keep the same draft tab active.</li>
+<li>Use <b>Pause run</b> to stop. Resolve conflicts, unrecognized controls or missing rows yourself. Resume in the same draft. Review the checked and unchecked answers under each form. Reopen the portal draft to verify actual saved values. You can download a count summary without answers.</li></ol>
+<p>The workflow uses fixed rules for supported draft routes, explicit people and numbered rows. Unknown screens may need manual entry. It cannot create accounts or applications, sign, pay, upload or submit. Leave declarations and signatures to the authorized person.</p></section>
+<section id="worksheets"><div class="step-label"><span>+</span>Separate worksheets</div><h2>Choose Open drafts &amp; AI</h2>
 <p>Use one local worksheet per applicant. Choose <b>Create local draft</b> or open a reviewed answers file first and choose <b>Use open intake answers</b>. Check every copied detail. Worksheet changes stay separate from that intake.</p>
 <h3>Pick your workflow</h3><ul><li><b>PR Portal</b> prepares nomination and applicant details. Only the custom title is eligible for setup entry. Use the PNP filing assistant below for four IMM forms.</li>
 <li><b>Express Entry</b> starts with an eligibility worksheet and a profile. After a real invitation, save the profile and select <b>Continue after invitation</b> to review a separate application draft.</li>

@@ -1,11 +1,20 @@
-ImmiRelay by Flownex   |   Portal Copilot 0.9.0   |   27 December 2026
+ImmiRelay by Flownex   |   Portal Copilot 0.10.0   |   28 December 2026
 Supervised preview for PNP, Express Entry and visitor visas
 
 Open START-HERE.html for installation. The extension is in Portal-Copilot/.
 ImmiRelay.html is the compatible offline intake, version 0.8.0. The step-by-step
 PDF is included in this kit and available on the ImmiRelay downloads page.
 
-NEW IN 0.9.0  /  CHECK THE LINKED RUN FOR RESULTS
+NEW IN 0.10.0  /  PR APPLICATION RUN
+
+tests/pr_journey.py exercises the installed package on intercepted screens.
+It uses a fictional invitation, two adults, four IMM form headings, multiple
+pages and a separate opt-in to Save and continue. It checks comparison,
+conflicts, protected steps, draft boundaries and the local count report.
+See the GitHub Actions result for this exact release. No live records,
+government sign-ins or proof of server-side persistence are involved.
+
+WORKSHEETS FROM 0.9.0  /  CHECK THE LINKED RUN FOR RESULTS
 
 tests/drafts.cjs covers four local worksheet types, encrypted file round trips,
 invalid inputs, profile carryover and the bundled offline classifier. The
@@ -89,8 +98,8 @@ LIMITS AND RECOVERY
 • A blank draft cannot establish its owner's identity. Compare the applicant,
   form and exact question yourself. Matching labels cannot prove meaning.
 • Unknown layouts and split fields need manual entry. No auto-creation of
-  rows, upload, signing, declaration, payment, navigation or submission.
-• An approval lasts at most 45 seconds and is consumed by one attempt.
+  rows, upload, signing, declaration, payment or submission. Only the PR run follows pages.
+• A single-section approval lasts at most 45 seconds and is consumed by one attempt.
   If the page changes or the check expires, recheck the intended document.
 • Matched counts selected blanks before entry and confirmed values afterward.
   Skipped includes unselected and unattempted recognized controls. Failed
@@ -111,7 +120,7 @@ Installed-extension test
 https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml
 
 SHA-256 of the generated extension-only archive tested in CI
-c5b5f7e13f3b21c265df55b756e305fc9981b3ab80ce6e4a08bfcc19c8a4bcd4
+514f409f1b6bb5ecae6abafe22559b84f64b3ddc0f0a426504d3fa68cd8459de
 
 The Portal-Copilot/ folder contains the unmodified contents of that
 archive. The outer kit has extra instructions and offline tools, so its

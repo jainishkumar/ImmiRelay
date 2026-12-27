@@ -54,7 +54,7 @@ with ZipFile(io.BytesIO(kit)) as z:
     resources={f'intake-v{intake}.html':doc/f'intake-v{intake}.html','START-HERE.html':root/'release/START-HERE.html','ImmiRelay.html':doc/'ImmiRelay.html',
                'Household-tests.html':doc/'household-tests.html','TEST-RESULTS.txt':root/'release/TEST-RESULTS.txt',
                pdfname:doc/pdfname}
-    approved_ext={'Portal-Copilot/'+n for n in ('manifest.json','drafts.js','assistant.js','entry.js','desk.js','desk.css','sidepanel.html','app.js','background.js','copilot.js','core.js','logos.js','schema.js','rows.js','target.js','style.css','copilot-16.png','copilot-24.png','copilot-32.png','copilot-48.png','copilot-128.png')}
+    approved_ext={'Portal-Copilot/'+n for n in ('manifest.json','portal-step.js','journey.js','journey.css','pr-rules.js','drafts.js','assistant.js','entry.js','desk.js','desk.css','sidepanel.html','app.js','background.js','copilot.js','core.js','logos.js','schema.js','rows.js','target.js','style.css','copilot-16.png','copilot-24.png','copilot-32.png','copilot-48.png','copilot-128.png')}
     assert set(paths)==set(resources)|approved_ext|{'SHA256SUMS.txt'}
     check_sums(z.read('SHA256SUMS.txt').decode(),z.read,set(paths)-{'SHA256SUMS.txt'})
     for n,p in resources.items():
@@ -101,4 +101,4 @@ for file in ['README.md','ENTRY-CHECK.md','SECURITY.md','docs/index.html','docs/
     for v in re.findall(r'Portal-Copilot-v(\d+\.\d+\.\d+)',s):
         assert v==ver,(file,v,ver)
 assert (root/'CHANGELOG.md').read_text().split('## ')[1].startswith(ver+' ')
-print('PASS public kit',ver,'and intake',intake,'versions, links, guide, 21 extension payloads, hashes and stable aliases')
+print('PASS public kit',ver,'and intake',intake,'versions, links, guide, 25 extension payloads, hashes and stable aliases')

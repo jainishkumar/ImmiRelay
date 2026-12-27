@@ -1,6 +1,15 @@
-# Portal Copilot 0.9.0 · supervised entry
+# Portal Copilot 0.10.0 · supervised entry
 
-An ImmiRelay tool developed by Flownex for PNP, Express Entry and TRV preparation. Version 0.9.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip) or the [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
+An ImmiRelay tool developed by Flownex for PNP, Express Entry and TRV preparation. Version 0.10.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.10.0.zip) or the [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.10.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
+
+## PR application · one supervised run
+
+1. In Chrome, select **Open PR case**. Open a new portal window for your own role if needed. This uses the same Chrome profile. Sign in and open the intended **unsubmitted English Non-Express Entry PNP** application yourself. Activate Copilot on that tab.
+2. Open one attachment-free encrypted **.immirelay** case or reuse the open case. Client returns first need **Decrypt & review** in ImmiRelay.html. For cases with attachments, use an answers-only export. Resolve missing details with the applicant. Save corrections as a separate encrypted copy.
+3. Confirm authority, household, program and draft. **Review portal** follows recognized same-draft links and compares without writing. **Fill & follow** can enter several blanks across pages, check them again and follow recognized links or Next buttons. Allow **Save and continue** separately if appropriate. The portal can retain changes even when that option is off.
+4. Use **Pause run** at any time. After handling an exception, stay in the same tab and resume. Expand the four forms for checked and unchecked answers. The downloadable report excludes answers. Reopen the draft yourself to confirm saved values.
+
+This preview uses deterministic field and navigation rules. Coverage includes selected profile, identity, contact and education fields and explicitly numbered relatives, histories and trips. It needs recognizable roles, people, controls and paths with a stable draft identifier. It cannot infer new screens, add missing rows, resolve conflicts, create an application, invite clients, sign, pay, upload or submit. Some pages will need manual handling. A checked field is no guarantee of a complete form. The single-section assistant and Express Entry and TRV worksheets retain their own approval rules.
 
 ## Local applications and AI
 
@@ -21,13 +30,13 @@ The new entry checks use representative layouts. They do not handle a client’s
 
 ## Install and open the PNP filing assistant
 
-1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.9.0**. Unpacked folders require manual updates.
+1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.10.0**. Unpacked folders require manual updates.
 2. Open the offline **ImmiRelay.html**. Under **Client invitations**, create or unlock the workspace and import the encrypted intake with **Decrypt & review**. Resolve issues. Save a full backup. Click **Prepare Portal Copilot file** and keep its generated password separate. For older manual cases use **Share answers**. See the [complete workflow](README.md#send-a-client-invitation).
 3. Use an approved environment and an authorized draft. Never place invented data in a real record. Do not open a real case solely for experimentation. A change could be saved immediately. Obtain the applicable privacy, organizational and portal approvals first.
 4. On the intended tab, click the extension icon or use Ctrl+Shift+Y on Windows or Command+Shift+Y on Mac if assigned. Choose **Open case** in the panel. Open the encrypted shared file. Pick the right person and form. Use IMM 0008 for the principal applicant profile.
 5. **Check active form** reads the supported layout. Review the account role, draft, person, date of birth, numbered rows, labels and proposed values. In a household, choose the person shown in the portal again. The extension cannot establish ownership of a blank draft.
 6. If entry is authorized, start with one verified blank field. Clear **Select all eligible fields**, choose one verified field and check the authorization box. Choose **Fill selected fields** within 45 seconds. Skipping the rest of a numbered row may leave that row manual. Use an identity field for a single-field check. Any change to selections clears approval.
-7. Inspect the form after each attempt. Stop on an unexpected change, failed check or missing result. Check the actual portal before any retry. Portal Copilot does not add rows, click Save, move forward, sign, pay, invite, upload or submit. There is no automatic rollback.
+7. Inspect the form after each attempt. Stop on an unexpected change, failed check or missing result. Check the actual portal before any retry. The single-section assistant does not add rows, click Save, move forward, sign, pay, invite, upload or submit. There is no automatic rollback.
 8. **Download report** is optional. Open the JSON locally and check it before sharing. Clear both sessions. Manage downloads, clipboard history and backups separately.
 
 ## Scope

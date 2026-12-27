@@ -9,9 +9,18 @@
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
 
-## ImmiRelay and Portal Copilot v0.9.0 for RCICs
+## ImmiRelay and Portal Copilot v0.10.0 for RCICs
 
-**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
+**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.10.0.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.10.0-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
+
+## PR application · one supervised run
+
+1. In Chrome, select **Open PR case**. Open a new portal window for your own role if needed. This uses the same Chrome profile. Sign in and open the intended **unsubmitted English Non-Express Entry PNP** application yourself. Activate Copilot on that tab.
+2. Open one attachment-free encrypted **.immirelay** case or reuse the open case. Client returns first need **Decrypt & review** in ImmiRelay.html. For cases with attachments, use an answers-only export. Resolve missing details with the applicant. Save corrections as a separate encrypted copy.
+3. Confirm authority, household, program and draft. **Review portal** follows recognized same-draft links and compares without writing. **Fill & follow** can enter several blanks across pages, check them again and follow recognized links or Next buttons. Allow **Save and continue** separately if appropriate. The portal can retain changes even when that option is off.
+4. Use **Pause run** at any time. After handling an exception, stay in the same tab and resume. Expand the four forms for checked and unchecked answers. The downloadable report excludes answers. Reopen the draft yourself to confirm saved values.
+
+This preview uses deterministic field and navigation rules. Coverage includes selected profile, identity, contact and education fields and explicitly numbered relatives, histories and trips. It needs recognizable roles, people, controls and paths with a stable draft identifier. It cannot infer new screens, add missing rows, resolve conflicts, create an application, invite clients, sign, pay, upload or submit. Some pages will need manual handling. A checked field is no guarantee of a complete form. The single-section assistant and Express Entry and TRV worksheets retain their own approval rules.
 
 The ZIP includes the Chrome extension, ImmiRelay v0.8.0 offline intake, the PDF with 20 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
 
@@ -141,9 +150,9 @@ Choose **Form preview → Scan preview**. Compare the proposed answers with the 
 
 Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a dedicated profile.
 
-1. [Download the v0.9.0 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.9.0.zip), extract it to a permanent folder and open **START-HERE.html**.
+1. [Download the v0.10.0 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.10.0.zip), extract it to a permanent folder and open **START-HERE.html**.
 2. Go to `chrome://extensions` and disable previous copies. Enable **Developer mode**, choose **Load unpacked** and select the inner **Portal-Copilot** folder containing `manifest.json`.
-3. Confirm **Entry check** and version **0.9.0**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
+3. Confirm **Entry check** and version **0.10.0**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
 4. For client returns, follow [Send a client invitation](#send-a-client-invitation). For manual cases, complete the household and **PR Portal profile**. Resolve review findings, save a full backup and use **Share answers** with a separate passphrase.
 5. On an authorized English draft, activate the pinned extension on the intended tab. Choose **Open case** and **Decrypt & open** using the answers file. Full backups and examples cannot enable entry. Attachments are refused.
 6. Match the person and form. **Check active form** inspects the page without entering answers. Verify the account role, file, name and birth date. Confirm the person again for a household. On a supported profile clear **Select all eligible fields** and start with one verified blank.
@@ -157,7 +166,7 @@ Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer
 | IMM 5406 | Recognized numbered parent, child and sibling rows for the selected person. |
 | IMM 5562 | Recognized numbered trips, dates and combined destination and purpose fields. |
 
-Add needed rows manually. Confirm explicit row numbers, the correct household member and every individual field. Partially filled rows, ambiguous controls, missing answers, background questions and declarations require manual handling. Copilot never clicks Save, signs, submits or uploads documents. [Read the detailed limits](ENTRY-CHECK.md).
+Add needed rows manually. Confirm explicit row numbers, the correct household member and every individual field. Partially filled rows, ambiguous controls, missing answers, background questions and declarations require manual handling. This single-section assistant has no navigation or save action. [Read the detailed limits](ENTRY-CHECK.md).
 
 <details>
 <summary>See the one-field review screen with fictional details</summary>

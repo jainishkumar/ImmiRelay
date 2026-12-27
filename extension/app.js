@@ -619,8 +619,9 @@
       '</article></div>'
     );
   }
-  let desk;
+  let desk, journey;
   function resetView() {
+    journey?.wipe();
     desk?.wipe();
     clearTimeout(toastTimer);
     $('.toast')?.remove();
@@ -660,7 +661,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.9.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.10.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +
@@ -1310,6 +1311,7 @@
       render();
     }
     if (panel && typeof setupDesk === 'function') {
+      if (typeof setupJourney === 'function') journey=setupJourney({source: () => caseLoaded ? c : null, reset: forget, dl, esc});
       desk = setupDesk({source: () => caseLoaded ? c : null, reset: forget, refresh: render, dl, esc});
     }
     function expired() {

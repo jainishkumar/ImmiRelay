@@ -13,10 +13,10 @@ from row_entry import fixture_url
 
 def check_archive(z):
     names=z.namelist()
-    assert len(names)==len(set(names))==21 and not z.testzip()
+    assert len(names)==len(set(names))==25 and not z.testzip()
     assert all(n.startswith('Portal-Copilot/') and '..' not in n for n in names)
     m=json.loads(z.read('Portal-Copilot/manifest.json'))
-    assert m['manifest_version']==3 and m['version']=='0.9.0'
+    assert m['manifest_version']==3 and m['version']=='0.10.0'
     assert set(m['permissions'])=={'scripting','activeTab','sidePanel','clipboardWrite'}
     assert not set(m).intersection({'host_permissions','optional_host_permissions','optional_permissions',
         'externally_connectable','content_scripts','web_accessible_resources','update_url'})

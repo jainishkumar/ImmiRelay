@@ -1,4 +1,4 @@
-# ImmiRelay 0.8.0 and Portal Copilot 0.9.0 · internal security and privacy review
+# ImmiRelay 0.8.0 and Portal Copilot 0.10.0 · internal security and privacy review
 
 This release is an internally tested preview. Live government compatibility, saved results and independent security and privacy assessment remain outstanding. Use fictional information for evaluation.
 
@@ -11,7 +11,13 @@ This release is an internally tested preview. Live government compatibility, sav
 * A client draft uses its own random code. A staff Copilot export uses a separate random password. Both use the existing password-encrypted file format. Return files contain household answers and readiness, with no attachments or professional verification. The checklist PDF and upload ZIP are unencrypted. Mail and messaging apps may retain copies and metadata. The native share chooser depends on browser, file type and device support.
 * There is no key escrow, remote revocation, device synchronization or centralized login. A replacement password does not cancel old backups or invitations. Securely retire old copies. For suspected compromise follow the firm's incident procedure, rotate the entire workspace, reissue invitations and review outstanding records. Private data and keys can remain in device memory or downloads. Clearing a session is not a secure erase.
 
-## Local application worksheets in 0.9.0
+## PR navigation preview
+
+The side panel decrypts an attachment-free PNP record in memory. A new window shares the Chrome profile. There is no session or credential transfer by the extension. The user authorizes a bounded run in a foreground tab with temporary access. Comparison passes matched answers into the isolated world without writing controls. Entry checks current labels, page state, route, role, document and values, and rechecks the page before moving. Unknown layouts, visible warnings and mismatches stop the run. The user must verify the initial person and application. Matching a URL alone cannot establish identity.
+
+The runner uses fixed rules, with no model call or remote browser. The run is limited to 48 steps or eight minutes. It can activate recognized Next buttons and same-draft links. Save and continue requires additional consent. Even ordinary buttons and field events can cause portal-side storage or navigation. A pause cannot undo an action already dispatched. Inspect the saved record manually. Local summary reports omit URLs, applicant identifiers, answers and page text. The optional local corrections stay in memory until exported or cleared.
+
+## Local application worksheets in 0.10.0
 
 The extension has no new permissions. PNP setup title entry is limited to the English new-application route of prson-srpel.apps.cic.gc.ca. New Express Entry and visitor visa checks require positive English APR, program and section markers on onlineservices-servicesenligne.cic.gc.ca under /eapp/ or /mycic/. These are defensive matching assumptions tested on controlled local layouts. They are not guaranteed live routes or an authorization from IRCC. An exact host and a visible heading cannot verify client identity or the authority to act. The user must check the actual role, file and selected answer. No login, credential collection, navigation, invitation, uploads, PDF validation, payment or submission is automated.
 

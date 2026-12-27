@@ -1,0 +1,229 @@
+// Injected into the active draft only, in Chrome's isolated world. The discovery
+// pass returns field IDs and fixed choices, never page text or current values.
+function prStep(req) {
+  'use strict';
+  const fail=error=>({error});
+  const here=location.href, previous=globalThis.__relayStep;
+  delete globalThis.__relayStep;
+  const host='https://prson-srpel.apps.cic.gc.ca';
+  function route(href){
+    const u=new URL(href);
+    if(u.origin!==host||u.username||u.password||u.search||u.hash||
+      !/^\/en\/(?:rep\/)?applications?\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\/?$/i.test(u.pathname))return;
+    const path=u.pathname.replace(/^\/en\/(?:rep\/)?applications?\//,'').replace(/\/$/,'');
+    if(/(?:^|[-_/])(?:new|start|dashboard|login|logout|register|invite|create|withdraw|delete|review|attest|payment|pay|checkout|fee|sign|signature|declaration|submit|submission|submitted|consent|upload|documents|transmit|finalize|confirmation|complete|client)(?:$|[-_/])/i.test(path))return;
+    const parts=path.split('/');
+    if(/^(?:profile|details|forms|imm-?(?:0008|5669|5406|5562))$/i.test(parts[0]))parts.shift();
+    const id=parts.shift();
+    if(!id||!(/^\d+$/.test(id)||/^[\da-f]{8}-[\da-f-]{20,48}$/i.test(id)||/^[a-z\d_-]{8,96}$/i.test(id)&&/\d/.test(id))||
+       !parts.every(s=>/^(?:\d+|profile|details|overview|forms?|application|edit|section-?\d+|part-?\d+|page-?\d+|(?:imm-?)?(?:0008|5669|5406|5562)|family|personal|history|education|addresses|travel|contact|identity|dependants|dependents|spouse|principal|passport|applicant|mailing|background)$/i.test(s)))return;
+    return (u.pathname.startsWith('/en/rep/')?'rep/':'')+id;
+  }
+  const draft=route(here);
+  const visible=e=>e?.isConnected&&e.getClientRects().length&&e.checkVisibility({opacityProperty:true,visibilityProperty:true})&&
+    !e.closest('[hidden],[inert],[aria-hidden=true]');
+  const all=(s,b=document)=>[...b.querySelectorAll(s)].filter(visible);
+  const norm=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/\s*(?:\*|\(required\))$/i,'').trim();
+  const title=e=>norm(e?.innerText);
+  const unlocked=e=>!e.matches(':disabled,[readonly],[aria-readonly=true]')&&!e.closest('[aria-disabled=true]');
+  const controls='input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea,[contenteditable=true],[role=combobox]:not(select):not(input)';
+  const head='h1,h2,h3,h4,legend,[role=heading]';
+  const safe=()=>!!draft&&window===top&&location.href===here&&document.visibilityState==='visible'&&
+    !document.querySelector('input[type=password]')&&!all('dialog[open],[aria-modal=true],[role=alertdialog],iframe:not([title*="captcha"])').length;
+  if(!safe())return fail('Open one supported English PR draft in the foreground. Close any dialogs.');
+  if(req.draft&&req.draft!==draft)return fail('The draft changed. Stop and check the application.');
+  const roleOf=()=>{
+    const b=document.body.innerText;
+    const a=/\bmy applications\b/i.test(b);
+    const r=/\byour applications dashboard\b|\brepresentative (?:PR |permanent residence )?portal\b|\breturn to (?:your )?clients\b/i.test(b)||location.pathname.startsWith('/en/rep/');
+    return a===r?'':a?'applicant':'representative';
+  };
+  const role=roleOf();
+  if(!role||req.role&&role!==req.role)return fail('The portal role is unclear or changed.');
+  const mains=all('main,[role=main]');
+  if(mains.length>1)return fail('Multiple application areas. Choose one form.');
+  const area=mains[0]||document.body;
+  const headings=all(head,area);
+  const critical=()=>all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*Background\s*\/\s*Declaration\b/ig,'')))||
+    all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h)));
+  if(critical())return fail('Protected step. Review this page yourself. No further action taken.');
+  const validation=()=>all('[aria-invalid=true],[role=alert],.invalid-feedback,.error-message',area)
+    .some(e=>e.getAttribute('aria-invalid')==='true'||!!title(e));
+  if(validation())return fail('The portal displays a warning. Check it before continuing.');
+  const ids=s=>(s.match(/\bIMM\s*[- ]?\d{4}\b/ig)||[]).map(t=>'IMM '+t.slice(-4));
+  const forms=['IMM 0008','IMM 5406','IMM 5669','IMM 5562'];
+  const formHeads=headings.filter(e=>ids(title(e)).length);
+  const formIds=formHeads.flatMap(e=>ids(title(e)));
+  const profile=!formIds.length&&headings.some(e=>/^your profile$/i.test(title(e)))&&/\bprincipal applicant\b/i.test(area.innerText);
+  const hub=headings.some(h=>h.matches('h1,h2')&&/^(?:application (?:details|forms|summary)|your application|permanent residence application|online forms|digital forms|non[- ]express entry pnp)$/i.test(title(h)))&&!all(controls,area).length;
+  const form=hub?'Application forms':profile?'Your profile':formIds.length===1&&forms.includes(formIds[0])?formIds[0]:null;
+  if(!form)return fail('No single supported IMM form or application overview. Open the relevant form.');
+  const urlForm=location.pathname.match(/\/(?:imm-?)?(0008|5406|5669|5562)(?:\/|$)/i);
+  if(!hub&&urlForm&&form!=='IMM '+urlForm[1])return fail('The heading and route indicate different forms.');
+  const who=s=>{
+    if(/^principal applicant$/i.test(s))return 'Principal applicant';
+    if(/^spouse (?:\/ partner|or common-law partner)$|^spouse\/common-law partner$/i.test(s))return 'Spouse / partner';
+    const n=s.match(/^depend[ea]nt\s*#?\s*([1-9]\d?)$/i);
+    return n?'Dependent '+n[1]:'';
+  };
+  const groups='fieldset,section,[role=group]';
+  const groupTitle=e=>all(':scope > legend,:scope > h2,:scope > h3,:scope > h4,:scope > [role=heading]',e);
+  const candidates=headings.filter(h=>who(title(h)));
+  const fields=[],nodes=[],blocked=[],skipped=[];
+  const single={
+    surname:'Family name(s)|Family name|Surname|Last name',given:'Given name(s)|Given names|First and middle names',
+    dob:'Date of birth|Date of birth (YYYY/MM/DD)|Date of birth (YYYY-MM-DD)|Birth date',
+    uci:'UCI|Unique client identifier (UCI)',gender:'Sex|Gender',height:'Height (cm)',eyes:'Eye colour',
+    marital:'Current marital status',occupation:'Current occupation',intended_occupation:'Intended occupation in Canada',
+    mother_tongue:'Mother tongue|Native language',passport:'Passport/travel document number|Passport number',
+    passport_country:'Passport issuing country',passport_issue:'Passport issue date',passport_expiry:'Passport expiry date',
+    email:'Email address|E-mail address',phone:'Telephone number',correspondence_lang:'Preferred language of correspondence'
+  };
+  const mail={mail_box:'P.O. Box',mail_unit:'Apt./Unit',mail_no:'Street no.',mail_street:'Street Name',mail_city:'City/Town',
+     mail_country:'Country',mail_region:'Province/State',mail_postal:'Postal Code',mail_district:'District'};
+  const years={primary_years:'Elementary/primary school',secondary_years:'Secondary/high school',college_years:'University/college',other_years:'Trade school or other post-secondary school'};
+  const match=(dict,label)=>Object.keys(dict).find(k=>dict[k].split('|').some(x=>x.toLowerCase()===label.toLowerCase()));
+  // Match explicit ordinals, never the display order of two similar records.
+  const rowConfig=req.rules[form]||[];
+  const rowOf=t=>{
+    for(const [table,names,cols] of rowConfig)for(const name of names.split('|')){
+      if(!t.toLowerCase().startsWith(name.toLowerCase()))continue;
+      const n=t.slice(name.length).match(/^\s+(?:[-–—:]\s*)?(?:entry\s+|#|\()?\s*([1-9]\d{0,2})\)?$/i);
+      if(n)return {table,index:Number(n[1])-1,cols};
+    }
+  };
+  const layout=()=>all(head+',label,'+controls+',a[href],button',area);
+  const fingerprint=nodes=>nodes.map(e=>JSON.stringify([e.tagName,e.type,e.id,e.getAttribute('for'),e.getAttribute('href'),
+    e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
+    e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
+  const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+  for(const el of all(controls,area)){
+    const label=el.labels?.length===1&&visible(el.labels[0])?title(el.labels[0]):'';
+    let names=[],row,mailing=false,ambiguous=false;
+    for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
+      if(!node.matches(groups))continue;
+      const hs=groupTitle(node);
+      for(const h of hs){
+        const t=title(h),w=who(t),r=rowOf(t);
+        if(w)names.push(w);
+        if(r){if(row)ambiguous=true;row=r;}
+        if(/^mailing address$/i.test(t))mailing=true;
+        if(!w&&!r&&/\b(?:spouse|partner|depend[ea]nt|applicant|parent|children|guardian|representative|sibling|mother|father|previous|employer|alias|alternate|sponsor|relative|brother|sister)\b/i.test(t))ambiguous=true;
+        if(hs.length>1&&(w||r))ambiguous=true;
+      }
+    }
+    if(profile&&!names.length&&!candidates.length)names=['Principal applicant'];
+    if(names.length!==1||ambiguous||!label||!['select-one','text','textarea','date','month','email','tel','number'].includes(el.type)||
+        (profile&&names[0]!=='Principal applicant')||(mailing&&names[0]!=='Principal applicant')){
+      blocked.push('Unrecognized person, row or control');continue;
+    }
+    const person=names[0];
+    let key;
+    if(row){
+      const col=match(row.cols,label);
+      if(col)key=row.table+'.'+row.index+'.'+col;
+    }else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
+    else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
+    if(!key||!unlocked(el)&&!el.value){blocked.push('Unavailable or unfamiliar field');continue;}
+    if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
+    const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
+    fields.push({person,key,slash,format:el.type,required:el.required||el.getAttribute('aria-required')==='true'});
+    nodes.push(el);
+  }
+  if(!hub&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
+  const actions=[];
+  for(const e of all('a[href],button[type=button]',area)){
+    if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
+    const anchor=e.tagName==='A';
+    if(anchor&&(route(e.href)!==draft||e.href===here))continue;
+    const t=title(e);
+    if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t)continue;
+    let kind='',dest='';
+    if(hub&&anchor){
+      const fid=ids(t);
+      if(fid.length===1&&forms.includes(fid[0])&&/^(?:(?:open|edit|continue|start|view)\s+)?IMM\s*-?\s*\d{4}$/i.test(t))dest=fid[0];
+      if(/^your profile$/i.test(t))dest='Your profile';
+      if(!dest&&/^(?:open|edit|continue|view)$/i.test(t)){
+        const box=e.closest('tr,li,[role=row]');
+        const there=box&&ids(title(box));
+        if(there?.length===1&&forms.includes(there[0])&&all('a,button',box).length===1)dest=there[0];
+      }
+      if(dest)kind='form';
+    }else if(!hub){
+      if(anchor&&/^(?:back to application(?: forms)?|return to application(?: forms)?|application forms)$/i.test(t))kind='back';
+      if(/^(?:next|next page|continue|next section)$/i.test(t))kind=anchor?'link':'next';
+      if(!anchor&&/^save and (?:continue|next)$/i.test(t))kind='save';
+    }
+    if(kind)actions.push({kind,dest,e});
+  }
+  const description={role,form,draft,fields,blocked:blocked.length,actions:actions.map(({kind,dest})=>({kind,dest}))};
+  const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
+  const values=()=>nodes.map(e=>e.value);
+  const valid=()=>safe()&&roleOf()===role&&!critical()&&!validation()&&same(elements,layout())&&same(attrs,fingerprint(elements));
+  if(!req.token){
+    const token=crypto.randomUUID();
+    globalThis.__relayStep={token,here,structure,elements,attrs,values:values(),until:performance.now()+15000};
+    return {...description,token};
+  }
+  if(!previous||previous.token!==req.token||previous.here!==here||previous.structure!==structure||previous.until<performance.now()||
+      !same(previous.elements,elements)||!same(previous.attrs,attrs)||!same(previous.values,values())||!valid())
+    return fail('The page changed. Check the current screen and resume.');
+  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[];
+  const blankOf=(e,f)=>!e.value||profile&&f.key==='dob'&&f.slash&&e.value==='____/__/__'||
+    e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
+  for(const [i,f] of fields.entries()){
+    const el=nodes[i],raw=req.answers[i];
+    const empty=blankOf(el,f);
+    if(!raw){
+      if(!empty||f.required||req.missing.includes(i))blank.push(i);else skipped.push(i);
+      continue;
+    }
+    let v=raw;
+    if(el.type==='select-one'){
+      const opts=[...el.options].filter(o=>!o.disabled&&!o.parentElement.disabled&&o.text.trim()===v&&o.value);
+      if(opts.length!==1||[...el.options].filter(o=>o.value===opts[0].value).length!==1){blank.push(i);continue;}
+      v=opts[0].value;
+    }else if(/(?:^|\.)(?:dob|departure|return|from|to|passport_expiry|passport_issue)$/.test(f.key)){
+      const month=/\.(?:from|to)$/.test(f.key),fmt=month?'YYYY-MM':'YYYY-MM-DD';
+      if(!(month?/^\d{4}-(0[1-9]|1[0-2])$/:/^\d{4}-\d{2}-\d{2}$/).test(v)||
+        !month&&(Number.isNaN(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)||
+        !(el.type===(month?'month':'date')||el.type==='text'&&[fmt,fmt.replaceAll('-','/')].includes(el.placeholder))){
+        blank.push(i);continue;
+      }
+      if(f.slash)v=v.replaceAll('-','/');
+    }else if(el.type==='month'||el.type==='date'||el.type==='number'&&!/^\d+$/.test(v)){blank.push(i);continue;}
+    if(!empty){
+      if(el.value!==v)conflicts.push(i);else{matched++;verified.push(i);}
+    }else if(!unlocked(el)||el.maxLength>=0&&v.length>el.maxLength||/[\x00-\x1f]/.test(v)){
+      blank.push(i);
+    }else pending.push([i,v]);
+  }
+  const result=()=>({matched,changed,conflicts,blank,verified,skipped,empty:pending.map(x=>x[0])});
+  if(conflicts.length||blank.length||req.operation==='compare')return result();
+  if(req.operation==='fill'){
+    if(blocked.length)return fail('A field is unclear. Review this section manually.');
+    for(const [i,v] of pending){
+      const e=nodes[i];
+      if(!valid()||!unlocked(e)||!blankOf(e,fields[i]))return {...result(),interrupted:true};
+      const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set;
+      if(!setter)return {...result(),interrupted:true};
+      setter.call(e,v);
+      e.dispatchEvent(new Event('input',{bubbles:true}));
+      e.dispatchEvent(new Event('change',{bubbles:true}));
+      if(e.value!==v||!e.validity.valid){return {...result(),interrupted:true};}
+      verified.push(i);changed++;
+    }
+    return {...result(),interrupted:!valid()};
+  }
+  if(req.operation!=='move')return fail('Unknown step.');
+  const action=actions[req.index];
+  if(!action||!valid()||blocked.length||!unlocked(action.e)||!visible(action.e)||
+     (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&action.kind==='save')||
+     (!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some(e=>!e.validity.valid)))
+    return fail('Review the next action manually.');
+  if(action.e.tagName==='A'){
+    if(route(action.e.href)!==draft)return fail('Link leaves this draft.');
+    location.assign(action.e.href);
+  }else action.e.click();
+  return {moved:true};
+}

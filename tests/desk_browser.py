@@ -114,6 +114,56 @@ def exercise_desk(cx,panel,base,shortcut):
         print('PASS installed extension • offline worksheet creation, approval, isolated field entry and read-back',route,group,key,flush=True)
         click('clear')
         page.close()
+    # Keep a single local draft open across setup, manual progression,
+    # application creation on the offline test page and subsequent sections.
+    # The official site is never contacted. The only click that advances the
+    # specimen is issued by the human-role test driver.
+    for route,program,sequence in [
+      ('ee','Apply for Express Entry',[
+        ('eligibility','Eligibility','test','Language test','Example Test'),
+        ('person','Personal details','surname','Family name','Example'),
+        ('passport','Passport details','passport','Passport number','TEST999'),
+        ('profile','Settlement funds','funds','Settlement funds (CAD)','4200')]),
+      ('trv','Visitor visa',[
+        ('setup','Application information','caseid','Case ID','8127'),
+        ('person','Client information','given','Given names','Taylor'),
+        ('passport','Passport details','passport','Passport number','TEST777'),
+        ('visit','Details of visit to Canada','funds','Funds available (CAD)','2700')])]:
+        create(route)
+        for group,_,key,_,value in sequence:
+            panel.locator('#section').select_option(group)
+            field(key).fill(value)
+        click('portal')
+        page=cx.new_page()
+        url='https://onlineservices-servicesenligne.cic.gc.ca/eapp/application/'+route
+        data[url]='<header>APR portal</header><h1>Start</h1><button id="start">Open test application</button>'
+        page.goto(url);page.bring_to_front()
+        page.locator('#start').click()
+        page.wait_for_timeout(450);shortcut();page.wait_for_timeout(680)
+        for i,(group,section,key,caption,value) in enumerate(sequence):
+            if i and route=='ee':program='Express Entry profile'
+            markup=f"""<header>APR portal</header><h1>{program}</h1><h2>{section}</h2>
+            <label for="dest">{caption}</label><input id="dest">
+            <input id="existing" value="Leave alone"><input id="other">
+            <button id="advance">Continue test</button>"""
+            # Each test screen mounts in the same tab. Simulate a site's own
+            # state, including a fresh DOM after explicit user navigation.
+            page.evaluate("""html=>{
+                window.attempts=0;window.records=window.records||[];
+                document.body.innerHTML=html;
+                document.querySelector('#advance').onclick=()=>{
+                    window.attempts++;
+                    window.records.push(document.querySelector('#dest').value);
+                    document.body.textContent='Test draft '+window.records.length;
+                }
+            }""",markup)
+            panel.locator('#section').select_option(group)
+            check_one(page,key,value)
+            assert page.evaluate('window.records.length')==i
+            page.locator('#advance').click()
+        assert page.evaluate('window.records')==[step[-1] for step in sequence]
+        click('clear');page.close()
+        print('PASS installed multi-screen setup and person, passport and funds continuity',route,flush=True)
     assert not errors,errors
     assert not panel.locator('#drafts').inner_text()
     print('PASS new workflow controls cleared and no browser errors',flush=True)
@@ -154,6 +204,57 @@ def safety():
         doc=html.replace('<input id="f">','<select id="f"><option value="">Select</option><option value="1">Example</option></select>')
         page.goto(url);s=run();assert put(s)['verified'] and page.locator('#f').input_value()=='1'
         assert put(s)['error']
+        # Contract matrix for each offered worksheet mapping. Only the label
+        # variants supplied below are tested. This is separate from the
+        # human-layout simulation and from the installed permissions test.
+        page.goto(url)
+        for script in ['drafts.js','entry.js']:
+            page.add_script_tag(content=Path('extension',script).read_text())
+        contracts=page.evaluate("""() => {
+          const samples={dob:'1995-01-31',passport_issue:'2023-04-12',passport_expiry:'2098-03-04',
+            testdate:'2024-09-30',departure:'2025-09-01',return:'2025-09-05',start:'2028-01-14',end:'2028-02-01'};
+          const entries=[];
+          for(const route of Object.keys(Desk.titles)){
+            const d=Desk.blank(route,true);
+            for(const g of Desk.schema(d)){
+              if(g.repeat)d.sections[g.id].push({});
+              for(const field of g.fields){
+                if(!field.aliases.length || route==='pr' && field.key!=='title')continue;
+                const value=samples[field.key]||({integer:'6007',people:'2',hours:'40',score:'7.5',money:'3015.00',noc:'21232'})[field.type]||'Example';
+                Desk.change(d,g,0,field.key,value);
+              }
+              const spec=DeskEntry.schema(d,g,0);
+              if(spec.fields.length)entries.push([spec,d.sections[g.id][0]]);
+            }
+          }
+          return entries;
+        }""")
+        programs={'pr':'New application','ee':'Express Entry profile','ita':'Express Entry application for permanent residence','trv':'Visitor visa'}
+        sections={'setup':'Application information','eligibility':'Eligibility','person':'Personal information',
+                  'passport':'Passport details','work':'Work history','study':'Education','profile':'Settlement funds',
+                  'travel':'Travel history','visit':'Visit details'}
+        checked={}
+        for spec,values in contracts:
+            key=spec['route']
+            tag=('Application details' if key=='pr' else sections[spec['group']])
+            doc='<header>'+('Representative PR Portal' if key=='pr' else 'APR portal')+'</header><h1>'+programs[key]+'</h1><h2>'+tag+'</h2><fieldset><legend>Entry 1</legend>'
+            for dest in spec['fields']:
+                name=dest['key']
+                kind='date' if dest['date'] else 'text'
+                doc+=f"""<label for="i-{name}">{dest['aliases'][0]}</label><input type="{kind}" id="i-{name}"><br>"""
+            doc+='</fieldset>'
+            page.goto('https://prson-srpel.apps.cic.gc.ca/en/rep/application/new' if key=='pr' else url)
+            for dest in spec['fields']:
+                name=dest['key']
+                state=run()
+                assert state.get('token') and any(f['key']==name for f in state['fields']),(key,name,state)
+                value=values[name]
+                assert run(dict(token=state['token'],key=name,value=value)).get('verified'),(key,name)
+                assert page.locator('#i-'+name).input_value()==value
+                checked[key]=checked.get(key,0)+1
+            assert run().get('error')
+        assert checked=={'pr':1,'ee':24,'ita':27,'trv':23},checked
+        print('PASS fixture contract matrix, one alias per worksheet mapping',checked,flush=True)
         browser.close()
         print('PASS unauthorized steps, host, role, wrong program, protected or duplicate fields, stale approval, select and replay')
 if __name__=='__main__':safety()

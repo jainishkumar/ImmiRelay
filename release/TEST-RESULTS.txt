@@ -15,6 +15,11 @@ not demonstrate real Gemini Nano availability or answer quality.
 tests/desk_browser.py checks the packaged UI with offline fixtures, approval,
 changed controls and read-back. It covers a PNP setup title, Express Entry
 scores, work and passport data and TRV setup, visit and identity controls.
+A separate contract test checks one English label per new mapping on
+constructed pages. PNP setup has 1 mapping, Express Entry has 24 before
+invitation and 27 after invitation, and TRV has 23. Mappings overlap.
+Only controls that pass the on-page checks can be proposed. Multi-screen
+fixtures verify supervised transfers across sections.
 These are representative examples. No live record creation, government
 connection, PDF validation, uploads or submissions are tested. There is
 no independent security assessment or claim of government approval.
@@ -106,7 +111,7 @@ Installed-extension test
 https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml
 
 SHA-256 of the generated extension-only archive tested in CI
-23d2e6f87c9dcc810b4958be66697af7b93d91965242412663c3c4af4aa32d1e
+c5b5f7e13f3b21c265df55b756e305fc9981b3ab80ce6e4a08bfcc19c8a4bcd4
 
 The Portal-Copilot/ folder contains the unmodified contents of that
 archive. The outer kit has extra instructions and offline tools, so its

@@ -88,7 +88,7 @@ function setupDesk({source,reset,refresh,dl,esc}) {
     return box('<h3>Open the official application</h3><p>'+esc(D.steps[draft.route])+'</p>'+
         '<a href="'+url+'" target="_blank" rel="noreferrer noopener">Open IRCC sign-in page ↗</a>'+
         '<p>Sign in yourself. On the intended English form, click the extension icon. Verify the role, person and record each time. Ignore unmatched questions and enter those manually.</p>')+
-      box(picker()+'<small>Approval may immediately transmit data to IRCC. Only use a real authorized file where assisted entry is permitted. Never use test data on government sites.</small>'+
+      box(picker()+'<p><b>Verify the client</b><br>'+esc([draft.sections.person[0].given,draft.sections.person[0].surname].filter(Boolean).join(' ')||'No name recorded yet. Check the intended applicant separately.')+'</p><small>Approval may immediately transmit data to IRCC. Only use a real authorized file where assisted entry is permitted. Never use test data on government sites.</small>'+
        (draft.route==='pr'&&group!=='setup'?'<p>PR entry for the four IMM forms uses the original answers file in the PNP filing assistant. Only the custom setup title is supported here.</p>':
        (r?line(button('scan','Check selected section',true)):'<p>Enter a record in Edit first.</p>'))+
        (preview?'<h3>Proposed blanks</h3>'+label('Choose one field','<select id="match">'+preview.fields.map(x=>option(x.key,x.alias+' · '+r[x.key],false)).join('')+'</select>')+
@@ -126,6 +126,10 @@ function setupDesk({source,reset,refresh,dl,esc}) {
   function confirmDiscard(){return !dirty||confirm('Close the local worksheet and discard unsaved changes?');}
   function requireInvite(){return confirm('Use the post-invitation worksheet only after an actual invitation. Have you checked the invitation and saved any previous draft?');}
   launch.querySelector('button').onclick=()=>{if(document.querySelector('.modal'))return;refresh();enter();render();};
+  // A pending proposal is valid only while the intended tab stays selected.
+  globalThis.chrome?.tabs?.onActivated?.addListener(({tabId})=>{
+    if(preview&&preview.tab!==tabId){invalidate();warn('Tab changed. Check the intended section again.');}
+  });
   root.addEventListener('input',e=>{
     const k=e.target.dataset.answer;
     if(!k)return;
@@ -160,7 +164,7 @@ function setupDesk({source,reset,refresh,dl,esc}) {
     const current=()=>revision===rev&&!root.hidden;
     try {
       if(action==='back'||action==='clear'){
-        if(!confirmDiscard())return;
+        if(!confirmDiscard()){render();return;}
         wipe();if(action==='clear')reset();else refresh();
         window.scrollTo(0,0);return;
       }

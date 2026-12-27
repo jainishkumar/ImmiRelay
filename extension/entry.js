@@ -18,7 +18,8 @@ function inspectWorksheet(spec,req) {
   const shown=e=>!!e?.isConnected&&!e.closest('[hidden],[inert],[aria-hidden=true]')&&e.getClientRects().length&&
      e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true,opacityProperty:true,visibilityProperty:true});
   const norm=s=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').replace(/\s*\(required\)\s*/g,' ').replace(/[\s*:]+$/,'').trim();
-  const headers=[...document.querySelectorAll('h1,h2,h3,legend,[role=heading],header,nav')].filter(shown).map(e=>norm(e.innerText));
+  const getHeaders=()=>[...document.querySelectorAll('h1,h2,h3,legend,[role=heading],header,nav')].filter(shown).map(e=>norm(e.innerText));
+  const headers=getHeaders();
   const has=re=>headers.some(t=>re.test(t));
   if(has(/\b(?:payment|review and submit|sign in|signature|declaration|consent|security questions?|terms and conditions|verification code|log in|transmit|upload documents|spouse|dependant|dependent child|co.applicant)\b/))
     return stop('Review the step and person manually.');
@@ -47,6 +48,7 @@ function inspectWorksheet(spec,req) {
      (pr&&spec.group!=='setup')||!Object.hasOwn(scopes,spec.group)||!has(scopes[spec.group]))
     return stop('Program or section not recognized. Match the section in the draft or use manual entry.');
   const controls=[...document.querySelectorAll('input,select')];
+  if(controls.some(el=>shown(el)&&el.type==='password'))return stop('Protected step. Use manual entry.');
   const hits=[];
   for(const field of spec.fields){
     const found=controls.filter(el=>el.labels?.length===1&&field.aliases.some(a=>norm(a)===norm(el.labels[0].innerText||el.labels[0].textContent)));
@@ -68,6 +70,7 @@ function inspectWorksheet(spec,req) {
     if(!hits.length)return stop('No unique supported blank fields here. Completed and unfamiliar fields stay manual.');
     const token=crypto.randomUUID();
     globalThis.__desk09={signature,token,hits,time:performance.now()};
+    setTimeout(()=>{if(globalThis.__desk09?.token===token)delete globalThis.__desk09;},45000);
     return {token,fields:hits.map(h=>({key:h.key,alias:spec.fields.find(x=>x.key===h.key).aliases.find(a=>norm(a)===h.caption)}))};
   }
   if(!prev||prev.signature!==signature||prev.token!==req.token||performance.now()-prev.time>45000||
@@ -94,7 +97,7 @@ function inspectWorksheet(spec,req) {
   Object.getOwnPropertyDescriptor(proto,'value').set.call(e,dest);
   e.dispatchEvent(new Event('input',{bubbles:true}));
   if(e.isConnected&&e.value===dest)e.dispatchEvent(new Event('change',{bubbles:true}));
-  return new Promise(resolve=>setTimeout(()=>resolve({verified:signature===JSON.stringify([spec,headers,location.href])&&shown(e)&&
+  return new Promise(resolve=>setTimeout(()=>resolve({verified:signature===JSON.stringify([spec,getHeaders(),location.href])&&shown(e)&&
      e.value===dest&&e.validity.valid&&e.getAttribute('aria-invalid')!=='true'&&e.labels?.[0]===h.label&&norm(h.label.innerText)===h.caption}),300));
 }
 

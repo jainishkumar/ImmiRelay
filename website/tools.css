@@ -5,7 +5,7 @@
 .tool-household-tests .ir-workspace h1{font:700 clamp(32px,3.7vw,46px)/1.1 var(--ir-font);letter-spacing:-.045em;margin:12px 0}
 .tool-household-tests .ir-workspace .kicker{color:var(--ir-green);font-size:12px;font-weight:700;letter-spacing:.09em}
 .tool-household-tests .stats{background:var(--ir-navy);border-radius:14px;padding-block:24px;margin:26px 0}
-.tool-household-tests .ir-workspace .primary{background:#006854}
+.tool-household-tests .ir-workspace .primary{background:#007862}
 .tool-household-tests .ir-workspace .card{border-color:var(--ir-line);border-radius:14px}
 .tool-ImmiRelay .sidebar .brand,.tool-ImmiRelay .sidebar .subbrand,.tool-ImmiRelay .topbar .actions a[href="./"]{display:none}
 .tool-ImmiRelay .sidebar{background:var(--ir-navy);border-radius:12px;height:auto;top:18px;align-self:start;padding-top:12px}

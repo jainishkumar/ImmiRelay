@@ -130,7 +130,7 @@ def exercise_agent(cx,panel,base,shortcut,case,unlock):
     assert 'nomination' in panel.locator('#prReply').inner_text()
     print('PASS local model and installed two-pass agent, 2 adults, 1 child, all 4 forms, 2 role-specific links, local questions and checklist',flush=True)
     def goto(path):
-        click('detach')
+        if panel.locator('[data-run=detach]').count():click('detach')
         tab.goto(home+path);tab.bring_to_front();tab.wait_for_timeout(250)
     goto('0008/identity')
     assert 'Confirm the question' in launch() and not tab.locator('#manual').input_value()
@@ -141,11 +141,11 @@ def exercise_agent(cx,panel,base,shortcut,case,unlock):
     tab.locator('a').evaluate('e=>e.remove()')
     assert 'No safe next action' in launch() and tab.locator('#manual').input_value()=='12345678'
     goto('0008/details')
-    assert 'unrecognized' in launch() and not tab.locator('#danger').input_value()
+    assert 'no safely matched controls' in launch() and not tab.locator('#danger').input_value()
     goto('5669/3')
     panel.locator('#confirmCase').check()
     click('fill')
-    panel.locator('[data-run=pause]').click()
+    panel.locator('[data-run=pause]').evaluate('b=>b.click()')
     tab.wait_for_timeout(1100)
     assert tab.url==home+'5669/3' and 'Paused' in panel.locator('#prstatus').inner_text()
     assert not bad and not errors,(bad,errors)

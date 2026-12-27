@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 from profile_entry import answers
 
 ROOT = Path(__file__).resolve().parents[1]
-HOST = "https://jainishkumar.github.io/ImmiRelay/intake-v0.8.0.html"
+HOST = "https://jainishkumar.github.io/ImmiRelay/intake-v0.8.1.html"
 FIRM = "https://intake.example.invalid/ask.html"
 PASS = "Example office test only 0726"
 
@@ -111,9 +111,9 @@ def exercise(pw,folder,mode,archive,preview=False):
     office.locator('[name=delivery]').nth(mode).check()
     if mode==1:
         deployed=save(office,folder,'template','office')
-        assert deployed.read_bytes()==(ROOT/'docs/intake-v0.8.0.html').read_bytes()
+        assert deployed.read_bytes()==(ROOT/'docs/intake-v0.8.1.html').read_bytes()
         office.fill('#hostPath',FIRM)
-    else:deployed=folder/'intake-v0.8.0.html'
+    else:deployed=folder/'intake-v0.8.1.html'
     office.check('[name=request][value=language]')
     if preview:
         office.locator('.deliveryModes').locator('..').screenshot(path=str(preview/'invite-card.png'))

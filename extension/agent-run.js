@@ -154,7 +154,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       const proof=await observe(page.doc);
       if(routeKey(proof)!==mark)stop('The portal changed the form. Review it and resume.');
       const read=await send({...packet(proof),operation:'compare'},page.doc);
-      if(read.conflicts.length||read.blank.length||!checking()&&read.empty.length){
+      const lost=plan.phase==='recheck'&&read.empty.some(i=>plan.required.has(id(page,page.fields[i])));
+      if(read.conflicts.length||read.blank.length||lost||!checking()&&read.empty.length){
         saveResult(page,read,false);stop('An entered answer did not persist on screen. Check the field.');
       }
       if(!checking())for(const i of read.verified)plan.required.add(id(page,page.fields[i]));

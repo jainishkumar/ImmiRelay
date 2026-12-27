@@ -14,7 +14,7 @@
 #drafts .dline{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0}
 #drafts .dline>*{flex-grow:1}
 #drafts button,#launch button,#drafts a{display:inline-block;cursor:pointer;white-space:normal;text-decoration:none;border-radius:9px;padding:9px 11px;font:650 13px/1.38 system-ui,sans-serif;border:1px solid #cbdcdd;background:#fff;color:#155b53;text-align:center}
-#drafts button.good,#launch button,#drafts a{background:#087866;color:white;border-color:#087866}
+#drafts button.good,#launch button,#drafts a{background:#007862;color:white;border-color:#007862}
 #drafts button:hover,#launch button:hover,#drafts a:hover{background:#12354a;color:white}
 #drafts button:disabled{opacity:.55;cursor:default}
 #drafts :focus-visible,#launch :focus-visible{outline:3px solid #009678;outline-offset:2px}

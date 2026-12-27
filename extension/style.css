@@ -1,11 +1,11 @@
 :root {
-  --nav: #101f33;
+  --nav: #0c233b;
   --nav2: #15354c;
   --ink: #192e3d;
   --muted: #657789;
   --line: #e1e8ec;
   --bg: #f4f7f9;
-  --teal: #007861;
+  --teal: #007862;
   --teal2: #dff4ef;
   --orange: #a45b11;
   --white: #fff;
@@ -453,7 +453,7 @@ textarea {
 .modalveil {
   position: fixed;
   inset: 0;
-  background: #101f3388;
+  background: #0c233b88;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -742,7 +742,7 @@ textarea {
   border-radius: 12px;
 }
 .request {
-  border-top: 4px solid #007861;
+  border-top: 4px solid #007862;
 }
 .request .bottom {
   margin-top: 12px;
@@ -771,7 +771,7 @@ textarea {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  accent-color: #007861;
+  accent-color: #007862;
 }
 #portalControls output:empty {
   display: none;
@@ -801,14 +801,14 @@ button:disabled {
 #portalControls .cp-meter .cp-failed, #portalControls .cp-warning,
 #portalControls .cp-person small:last-child:not(:empty) {color:#902f21}
 #portalControls .cp-title {font-weight:600; margin-bottom:8px}
-#portalControls .cp-person {padding:12px; border-radius:9px; color:white; background:#0c293e}
+#portalControls .cp-person {padding:12px; border-radius:9px; color:white; background:#0c233b}
 #portalControls .cp-person > small {color:#ecf8fb; margin-top:4px}
 #portalControls .cp-person small:last-child:not(:empty) {background:#fff3db; padding:6px; border-radius:5px}
 #portalControls .cp-person label {
   display:block; padding:0; border:0; background:transparent;
   font-size:13px; color:white; margin:9px 0 4px;
 }
-#portalControls .cp-person select {width:100%; max-width:100%; padding:8px; color:#0c293e; background:white}
+#portalControls .cp-person select {width:100%; max-width:100%; padding:8px; color:#0c233b; background:white}
 #portalControls .cp-group {display:grid; gap:4px; padding:5px; border:1px solid #8dbbb3; border-radius:10px}
 #portalControls .cp-group .cp-row-title {color:#084b40; background:#d4efe9; border-color:transparent}
 #portalControls .cp-report {display:grid; gap:5px; border-top:1px solid #b2d3cc; padding-top:10px}

@@ -23,7 +23,7 @@
 
 The bundled English classifier uses weighted word similarity against labelled examples and abstains when it lacks a strong match. The optional Chrome on-device model can rank a shortlist on compatible devices. Model suggestions cannot click, create answers or direct navigation. Reopening a form checks the visible controls again. It cannot establish server persistence, legal eligibility or application completeness. Live portal compatibility and independent review are unverified. No account creation, client invitations from the extension, signatures, fees, uploads or submission.
 
-The ZIP includes the Chrome extension, ImmiRelay v0.8.0 offline intake, the PDF with 20 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
+The ZIP includes the Chrome extension, ImmiRelay v0.8.1 offline intake, the PDF with 20 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
 
 > [!IMPORTANT]
 > **Supervised entry preview** · The extension can change selected blank controls after authorization. The portal can save edits immediately. Live creation, entry and persistence are unverified. Independent security and privacy assessment remains outstanding. Use synthetic examples only in offline tests.

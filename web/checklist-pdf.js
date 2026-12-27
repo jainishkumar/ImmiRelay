@@ -5,15 +5,15 @@ globalThis.checklistPDF = function(c) {
   IR.validateCase(c);
   const pages=[], plan=IR.checklist(c);
   let stream='', y=0, group='';
-  const ink='0.06 0.12 0.20', mint='0 0.42 0.33', muted='0.25 0.34 0.42';
+  const ink='.047 .137 .231', mint='0 .471 .384', muted='0.25 0.34 0.42';
   const label=(x,top,s,size=10,bold=false,color=ink)=>{
     const safe=s.replace(/[^\x20-\x7e]/g,' ').replace(/[()\\]/g,'\\$&');
     stream+=color+' rg BT /'+(bold?'B':'R')+' '+size+' Tf '+x+' '+(792-top)+' Td ('+safe+') Tj ET\n';
   };
   const box=(x,top,w,h,color)=>{stream+=color+' rg '+x+' '+(792-top-h)+' '+w+' '+h+' re f\n'};
   function start(){
-    stream='q .108 0 0 -.108 42 765 cm 0 .81 .64 rg 72 0 m 165 0 l 202 0 227 19 240 56 c 251 56 l 251 37 l 294 76 l 251 114 l 251 96 l 240 96 l 234 115 221 131 200 143 c 245 208 l 200 208 l 161 152 l 125 152 l 125 165 l 89 134 l 125 103 l 125 116 l 169 116 l 169 126 l 227 76 l 169 26 l 169 37 l 122 37 l 103 37 87 42 72 53 c h f '+ink+' rg 0 134 m 44 94 l 44 113 l 55 113 l 65 76 88 58 124 58 c 170 58 l 170 46 l 205 76 l 170 106 l 170 93 l 125 93 l 125 83 l 66 134 l 125 183 l 125 208 l 90 206 67 188 55 153 c 44 153 l 44 173 l h f Q\n';
-    label(79,45,'Immi',17,true);label(118,45,'Relay',17,true,'0 .64 .5');
+    stream='q .159 0 0 -.159 42 768 cm .133 .851 .639 rg 49 39 m 93 0 l 188 0 l 188 77 l 149 111 l 149 39 l h f 139 127 m 95 166 l 0 166 l 0 89 l 39 55 l 39 127 l h f .047 .137 .231 rg 49 39 m 88 39 l 88 81 l 49 115 l h f 139 127 m 100 127 l 100 85 l 139 51 l h f Q\n';
+    label(79,45,'Immi',17,true);label(118,45,'Relay',17,true,mint);
     label(398,43,'NON-EXPRESS ENTRY  /  PNP',10,true,mint);
     label(42,82,'Your document checklist',23,true);
     label(42,103,'Collect applicable records and confirm uncertain items with your consultant. Keep this unencrypted PDF private.',9.7,false,muted);

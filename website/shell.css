@@ -1,5 +1,5 @@
 /* Shared masthead and footer. Values use px so the intake's own font size cannot shift the brand. */
-:root{--ir-navy:#101f33;--ir-text:#354859;--ir-muted:#516479;--ir-green:#006854;--ir-mint:#00cfa2;--ir-line:#dce5e9;--ir-bg:#f5f8fa;--ir-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+:root{--ir-navy:#0c233b;--ir-text:#354859;--ir-muted:#516479;--ir-green:#007862;--ir-mint:#22d9a3;--ir-line:#dce5e9;--ir-bg:#f5f8fa;--ir-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 .ir-frame{width:min(1160px,calc(100% - 96px));margin-inline:auto}
 .ir-header,.ir-footer{background:#fff;color:var(--ir-navy);font:normal 15px/1.5 var(--ir-font);text-align:left;letter-spacing:normal}
 .ir-header{position:relative;z-index:30;border-bottom:1px solid var(--ir-line)}
@@ -20,7 +20,7 @@
 .ir-mobile summary{list-style:none;cursor:pointer;display:grid;place-items:center;height:42px;width:42px;border:1px solid var(--ir-line);border-radius:8px}
 .ir-mobile summary::-webkit-details-marker{display:none}
 .ir-mobile[open] summary svg:first-child,.ir-mobile:not([open]) summary svg:last-child{display:none}
-.ir-mobile nav{position:absolute;top:100%;left:0;right:0;padding:10px max(20px,calc((100% - 1160px)/2)) 18px;background:#fff;border-block:1px solid var(--ir-line);box-shadow:0 20px 40px #101f3315;max-height:76vh;overflow:auto}
+.ir-mobile nav{position:absolute;top:100%;left:0;right:0;padding:10px max(20px,calc((100% - 1160px)/2)) 18px;background:#fff;border-block:1px solid var(--ir-line);box-shadow:0 20px 40px #0c233b15;max-height:76vh;overflow:auto}
 .ir-mobile a{display:block;padding:11px 15px;border-radius:7px;font-weight:600}
 .ir-mobile a[aria-current],.ir-mobile a:hover{background:#e7f8f3}
 .ir-skip:not(:focus){position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
@@ -36,7 +36,7 @@
 .ir-footer a:hover{text-decoration:underline;text-underline-offset:4px;color:var(--ir-green)}
 .ir-footer .ir-icon,.ir-mobile a .ir-icon{width:16px;height:16px}
 .ir-end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:21px 0 28px;border-top:1px solid var(--ir-line);font-size:13px}
-:where(.ir-page,.ir-tool) :is(a,summary,button,label):focus-visible{outline:3px solid #008069;outline-offset:4px}
+:where(.ir-page,.ir-tool) :is(a,summary,button,label):focus-visible{outline:3px solid #007862;outline-offset:4px}
 @media(max-width:1080px){.ir-frame{width:calc(100% - 64px)}.ir-row{gap:23px}.ir-links{gap:19px}.ir-wordmark{width:162px}}
 @media(max-width:935px){.ir-links{display:none}.ir-row{height:70px;gap:12px}.ir-header .ir-mobile{display:block}.ir-footer .ir-foot-grid{grid-template-columns:repeat(3,1fr);gap:32px}.ir-foot-grid>div:first-child{grid-column:1/-1}.ir-footer p{max-width:450px}}
 @media(max-width:640px){.ir-frame{width:calc(100% - 40px)}.ir-row{height:66px;gap:9px}.ir-wordmark{width:148px}.ir-header .ir-get{height:39px;padding:0 12px;font-size:13px;gap:6px}.ir-mobile summary{width:39px;height:39px}.ir-get-extra{display:none}.ir-footer .ir-foot-grid{grid-template-columns:1fr 1fr;gap:28px 16px;padding:36px 0}.ir-foot-grid>div:last-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:9px 16px}.ir-foot-grid>div:last-child>b{grid-column:1/-1}}

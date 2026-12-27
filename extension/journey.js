@@ -125,7 +125,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b>Local PR agent</b><small>Non-Express Entry PNP &nbsp; / &nbsp; Preview</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Local PR agent</b><small>Non-Express Entry PNP &nbsp; / &nbsp; Preview</small></div>';
     if(!record)body=home();
     else{
       const issues=findings(),questions=reviewQuestions();

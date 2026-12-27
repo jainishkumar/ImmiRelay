@@ -658,7 +658,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.8.0<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.8.1<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +

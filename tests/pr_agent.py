@@ -17,7 +17,7 @@ def exercise_agent(cx,panel,base,shortcut,case,unlock):
       p.data.email='jean@example.invalid';
       p.data.uci='12345678';
       p.data.children_answer='Yes';
-      p.rows.children=[{name:'Kit Example',relation:'Child',dob:'2019-02-03'}];
+      p.rows.children=[{name:'Kit Example',relation:'Child',dob:'2019-02-03',address:p.data.address}];
       s.data={...p.data,given:'Morgan',surname:'Sample',dob:'1992-03-15',passport:'TEST-S',email:'morgan@example.invalid',uci:'87654321'};
       s.rows=structuredClone(p.rows);
       s.rows.personal[0].activity='Coordinator';

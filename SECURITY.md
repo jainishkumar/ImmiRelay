@@ -1,4 +1,4 @@
-# ImmiRelay 0.8.0 and Portal Copilot 0.10.0 · internal security and privacy review
+# ImmiRelay 0.8.0 and Portal Copilot 0.11.0 · internal security and privacy review
 
 This release is an internally tested preview. Live government compatibility, saved results and independent security and privacy assessment remain outstanding. Use fictional information for evaluation.
 
@@ -15,9 +15,13 @@ This release is an internally tested preview. Live government compatibility, sav
 
 The side panel decrypts an attachment-free PNP record in memory. A new window shares the Chrome profile. There is no session or credential transfer by the extension. The user authorizes a bounded run in a foreground tab with temporary access. Comparison passes matched answers into the isolated world without writing controls. Entry checks current labels, page state, route, role, document and values, and rechecks the page before moving. Unknown layouts, visible warnings and mismatches stop the run. The user must verify the initial person and application. Matching a URL alone cannot establish identity.
 
-The runner uses fixed rules, with no model call or remote browser. The run is limited to 48 steps or eight minutes. It can activate recognized Next buttons and same-draft links. Save and continue requires additional consent. Even ordinary buttons and field events can cause portal-side storage or navigation. A pause cannot undo an action already dispatched. Inspect the saved record manually. Local summary reports omit URLs, applicant identifiers, answers and page text. The optional local corrections stay in memory until exported or cleared.
+The runner has a 100-step or eight-minute limit per approval. Chrome grants temporary tab access. The public extension cannot read credentials. A tab switch, route or role change, duplicate mapping, conflicting value, unknown person, validation warning or unrecognized control can stop entry. Approved changes and partial attempts may already be visible to the portal. Pause does not reverse them.
 
-## Local application worksheets in 0.10.0
+The built-in example classifier ranks normalized words from a limited vocabulary by TF-IDF similarity. Scope, type, ambiguity and semantic checks constrain direct matches. Uncertain suggestions require confirmation on the specific person and row. The optional Chrome model receives a filtered caption and a fixed list of field IDs, and may only recommend one of those IDs. The Chrome API can download a model. No DOM snapshots, URLs, cookies, intake answers or user questions are sent to that model by the PR agent. Natural-language case queries are classified locally and cannot request browser actions. A malicious or misleading label can still resemble a supported one. Check every match against the case.
+
+The optional row action requires a named button, explicit owner and contiguous numbered rows. Limits apply to automatic additions. The second pass follows supported same-draft links only. It cannot verify uploads, server persistence, signatures, manual fields or legal sufficiency. Local reports contain counts and fixed categories. No additional permissions or cloud processing were added.
+
+## Local application worksheets in 0.11.0
 
 The extension has no new permissions. PNP setup title entry is limited to the English new-application route of prson-srpel.apps.cic.gc.ca. New Express Entry and visitor visa checks require positive English APR, program and section markers on onlineservices-servicesenligne.cic.gc.ca under /eapp/ or /mycic/. These are defensive matching assumptions tested on controlled local layouts. They are not guaranteed live routes or an authorization from IRCC. An exact host and a visible heading cannot verify client identity or the authority to act. The user must check the actual role, file and selected answer. No login, credential collection, navigation, invitation, uploads, PDF validation, payment or submission is automated.
 

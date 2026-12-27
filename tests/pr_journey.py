@@ -82,6 +82,8 @@ def exercise_pr(cx,panel,base,shortcut,case,unlock):
         sites={k:v+script for k,v in sites.items()}
         page.goto(home);page.bring_to_front();page.wait_for_timeout(450);shortcut();page.wait_for_timeout(650)
         open_case()
+        # This fixture intentionally resets on every GET. Persistence is tested separately.
+        panel.locator('#verifyPages').uncheck()
         panel.locator('#allowSave').check()
         click('fill')
         status=finish()

@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import os,subprocess,sys
 subprocess.run([sys.executable,'tests/publication.py'],check=True)
 subprocess.run(['node','tests/drafts.cjs'],check=True)
+subprocess.run(['node','tests/agent.cjs'],check=True)
 subprocess.run([sys.executable,'tests/desk_browser.py'],check=True)
 with TemporaryDirectory() as t,sync_playwright() as pw:
   private=Path(t)/'check.zip'
@@ -71,13 +72,18 @@ from entry_safety import test as safety_test
 safety_test()
 from profile_entry import run
 run()
-if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
-  subprocess.run(['xvfb-run','-a',sys.executable,'tests/installed_entry.py'],check=True)
+# Run the installed desktop alongside independent headless tests. No shared
+# profiles or interaction with the system display from the headless workers.
+def desktop():
+  if os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted':
+    subprocess.run(['xvfb-run','-a',sys.executable,'tests/installed_entry.py'],check=True)
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(max_workers=1) as worker:
+  desktop_result=worker.submit(desktop)
+  if os.environ.get('GITHUB_ACTIONS') == 'true':
+    subprocess.run([sys.executable,'tests/row_entry.py'],check=True)
+  subprocess.run(['node','tests/invitations.cjs'],check=True)
+  subprocess.run([sys.executable,'tests/invitation_flow.py'],check=True)
+  desktop_result.result()
 if os.environ.get('GITHUB_ACTIONS') == 'true':
   subprocess.run([sys.executable,'tests/households.py'],check=True)
-
-if os.environ.get('GITHUB_ACTIONS') == 'true':
-  subprocess.run([sys.executable,'tests/row_entry.py'],check=True)
-
-subprocess.run(['node', 'tests/invitations.cjs'],check=True)
-subprocess.run([sys.executable,'tests/invitation_flow.py'],check=True)

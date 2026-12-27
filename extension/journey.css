@@ -31,3 +31,12 @@
 #journey dd span{font-weight:600}
 #journey #prstatus,#prerror:not(:empty){border-radius:9px;background:#ddf4ec;color:#124943;padding:10px;margin:8px 0}
 #prerror:not(:empty){background:#ffeadc;color:#782e19}
+#journey .measure{display:grid;grid-template-columns:repeat(3,1fr);background:#f1f6f8;border:1px solid #dbe6ea;border-radius:10px;margin:12px 0}
+#journey .measure>div{padding:9px 5px;text-align:center}
+#journey .measure b{font-size:19px;line-height:1.25;font-variant-numeric:tabular-nums}
+#journey .measure>div+div{border-left:1px solid #dbe6ea}
+#journey .learn{padding:13px;background:#fff5e1;border:1px solid #e5d3b6;border-radius:10px;margin-bottom:14px}
+#journey .learn h4{margin:4px 0}
+#journey #candidate:not(:empty),#journey #prReply:not(:empty){white-space:pre-wrap;overflow:auto;max-height:335px;font-size:13px;background:#f2f7f8;padding:11px;border-radius:8px;margin:6px 0}
+#journey #prlog{max-height:175px;overflow:auto}
+#journey #prlog li:last-child{font-weight:600;color:#096854}

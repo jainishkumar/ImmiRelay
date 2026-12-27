@@ -1,11 +1,25 @@
-ImmiRelay by Flownex   |   Portal Copilot 0.10.0   |   28 December 2026
+ImmiRelay by Flownex   |   Portal Copilot 0.11.0   |   28 December 2026
 Supervised preview for PNP, Express Entry and visitor visas
 
 Open START-HERE.html for installation. The extension is in Portal-Copilot/.
 ImmiRelay.html is the compatible offline intake, version 0.8.0. The step-by-step
 PDF is included in this kit and available on the ImmiRelay downloads page.
 
-NEW IN 0.10.0  /  PR APPLICATION RUN
+NEW IN 0.11.0  /  LOCAL PR AGENT
+
+tests/agent.cjs exercises the actual bundled caption classifier, abstention,
+scoped mappings, question routing, per-person planning and row checks. The
+optional Chrome model uses a controlled test double. Its availability and
+generative quality are not established by this test.
+
+tests/pr_agent.py uses a fictional client return, two adults and a child in
+the installed extension on intercepted pages. It checks four forms, separate
+spouse and principal links, dynamic parent and trip rows, reopened values,
+manual confirmation, an unsupported instruction, pause and count reporting.
+The test site simulates stored values. This does not prove IRCC persistence.
+Use the CI run linked below for the actual result for this release.
+
+FROM 0.10.0  /  PR APPLICATION RUN
 
 tests/pr_journey.py exercises the installed package on intercepted screens.
 It uses a fictional invitation, two adults, four IMM form headings, multiple
@@ -97,8 +111,8 @@ LIMITS AND RECOVERY
   Portal code may autosave edits before any deliberate save or navigation.
 • A blank draft cannot establish its owner's identity. Compare the applicant,
   form and exact question yourself. Matching labels cannot prove meaning.
-• Unknown layouts and split fields need manual entry. No auto-creation of
-  rows, upload, signing, declaration, payment or submission. Only the PR run follows pages.
+• Unknown layouts and split fields need manual entry. The PR agent can add
+  numbered rows. No upload, signing, declaration, payment or submission. Only the PR run follows pages.
 • A single-section approval lasts at most 45 seconds and is consumed by one attempt.
   If the page changes or the check expires, recheck the intended document.
 • Matched counts selected blanks before entry and confirmed values afterward.
@@ -120,7 +134,7 @@ Installed-extension test
 https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml
 
 SHA-256 of the generated extension-only archive tested in CI
-8bda732514efc431fea682e9a4b3552ef52f4cc2f8c1ff35a92dc35f0641ff19
+e06236d2b20750a658ef1aa512e9e09f44704cc6cddfac6acd6a649ddc326171
 
 The Portal-Copilot/ folder contains the unmodified contents of that
 archive. The outer kit has extra instructions and offline tools, so its

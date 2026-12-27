@@ -67,7 +67,7 @@ assert 'IMM 5669' in rules and 'IMM 5406' in rules and 'IMM 5562' in rules
 Path('extension/pr-rules.js').write_text('// Generated from rows.js by build.py.\nconst PR_ROW_RULES='+rules+';\n')
 # Only these files ship. Never include development profiles or workspace files.
 sources = ["app.js","background.js","copilot.js","core.js","logos.js","manifest.json",
-           "schema.js","sidepanel.html","style.css","target.js","rows.js","drafts.js","assistant.js","entry.js","desk.js","desk.css","portal-step.js","journey.js","journey.css","pr-rules.js"] + [
+           "schema.js","sidepanel.html","style.css","target.js","rows.js","drafts.js","assistant.js","entry.js","desk.js","desk.css","portal-step.js","agent.js","agent-run.js","journey.js","journey.css","pr-rules.js"] + [
            f"copilot-{n}.png" for n in (16,24,32,48,128)]
 def sha(data):
  return hashlib.sha256(data).hexdigest()

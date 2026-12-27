@@ -1,5 +1,13 @@
 # Change log
 
+## 0.11.0 · local PR agent · 28 December 2026
+
+- [Download the RCIC kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0.zip) or [read the guide](https://jainishkumar.github.io/ImmiRelay/install.html#pr-run).
+- Added on-device caption matching, confirmation for uncertain mappings, household-specific links, numbered row creation and a second read-only pass through linked forms.
+- Ask about missing information, individual forms and people, supporting documents and actions taken. Optional Chrome AI can propose a field from a constrained shortlist. The agent works without it.
+- Same extension permissions and compatible 0.8.0 intake. Tests use isolated pages. No official or independent verification of live government entry.
+
+
 ## 0.10.0 · PR application preview · 28 December 2026
 
 - [Download the kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.10.0.zip) or [read the new guide](https://jainishkumar.github.io/ImmiRelay/install.html#pr-run).

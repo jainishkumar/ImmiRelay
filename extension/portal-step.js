@@ -1,5 +1,5 @@
 // Injected into the active draft only, in Chrome's isolated world. The discovery
-// pass returns field IDs and fixed choices, never page text or current values.
+// pass returns field IDs and fixed choices, only vocabulary-filtered captions for local ranking, never field values.
 function prStep(req) {
   'use strict';
   const fail=error=>({error});
@@ -16,7 +16,7 @@ function prStep(req) {
     if(/^(?:profile|details|forms|imm-?(?:0008|5669|5406|5562))$/i.test(parts[0]))parts.shift();
     const id=parts.shift();
     if(!id||!(/^\d+$/.test(id)||/^[\da-f]{8}-[\da-f-]{20,48}$/i.test(id)||/^[a-z\d_-]{8,96}$/i.test(id)&&/\d/.test(id))||
-       !parts.every(s=>/^(?:\d+|profile|details|overview|forms?|application|edit|section-?\d+|part-?\d+|page-?\d+|(?:imm-?)?(?:0008|5669|5406|5562)|family|personal|history|education|addresses|travel|contact|identity|dependants|dependents|spouse|principal|passport|applicant|mailing|background)$/i.test(s)))return;
+       !parts.every(s=>/^(?:\d+|profile|details|overview|forms?|application|edit|section-?\d+|part-?\d+|page-?\d+|(?:imm-?)?(?:0008|5669|5406|5562)|family|personal|history|education|addresses|travel|contact|identity|dependants|dependents|spouse|principal|passport|applicant|mailing|background|personal-history|address-history|personal-details|additional-family-information|travel-history|national-identity-document|education-history|organizations|siblings|children|parents|details-of-family-members|dependant-?\d+|dependent-?\d+)$/i.test(s)))return;
     return (u.pathname.startsWith('/en/rep/')?'rep/':'')+id;
   }
   const draft=route(here);
@@ -29,7 +29,7 @@ function prStep(req) {
   const controls='input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea,[contenteditable=true],[role=combobox]:not(select):not(input)';
   const head='h1,h2,h3,h4,legend,[role=heading]';
   const safe=()=>!!draft&&window===top&&location.href===here&&document.visibilityState==='visible'&&
-    !document.querySelector('input[type=password]')&&!all('dialog[open],[aria-modal=true],[role=alertdialog],iframe:not([title*="captcha"])').length;
+    !document.querySelector('input[type=password]')&&!all('dialog[open],[aria-modal=true],[role=alertdialog],iframe').length;
   if(!safe())return fail('Open one supported English PR draft in the foreground. Close any dialogs.');
   if(req.draft&&req.draft!==draft)return fail('The draft changed. Stop and check the application.');
   const roleOf=()=>{
@@ -61,6 +61,7 @@ function prStep(req) {
   const urlForm=location.pathname.match(/\/(?:imm-?)?(0008|5406|5669|5562)(?:\/|$)/i);
   if(!hub&&urlForm&&form!=='IMM '+urlForm[1])return fail('The heading and route indicate different forms.');
   const who=s=>{
+    s=s.replace(/^(?:section|part) [a-z0-9]+\s*[-–:.]\s*/i,'').replace(/^the /i,'');
     if(/^principal applicant$/i.test(s))return 'Principal applicant';
     if(/^spouse (?:\/ partner|or common-law partner)$|^spouse\/common-law partner$/i.test(s))return 'Spouse / partner';
     const n=s.match(/^depend[ea]nt\s*#?\s*([1-9]\d?)$/i);
@@ -75,6 +76,8 @@ function prStep(req) {
     surname:'Family name(s)|Family name|Surname|Last name',given:'Given name(s)|Given names|First and middle names',
     dob:'Date of birth|Date of birth (YYYY/MM/DD)|Date of birth (YYYY-MM-DD)|Birth date',
     uci:'UCI|Unique client identifier (UCI)',gender:'Sex|Gender',height:'Height (cm)',eyes:'Eye colour',
+    native_name:'Full name in your native language|Full name in native script',citizenship:'Country of citizenship',
+    national_id_number:'National identity document number',national_id_country:'National identity document issuing country',
     marital:'Current marital status',occupation:'Current occupation',intended_occupation:'Intended occupation in Canada',
     mother_tongue:'Mother tongue|Native language',passport:'Passport/travel document number|Passport number',
     passport_country:'Passport issuing country',passport_issue:'Passport issue date',passport_expiry:'Passport expiry date',
@@ -85,7 +88,36 @@ function prStep(req) {
   const years={primary_years:'Elementary/primary school',secondary_years:'Secondary/high school',college_years:'University/college',other_years:'Trade school or other post-secondary school'};
   const match=(dict,label)=>Object.keys(dict).find(k=>dict[k].split('|').some(x=>x.toLowerCase()===label.toLowerCase()));
   // Match explicit ordinals, never the display order of two similar records.
-  const rowConfig=req.rules[form]||[];
+  const rowConfig=form==='IMM 0008'?[
+    ['status_history','Immigration status history|Status history',{from:'From',to:'To',status:'Status',details:'Details'}],
+    ['other_residence','Previous country of residence|Other country of residence',{from:'From',to:'To',country:'Country or territory',status:'Status'}]
+  ]:req.rules[form]||[];
+  const vocab=new Set(req.vocabulary||[]);
+  const generic=s=>s.length>=3&&s.length<=90&&/^[a-z ().,'?\\/-]+$/i.test(s)&&
+    s.toLowerCase().split(/[^a-z]+/).every(w=>!w||vocab.has(w));
+  const direct={
+    'IMM 0008':{national_id:'Do you have a national identity document?|Do you have a national identity card?'},
+    'IMM 5406':{siblings_answer:'Do you have any brothers or sisters?|Do you have siblings?',children_answer:'Do you have any children?'},
+    'IMM 5562':{travel_answer:'Have you travelled outside your country of origin or residence in the last 10 years?'}
+  };
+  const simpleQuestion=label=>match(direct[form]||{},label);
+  const explicitRows={
+    'IMM 0008':{other_residence:'Add country of residence',status_history:'Add status period'},
+    'IMM 5406':{parents:'Add parent|Add another parent',siblings:'Add sibling|Add another sibling|Add brother or sister',children:'Add child|Add another child'},
+    'IMM 5669':{education:'Add institution|Add another institution|Add education history',personal:'Add activity|Add another activity|Add personal history|Add another personal history entry',addresses:'Add address|Add another address|Add residential address',org:'Add organization',mil:'Add military service',gov:'Add government position'},
+    'IMM 5562':{travel:'Add trip|Add another trip|Add travel|Add travel history|Add a trip|Add travel entry'}
+  };
+  function ownerOf(el){
+    const roles=[];
+    for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
+      if(!node.matches(groups))continue;
+      const hs=groupTitle(node);
+      if(hs.length>1)return '';
+      const name=who(title(hs[0]));
+      if(name)roles.push(name);
+    }
+    return roles.length===1?roles[0]:'';
+  }
   const rowOf=t=>{
     for(const [table,names,cols] of rowConfig)for(const name of names.split('|')){
       if(!t.toLowerCase().startsWith(name.toLowerCase()))continue;
@@ -99,24 +131,30 @@ function prStep(req) {
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
   for(const el of all(controls,area)){
-    if(profile&&el.type==='radio'){
+    if(el.type==='radio'){
       const box=el.closest('fieldset');
       if(radioPairs.has(box))continue;
       const pair=box?all(controls,box):[];
       const titles=box?all(':scope > span,:scope > legend',box):[];
       const textOf=r=>r.labels?.length===1&&visible(r.labels[0])?title(r.labels[0]):'';
-      if(!box||pair.length!==2||!el.name||titles.length!==1||title(titles[0])!=='Residential address same as mailing address?'||
+      const question=title(titles[0]);
+      const key=profile&&question==='Residential address same as mailing address?'?'res_same':simpleQuestion(question);
+      const person=profile?'Principal applicant':ownerOf(el);
+      if(!key||!person||!box||pair.length!==2||!el.name||titles.length!==1||
          !pair.every(r=>r.type==='radio'&&r.name===el.name&&unlocked(r))||
          [...document.querySelectorAll('input[type=radio]')].filter(r=>r.name===el.name).length!==2||
-         !['Yes','No'].every(t=>pair.some(r=>textOf(r)===t))||radioPairs.size){
+         !['Yes','No'].every(t=>pair.some(r=>textOf(r)===t))||fields.some(f=>f.key===key&&f.person===person)){
         blocked.push('Unclear residential choice');continue;
       }
       const choices=Object.fromEntries(pair.map(r=>[textOf(r),r]));
       radioPairs.set(box,choices);
-      fields.push({person:'Principal applicant',key:'res_same',format:'radio',required:true});
+      fields.push({person,key,format:'radio',required:true});
       nodes.push(el);continue;
     }
-    const label=el.labels?.length===1&&visible(el.labels[0])?title(el.labels[0]):'';
+    const aria=norm(el.getAttribute('aria-label'));
+    let label=el.labels?.length===1&&visible(el.labels[0])?title(el.labels[0]):'';
+    if(!label&&!el.labels?.length&&aria)label=aria;
+    if(aria&&label!==aria)label='';
     let names=[],row,mailing=false,ambiguous=false;
     for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
       if(!node.matches(groups))continue;
@@ -136,19 +174,31 @@ function prStep(req) {
       blocked.push('Unrecognized person, row or control');continue;
     }
     const person=names[0];
-    let key;
+    let key,sourceForm='',extra={};
     if(row){
       const col=match(row.cols,label);
       if(col)key=row.table+'.'+row.index+'.'+col;
     }else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
     else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
+    if(!row&&!key&&!mailing&&el.type==='select-one')key=simpleQuestion(label);
+    if(!row&&!key&&!mailing&&['IMM 5406','IMM 5669','IMM 5562'].includes(form)&&groupTitle(el.closest(groups)||area).some(h=>who(title(h))===person)){
+      const identity=match(single,label);
+      if(['given','surname','dob'].includes(identity)){key=identity;sourceForm='IMM 0008';}
+    }
+    if(!key&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
+      const family=row?.table||(mailing?'mail':(profile||form==='IMM 0008')?'identity':'');
+      if(req.limits?.[family]){
+        extra={caption:label.toLowerCase(),family,prefix:row?row.table+'.'+row.index+'.':''};
+        key='?'+fields.length;
+      }
+    }
     if(profile&&key==='mail_region'&&el.type==='select-one'&&el.disabled&&!el.value&&!regionWaiting){
       regionWaiting=true;continue;
     }
     if(!key||!unlocked(el)&&!el.value){blocked.push('Unavailable or unfamiliar field');continue;}
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
-    fields.push({person,key,slash,format:el.type,required:el.required||el.getAttribute('aria-required')==='true'});
+    fields.push({person,key,slash,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'});
     nodes.push(el);
   }
   if(regionWaiting&&!fields.some(f=>f.key==='mail_country'))return fail('Select the mailing country manually and check the province.');
@@ -158,10 +208,16 @@ function prStep(req) {
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
     const anchor=e.tagName==='A';
     if(anchor&&(route(e.href)!==draft||e.href===here))continue;
-    const t=title(e);
+    let t=title(e);
     if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t)continue;
-    let kind='',dest='';
+    let kind='',dest='',table='',owner='';
     if(hub){
+      const named=t.match(/^((?:(?:open|edit|continue|view)\s+)?IMM\s*-?\s*\d{4})\s+[-–—·:]\s+(.+)$/i);
+      if(named){
+        owner=who(named[2]);
+        if(!owner)continue;
+        t=named[1];
+      }
       const fid=ids(t);
       if(fid.length===1&&forms.includes(fid[0])&&/^(?:(?:open|edit|continue|start|view)\s+)?IMM\s*-?\s*\d{4}$/i.test(t))dest=fid[0];
       if(/^your profile$/i.test(t))dest='Your profile';
@@ -173,15 +229,27 @@ function prStep(req) {
         const there=box&&ids(title(box));
         if(there?.length===1&&forms.includes(there[0])&&all('a,button',box).length===1)dest=there[0];
       }
-      if(dest)kind='form';
+      if(dest){
+        const group=ownerOf(e);
+        if(group&&owner&&owner!==group)continue;
+        owner=owner||group;
+        kind='form';
+      }
     }else if(!hub){
+      if(!anchor){
+        table=match(explicitRows[form]||{},t)||'';
+        if(table){
+          owner=ownerOf(e);
+          if(owner&&fields.some(f=>f.person===owner&&(f.key.startsWith(table+'.')||f.family===table)))kind='add';
+        }
+      }
       if(anchor&&/^(?:back to application(?: forms)?|return to application(?: forms)?|application forms)$/i.test(t))kind='back';
       if(/^(?:next|next page|continue|next section)$/i.test(t))kind=anchor?'link':'next';
       if(!anchor&&/^save and (?:continue|next)$/i.test(t))kind='save';
     }
-    if(kind)actions.push({kind,dest,e});
+    if(kind)actions.push({kind,dest,e,owner,table});
   }
-  const description={role,form,draft,fields,regionWaiting,blocked:blocked.length,actions:actions.map(({kind,dest,e})=>({kind,dest,button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,fields,regionWaiting,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
@@ -194,6 +262,17 @@ function prStep(req) {
   if(!previous||previous.token!==req.token||previous.here!==here||previous.structure!==structure||previous.until<performance.now()||
       !same(previous.elements,elements)||!same(previous.attrs,attrs)||!same(previous.values,values())||!valid())
     return fail('The page changed. Check the current screen and resume.');
+  const resolved=new Set();
+  for(const [i,f] of fields.entries()){
+    if(f.caption){
+      const id=req.mappings?.[i];
+      if(!id||!req.limits[f.family].includes(id))return fail('Missing confirmed field mapping.');
+      f.key=f.prefix+id;
+    }
+    const unique=f.person+'|'+f.key;
+    if(resolved.has(unique))return fail('Two controls map to the same answer. Inspect this page.');
+    resolved.add(unique);
+  }
   let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[];
   const blankOf=(e,f)=>!getValue(e)||profile&&f.key==='dob'&&f.slash&&e.value==='____/__/__'||
     e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
@@ -205,6 +284,7 @@ function prStep(req) {
       continue;
     }
     let v=raw;
+    if(f.key==='citizenship'&&/[,;|/]/.test(v)){blank.push(i);continue;}
     if(el.type==='radio'){
       if(!['Yes','No'].includes(v)){blank.push(i);continue;}
     }else if(el.type==='select-one'){
@@ -259,6 +339,7 @@ function prStep(req) {
   const action=actions[req.index];
   if(!action||!valid()||regionWaiting||blocked.length||!unlocked(action.e)||!visible(action.e)||
      (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&action.kind==='save')||
+     (action.kind==='add'&&(!req.allowAdd||req.addTable!==action.table||req.addOwner!==action.owner))||
      (!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some(e=>!e.validity.valid)))
     return fail('Review the next action manually.');
   if(action.e.tagName==='A'){

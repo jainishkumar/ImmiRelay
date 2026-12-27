@@ -2,6 +2,6 @@
   "version": "0.10.0",
   "intake": "0.8.0",
   "channel": "supervised entry preview",
-  "guide_sha256": "54ed1fcf41734a34bb903579abeed78f8e0a92c3d4e9ddef46b95be855c75d99",
-  "extension_sha256": "514f409f1b6bb5ecae6abafe22559b84f64b3ddc0f0a426504d3fa68cd8459de"
+  "guide_sha256": "e1ebb93094b391e64ff6d42246147d7e14ee074cce078e5f23fba81b8efce6f9",
+  "extension_sha256": "8bda732514efc431fea682e9a4b3552ef52f4cc2f8c1ff35a92dc35f0641ff19"
 }

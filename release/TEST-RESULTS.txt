@@ -120,7 +120,7 @@ Installed-extension test
 https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml
 
 SHA-256 of the generated extension-only archive tested in CI
-514f409f1b6bb5ecae6abafe22559b84f64b3ddc0f0a426504d3fa68cd8459de
+8bda732514efc431fea682e9a4b3552ef52f4cc2f8c1ff35a92dc35f0641ff19
 
 The Portal-Copilot/ folder contains the unmodified contents of that
 archive. The outer kit has extra instructions and offline tools, so its

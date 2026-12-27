@@ -69,7 +69,8 @@ function prStep(req) {
   const groups='fieldset,section,[role=group]';
   const groupTitle=e=>all(':scope > legend,:scope > h2,:scope > h3,:scope > h4,:scope > [role=heading]',e);
   const candidates=headings.filter(h=>who(title(h)));
-  const fields=[],nodes=[],blocked=[],skipped=[];
+  const fields=[],nodes=[],blocked=[],skipped=[],radioPairs=new Map();
+  let regionWaiting=false;
   const single={
     surname:'Family name(s)|Family name|Surname|Last name',given:'Given name(s)|Given names|First and middle names',
     dob:'Date of birth|Date of birth (YYYY/MM/DD)|Date of birth (YYYY-MM-DD)|Birth date',
@@ -92,12 +93,29 @@ function prStep(req) {
       if(n)return {table,index:Number(n[1])-1,cols};
     }
   };
-  const layout=()=>all(head+',label,'+controls+',a[href],button',area);
+  const layout=()=>all((profile?'fieldset > span,':'')+head+',label,'+controls+',a[href],button',area);
   const fingerprint=nodes=>nodes.map(e=>JSON.stringify([e.tagName,e.type,e.id,e.getAttribute('for'),e.getAttribute('href'),
     e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
   for(const el of all(controls,area)){
+    if(profile&&el.type==='radio'){
+      const box=el.closest('fieldset');
+      if(radioPairs.has(box))continue;
+      const pair=box?all(controls,box):[];
+      const titles=box?all(':scope > span,:scope > legend',box):[];
+      const textOf=r=>r.labels?.length===1&&visible(r.labels[0])?title(r.labels[0]):'';
+      if(!box||pair.length!==2||!el.name||titles.length!==1||title(titles[0])!=='Residential address same as mailing address?'||
+         !pair.every(r=>r.type==='radio'&&r.name===el.name&&unlocked(r))||
+         [...document.querySelectorAll('input[type=radio]')].filter(r=>r.name===el.name).length!==2||
+         !['Yes','No'].every(t=>pair.some(r=>textOf(r)===t))||radioPairs.size){
+        blocked.push('Unclear residential choice');continue;
+      }
+      const choices=Object.fromEntries(pair.map(r=>[textOf(r),r]));
+      radioPairs.set(box,choices);
+      fields.push({person:'Principal applicant',key:'res_same',format:'radio',required:true});
+      nodes.push(el);continue;
+    }
     const label=el.labels?.length===1&&visible(el.labels[0])?title(el.labels[0]):'';
     let names=[],row,mailing=false,ambiguous=false;
     for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
@@ -124,12 +142,16 @@ function prStep(req) {
       if(col)key=row.table+'.'+row.index+'.'+col;
     }else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
     else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
+    if(profile&&key==='mail_region'&&el.type==='select-one'&&el.disabled&&!el.value&&!regionWaiting){
+      regionWaiting=true;continue;
+    }
     if(!key||!unlocked(el)&&!el.value){blocked.push('Unavailable or unfamiliar field');continue;}
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
     fields.push({person,key,slash,format:el.type,required:el.required||el.getAttribute('aria-required')==='true'});
     nodes.push(el);
   }
+  if(regionWaiting&&!fields.some(f=>f.key==='mail_country'))return fail('Select the mailing country manually and check the province.');
   if(!hub&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
   const actions=[];
   for(const e of all('a[href],button[type=button]',area)){
@@ -139,10 +161,13 @@ function prStep(req) {
     const t=title(e);
     if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t)continue;
     let kind='',dest='';
-    if(hub&&anchor){
+    if(hub){
       const fid=ids(t);
       if(fid.length===1&&forms.includes(fid[0])&&/^(?:(?:open|edit|continue|start|view)\s+)?IMM\s*-?\s*\d{4}$/i.test(t))dest=fid[0];
       if(/^your profile$/i.test(t))dest='Your profile';
+      if(!dest&&fid.length===1&&forms.includes(fid[0])&&
+         /^(?:Generic Application Form for Canada|Additional Family Information|Schedule A(?:\s*[:–-]\s*Background\s*\/\s*Declaration)?|Supplementary Information\s*[:–-]\s*Your travels)\s*\(IMM ?\d{4}\)$/i.test(t))
+        dest=fid[0];
       if(!dest&&/^(?:open|edit|continue|view)$/i.test(t)){
         const box=e.closest('tr,li,[role=row]');
         const there=box&&ids(title(box));
@@ -156,9 +181,10 @@ function prStep(req) {
     }
     if(kind)actions.push({kind,dest,e});
   }
-  const description={role,form,draft,fields,blocked:blocked.length,actions:actions.map(({kind,dest})=>({kind,dest}))};
+  const description={role,form,draft,fields,regionWaiting,blocked:blocked.length,actions:actions.map(({kind,dest,e})=>({kind,dest,button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
-  const values=()=>nodes.map(e=>e.value);
+  const getValue=e=>e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
+  const values=()=>nodes.map(getValue);
   const valid=()=>safe()&&roleOf()===role&&!critical()&&!validation()&&same(elements,layout())&&same(attrs,fingerprint(elements));
   if(!req.token){
     const token=crypto.randomUUID();
@@ -169,7 +195,7 @@ function prStep(req) {
       !same(previous.elements,elements)||!same(previous.attrs,attrs)||!same(previous.values,values())||!valid())
     return fail('The page changed. Check the current screen and resume.');
   let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[];
-  const blankOf=(e,f)=>!e.value||profile&&f.key==='dob'&&f.slash&&e.value==='____/__/__'||
+  const blankOf=(e,f)=>!getValue(e)||profile&&f.key==='dob'&&f.slash&&e.value==='____/__/__'||
     e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
   for(const [i,f] of fields.entries()){
     const el=nodes[i],raw=req.answers[i];
@@ -179,7 +205,9 @@ function prStep(req) {
       continue;
     }
     let v=raw;
-    if(el.type==='select-one'){
+    if(el.type==='radio'){
+      if(!['Yes','No'].includes(v)){blank.push(i);continue;}
+    }else if(el.type==='select-one'){
       const opts=[...el.options].filter(o=>!o.disabled&&!o.parentElement.disabled&&o.text.trim()===v&&o.value);
       if(opts.length!==1||[...el.options].filter(o=>o.value===opts[0].value).length!==1){blank.push(i);continue;}
       v=opts[0].value;
@@ -193,7 +221,7 @@ function prStep(req) {
       if(f.slash)v=v.replaceAll('-','/');
     }else if(el.type==='month'||el.type==='date'||el.type==='number'&&!/^\d+$/.test(v)){blank.push(i);continue;}
     if(!empty){
-      if(el.value!==v)conflicts.push(i);else{matched++;verified.push(i);}
+      if(getValue(el)!==v)conflicts.push(i);else{matched++;verified.push(i);}
     }else if(!unlocked(el)||el.maxLength>=0&&v.length>el.maxLength||/[\x00-\x1f]/.test(v)){
       blank.push(i);
     }else pending.push([i,v]);
@@ -202,9 +230,20 @@ function prStep(req) {
   if(conflicts.length||blank.length||req.operation==='compare')return result();
   if(req.operation==='fill'){
     if(blocked.length)return fail('A field is unclear. Review this section manually.');
-    for(const [i,v] of pending){
+    // A dependent region menu can appear only after its country is set.
+    // Make that single change and require another scan of the new layout.
+    const batch=regionWaiting?pending.filter(([i])=>fields[i].key==='mail_country'):pending;
+    if(regionWaiting&&!batch.length)return fail('Check the disabled province menu before continuing.');
+    for(const [i,v] of batch){
       const e=nodes[i];
       if(!valid()||!unlocked(e)||!blankOf(e,fields[i]))return {...result(),interrupted:true};
+      if(e.type==='radio'){
+        const chosen=radioPairs.get(e.closest('fieldset'))[v];
+        if(!chosen||!unlocked(chosen))return {...result(),interrupted:true};
+        chosen.click();
+        if(getValue(e)!==v)return {...result(),interrupted:true};
+        verified.push(i);changed++;continue;
+      }
       const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set;
       if(!setter)return {...result(),interrupted:true};
       setter.call(e,v);
@@ -213,11 +252,12 @@ function prStep(req) {
       if(e.value!==v||!e.validity.valid){return {...result(),interrupted:true};}
       verified.push(i);changed++;
     }
+    if(regionWaiting)return {...result(),rescan:true};
     return {...result(),interrupted:!valid()};
   }
   if(req.operation!=='move')return fail('Unknown step.');
   const action=actions[req.index];
-  if(!action||!valid()||blocked.length||!unlocked(action.e)||!visible(action.e)||
+  if(!action||!valid()||regionWaiting||blocked.length||!unlocked(action.e)||!visible(action.e)||
      (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&action.kind==='save')||
      (!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some(e=>!e.validity.valid)))
     return fail('Review the next action manually.');

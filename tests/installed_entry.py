@@ -59,6 +59,8 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         assert panel.evaluate('chrome.runtime.getManifest().version')=='0.10.0'
         from invitation_flow import exercise
         case,unlock=exercise(pw,base/'invitation',0,root/'docs/Portal-Copilot.zip')
+        from pr_journey import exercise_pr
+        exercise_pr(cx,panel,base,shortcut,case,unlock)
         panel.locator('[data-action="open"]').first.click()
         panel.locator('#casefile').set_input_files(str(case))
         panel.locator('#password').fill(unlock)
@@ -179,7 +181,5 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
             page.close()
         from desk_browser import exercise_desk
         exercise_desk(cx,panel,base,shortcut)
-        from pr_journey import exercise_pr
-        exercise_pr(cx,panel,base,shortcut,case,unlock)
     finally:
         cx.close()

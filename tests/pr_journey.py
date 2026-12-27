@@ -31,6 +31,7 @@ def exercise_pr(cx,panel,base,shortcut,case,unlock):
         panel.locator('#confirmCase').wait_for()
         panel.locator('#confirmCase').check()
         assert panel.locator('[data-run=fill]').is_disabled()
+        assert 'same passport number' in panel.locator('#journey').inner_text()
         panel.locator('#journey summary').filter(has_text='open prompts').click()
         panel.locator('#edit0').select_option('No')
         click('revise')
@@ -65,6 +66,8 @@ def exercise_pr(cx,panel,base,shortcut,case,unlock):
         visits=[]
         pa,sp='Principal applicant','Spouse / partner'
         links=''.join('<li><a href="'+home+f+'">IMM '+f+'</a></li>' for f in ['0008','5406','5669','5562'])
+        if rep:
+            links=links.replace('<a href="'+home+'5406">IMM 5406</a>','<button type="button" onclick="location.href=\''+home+'5406\'">Additional Family Information (IMM 5406)</button>')
         back='<a href="'+home+'">Back to application forms</a>'
         sites={
             home:'<h1>Application forms</h1><ul>'+links+'</ul><a href="'+home+'submit">Submit</a>',
@@ -100,7 +103,9 @@ def exercise_pr(cx,panel,base,shortcut,case,unlock):
                 page.goto(home+path);page.bring_to_front();page.wait_for_timeout(300)
                 panel.locator('#confirmCase').check()
                 click(choice)
-                return finish()
+                reason=finish()
+                print('PR check',path,choice,reason,flush=True)
+                return reason
             events.clear()
             assert 'Review stops' in start('0008','compare')
             assert not events and page.url.endswith('contact')
@@ -112,7 +117,17 @@ def exercise_pr(cx,panel,base,shortcut,case,unlock):
             assert 'Protected step' in start('0008') and not events
             sites[home+'0008']=sites[home+'0008'].replace(' · Signature','').replace('8492106','2384900')
             assert 'No safe next action' in start('0008') and page.url==home+'0008' and not bad
+            from profile_entry import markup, answers
+            sites[home+'profile']=markup('applicant').split('<fieldset><legend>Residential address</legend>')[0]+'<button>Save and continue</button></form></main>'
+            reason=start('profile')
+            assert 'No safe next action' in reason,(reason,panel.locator('#prlog').inner_text())
+            expected={**answers,'dob':'1990/08/19','correspondence_lang':'fr','mail_region':'ON','mail_country':'CA'}
+            for k,v in expected.items():
+                if k!='res_same':assert page.locator('#'+k).input_value()==v,k
+            assert page.locator('#no').is_checked() and not page.title()
+            print('PASS PR run matched 14 profile controls with a dependent province menu and untouched default submit button',flush=True)
             print('PASS review has zero writes, separate save permission, mismatch, signature stop and wrong-draft link rejected',flush=True)
+        panel.once('dialog',lambda d:d.accept())
         click('close')
         assert not panel.locator('#journey').inner_text()
         page.close()

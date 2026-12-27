@@ -28,7 +28,7 @@ function setupJourney({source,reset,esc,dl}) {
     return '<div class="row">'+button('rep','Representative portal')+button('own','Applicant portal')+'</div>';
   }
   function home(){
-    return card('<h3>1 &nbsp; Open a private workspace</h3><p>Open a separate Chrome window for your own role. Sign in, open the intended English Non-Express Entry PNP draft and click the Copilot icon there. You can skip this if the draft is already open.</p>'+navigation()+
+    return card('<h3>1 &nbsp; Open your portal</h3><p>Open a separate Chrome window for your own role. Sign in, open the intended English Non-Express Entry PNP draft and click the Copilot icon there. You can skip this if the draft is already open.</p>'+navigation()+
       '<small>The new window shares your Chrome profile. It does not transfer the case. Sign-in, creation and client invitations stay with you.</small>')+
       card('<h3>2 &nbsp; Open the case once</h3><p>Choose an encrypted case or reviewed answers file without attachments. Review on this device before connecting to the portal.</p>'+
         '<label>ImmiRelay file<input id="prfile" type="file" accept=".immirelay"></label>'+password('prpass','Case passphrase')+
@@ -46,6 +46,39 @@ function setupJourney({source,reset,esc,dl}) {
     }
     if(new Set(people().map(p=>p.role)).size!==people().length)rows.push('Two people have the same role. Check your household.');
     return rows;
+  }
+  function reviewQuestions(){
+    const prompts=[];
+    const add=(p,q)=>prompts.push(p.role+' · '+q);
+    const passports=new Set(),ucis=new Set();
+    for(const p of people()){
+      const d=p.data,r=p.rows;
+      for(const [value,used,name] of [[d.passport,passports,'passport number'],[d.uci,ucis,'UCI']]){
+        const token=value?.replace(/[\s-]/g,'').toUpperCase();
+        if(!token)continue;
+        if(used.has(token))add(p,'Another household member has the same '+name+'. Check both source documents.');
+        used.add(token);
+      }
+      for(const [key,table,title] of [['travel_answer','travel','travel'],['siblings_answer','siblings','siblings'],['children_answer','children','children'],['gov_answer','gov','government roles'],['mil_answer','mil','military service'],['org_answer','org','organizations']]){
+        if(d[key]==='No'&&r[table]?.length)add(p,'You answered No for '+title+' but also supplied records. Which answer is current?');
+      }
+      for(const [i,t] of (r.travel||[]).entries()){
+        if(!t.return)add(p,'Trip '+(i+1)+' · Is the trip ongoing, or is the return date missing?');
+        if(t.departure<d.dob||t.return&&t.return<d.dob)add(p,'Trip '+(i+1)+' · Check the dates against the date of birth.');
+        if(t.departure&&t.return&&(r.travel||[]).slice(0,i).some(a=>a.departure&&a.return&&t.departure<a.return&&a.departure<t.return))
+          add(p,'Trip '+(i+1)+' overlaps another trip. Confirm dates, including any onward travel.');
+      }
+      for(const k of ['personal','addresses','education']){
+        const rows=r[k]||[];
+        if(rows.some(x=>x.from&&x.from<d.dob?.slice(0,7)))add(p,'Check '+k+' dates that start before birth.');
+        if(k==='addresses'&&rows.filter(x=>x.from&&!x.to).length>1)add(p,'Several addresses are marked current. Confirm which one is residential.');
+      }
+      if(d.passport_issue&&d.passport_issue<d.dob)add(p,'Verify the passport issue date against the date of birth.');
+      if(d.relationship_date&&d.relationship_date<d.dob)add(p,'Check the relationship date against the date of birth.');
+    }
+    if(record.partner&&record.adults.every(p=>p.data.relationship_date)&&record.adults[0].data.relationship_date!==record.adults[1].data.relationship_date)
+      prompts.push('Household · The two relationship dates differ. Check the event and supporting record for each.');
+    return prompts;
   }
   function corrections(){
     edits=[];
@@ -94,16 +127,17 @@ function setupJourney({source,reset,esc,dl}) {
     const heading='<div class="banner"><b>PR application</b><small>Non-Express Entry PNP &nbsp; / &nbsp; Preview</small></div>';
     if(!record)body=home();
     else{
-      const issues=findings();
+      const issues=findings(),questions=reviewQuestions();
       const blocked=!!(issues.length||record.demo);
       const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+issues.length+' intake checks outstanding</p>'+
         (issues.length?'<details open><summary>Questions to resolve</summary>'+list(issues)+'</details>'+(!running&&!pin?corrections():''):'<small>Core checks passed. Confirm all answers against the source documents.</small>')+
+        (questions.length?'<details open><summary>'+questions.length+' cross-checks for the reviewer</summary>'+list(questions)+'<small>Confirm possible discrepancies against the records. Correct the source and reopen if needed.</small></details>':'')+
         (dirty?'<details open><summary>Save edits before closing</summary>'+password('prnew','New passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase')+button('export','Save encrypted copy')+'</details>':''));
       const runInfo=card('<h3>'+(running?'Working on the active draft':pin?'Paused · '+esc(pin.role)+' draft':'Connect this case')+'</h3>'+
         '<div role="status" aria-live="polite" id="prstatus">'+esc(message||'Local review only. No portal access yet.')+'</div>'+
         (running?button('pause','Pause run','primary'):record.demo?'<p>Demonstration files stay offline.</p>':
           '<p>Keep the draft in front. Copilot will follow recognized links, compare the answers and stop at decisions. Review never enters values. Entry can autosave on the portal.</p>'+
-          check('confirmCase','I have authority and checked the person, program, draft and answers. This is an unsubmitted application.')+
+          check('confirmCase','I have authority and checked the person, program, draft, answers and flagged discrepancies. This is an unsubmitted application.')+
           (!blocked?check('allowSave','Also allow recognized “Save and continue” buttons in this draft.'):'')+
           '<div class="row">'+button('compare',pin?'Resume review':'Review portal','',true)+button('fill',pin?'Resume entry':'Fill & follow','primary',true)+'</div>'+
           (blocked?'<small>Resolve local findings before enabling entry.</small>':'')+
@@ -193,12 +227,15 @@ function setupJourney({source,reset,esc,dl}) {
       if(page.fields.length)note(title+' · '+r.matched+' matched, '+r.changed+' entered'+(readOnly?', '+r.empty.length+' blank':'')+'.');
     }
     const visited=new Set();
+    let expected='';
     try{
       for(let step=0;step<48;step++){
         const page=await inspect();
         pin||={id:tabId,role:page.role,draft:page.draft};
+        if(expected&&expected!==page.form)err('The portal opened a different screen. Confirm the form before resuming.');
+        expected='';
         const hub=page.form==='Application forms';
-        if(page.blocked)err(page.form+' has '+page.blocked+' unrecognized or locked controls. Complete the section manually and move to the next page.');
+        if(page.blocked)err(page.form+' has '+page.blocked+' unrecognized or locked controls. Expand the form below to see the intake answers. Complete this section and resume on the next page.');
         const mark=[page.url,page.form,JSON.stringify(page.fields)].join('|');
         if(!hub&&visited.has(mark))err('Already checked this screen. Review it before continuing.');
         visited.add(mark);
@@ -206,6 +243,17 @@ function setupJourney({source,reset,esc,dl}) {
         if(!hub){
           const result=await inspect({...packet(page),operation:readOnly?'compare':'fill'},page.doc);
           recordResult(page,result,!readOnly);
+          if(result.rescan){
+            await pauseFor(450);
+            const after=await inspect({},page.doc);
+            const country=after.fields.findIndex(f=>f.key==='mail_country');
+            if(after.url!==page.url||after.form!==page.form||country<0||after.blocked||after.regionWaiting||
+               !after.fields.some(f=>f.key==='mail_region'))err('The province list changed. Review the mailing address.');
+            const check=await inspect({...packet(after),operation:'compare'},after.doc);
+            if(!check.verified.includes(country))err('Country selection was not confirmed. Check the address.');
+            note('Mailing country checked. Reading the new province menu…');
+            continue;
+          }
           await pauseFor(420);
           const proof=await inspect({},page.doc);
           if(proof.url!==page.url||proof.form!==page.form||proof.blocked||JSON.stringify(proof.fields)!==JSON.stringify(page.fields))
@@ -223,7 +271,10 @@ function setupJourney({source,reset,esc,dl}) {
         let action;
         if(hub){
           const next=['Your profile',...forms].find(d=>!seen.has(d)&&options.some(a=>a.dest===d));
-          if(!next)err('Reached the end of the recognized form links. Check all unchecked answers and any unvisited forms below.');
+          if(!next){
+            const left=forms.filter(f=>!seen.has(f));
+            err('Reached the end of the recognized form links. '+(left.length?'Not visited · '+left.join(', ')+'. ':'')+'Check all remaining answers below.');
+          }
           const matches=options.filter(a=>a.dest===next);
           if(matches.length!==1)err('More than one link for '+next+'. Choose the intended person and resume.');
           action=matches[0];
@@ -233,11 +284,12 @@ function setupJourney({source,reset,esc,dl}) {
           action=forward[0]||options[0];
           if(!action)err('No safe next action. Check remaining answers and move to the next form manually.');
         }
+        if(readOnly&&action.button)err('Review stops before buttons. Open the next page manually and resume.');
         if(action.kind==='save'&&!permit)err('Save requires your approval. Review the page and save it yourself or grant permission on resume.');
-        if(readOnly&&!['link','form','back'].includes(action.kind))err('Review stops before buttons. Open the next page manually and resume.');
         note('Opening '+(action.dest||({back:'application forms',save:'the next saved section',next:'the next section',link:'the next page'})[action.kind])+'…');
         await pauseFor(240);
         const move=await inspect({...packet(fresh),operation:'move',readOnly,allowSave:!!permit,index:options.indexOf(action)},page.doc);
+        expected=action.dest||(action.kind==='back'?'Application forms':'');
         if(!move.moved)err('The page changed. Check before continuing.');
         let advanced=false;
         for(let n=0;n<24;n++){

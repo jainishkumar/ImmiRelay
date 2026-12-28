@@ -162,13 +162,22 @@ function prFamilyAnswer(record,member,key,form){
     const values={from_month:x.from,to_month:x.to,institution:x.institution,city_country:trim(x.city_country)||city,credential_type:x.credential_type||(b?'Bachelor’s degree':m?'Master’s degree':''),field_of_study:x.field_of_study||(b?trim(b[1]):m?trim(m[1]):'')};
     return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
   }
-  if(form==='IMM 5669'&&key==='org_answer')return {section:'Organization membership',label:'Any memberships?',value:trim(d.org_answer),key};
-  const history=key.match(/^(personal|org)\.(\d+)\.(from_month|to_month|activity|city_country|status|organization|name|organization_type|role)$/);
+  if(form==='IMM 5669'&&['org_answer','gov_answer','mil_answer'].includes(key))return {section:'Schedule A · history',label:key.replaceAll('_',' '),value:trim(d[key]),key};
+  const history=key.match(/^(personal|org|gov|mil|addresses)\.(\d+)\.([a-z_]+)$/);
   if(form==='IMM 5669'&&history){
     const [,table,i,col]=history,x=(rows[table]||[])[Number(i)]||{};
     const city=cityCountry(x.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(x.location))?trim(x.location):'');
-    const values={from_month:x.from,to_month:x.to,activity:x.activity,city_country:x.city_country||city,status:x.status,organization:x.organization,name:x.organization_name,organization_type:x.organization_type,role:x.role};
-    return {section:table==='personal'?'Personal history':'Organization membership',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
+    const values={from_month:x.from,to_month:x.to,activity:x.activity,city_country:x.city_country||city,status:x.status,organization:x.organization,name:x.organization_name,organization_type:x.organization_type,role:x.role,jurisdiction:x.jurisdiction,department_name:x.department_name,country:x.country,branch:x.branch,rank:x.rank,reason_end:x.reason_end,combat_details:x.combat_details};
+    if(table==='addresses'){
+      // Only split the explicit conventional five-part format. A street or
+      // locality containing additional commas is not silently reassigned.
+      const a=trim(x.address).split(',').map(trim);
+      const ca=a.length===5&&a[4]==='Canada'&&/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$/.test(a[2])&&/^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i.test(a[3])&&a.every(Boolean);
+      const india=a.length===5&&a[4]==='India'&&/^(?:Gujarat|Maharashtra|Punjab|Delhi|Haryana|Rajasthan|Madhya Pradesh|Uttar Pradesh|Tamil Nadu|Karnataka|Kerala|Andhra Pradesh|Telangana|West Bengal|Bihar|Odisha)$/i.test(a[2])&&/^\d{6}$/.test(a[3])&&a.every(Boolean);
+      const parts=ca||india?a:[];
+      Object.assign(values,{street:x.street||parts[0],city:x.city||parts[1],region:x.region||parts[2],postal:x.postal||parts[3],country:x.country||parts[4]});
+    }
+    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
   }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
   if(form==='IMM 5669'&&schedule){
@@ -214,7 +223,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(derived&&(f.key!=='citizenship'||raw?.value))return derived;
     }
     const member=roster.find(p=>p.role===f.person);
-    return member&&prFamilyAnswer(record,member,f.key,formFor(page,f))||raw;
+    const adapted=member&&prFamilyAnswer(record,member,f.key,formFor(page,f));
+    if(f.currentAddressEnd&&adapted&&!adapted.value&&member?.rows?.addresses?.[0]?.from&&!member.rows.addresses[0].to){
+      const now=new Date();return {...adapted,value:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')};
+    }
+    return adapted||raw;
   };
   const checking=()=>review||plan.phase==='recheck';
   let tabId=pin?.id;
@@ -230,7 +243,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length}))};
+    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length,govAnswer:p.data.gov_answer||'',govRows:(p.rows.gov||[]).length,milAnswer:p.data.mil_answer||'',milRows:(p.rows.mil||[]).length}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');

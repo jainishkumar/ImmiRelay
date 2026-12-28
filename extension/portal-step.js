@@ -873,9 +873,11 @@ function prStep(req) {
       }
       const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set;
       if(!setter)return {...result(),interrupted:true};
+      if(!focusField(e))return {...result(),interrupted:true};
       setter.call(e,v);
       e.dispatchEvent(new Event('input',{bubbles:true}));
       e.dispatchEvent(new Event('change',{bubbles:true}));
+      finishField(e);
       if(!sameAnswer(i,e.value,v)){return {...result(),interrupted:true,rejected:i,rejection:'readback'};}
       if(invalidField(e)){return {...result(),interrupted:true,rejected:i,rejection:'validation'};}
       if(e.value!==v)adapted.push(i);

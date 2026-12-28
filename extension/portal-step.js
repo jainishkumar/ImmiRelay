@@ -132,7 +132,7 @@ function prStep(req) {
   const appPassport=principalSection(5,'Passport')||depHead('Passport Details');
   const appNational=principalSection(6,'National identity document')||depHead('National Identity Document');
   const appEducation=principalSection(7,'Education/occupation detail')||depHead('Education/occupation details');
-  const languageSignature=all('fieldset > legend',area).some(h=>title(h)==='Native language/mother tongue')&&all('fieldset > legend',area).some(h=>title(h)==='Are you able to communicate in English and/or French?')&&all('fieldset',area).some(f=>norm(f.innerText.split('\n')[0])==='Have you taken a test from a designated testing agency to assess your English or French skills?');
+  const languageSignature=all('fieldset > legend',area).some(h=>title(h)==='Native language/mother tongue')&&all('fieldset > legend',area).some(h=>title(h)==='Are you able to communicate in English and/or French?')&&all('fieldset',area).some(f=>norm(f.innerText.trim().split('\n')[0])==='Have you taken a test from a designated testing agency to assess your English or French skills?');
   const appLanguage=principalSection(8,'Language detail')||depHead('Language Details')||!!verifiedForm&&form==='IMM 0008'&&languageSignature&&(depEditor||/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page[1-9]\d?$/i.test(location.pathname));
   const depRoster=principalSection(9,'Dependants');
   let depAllComplete=false,depOwner='';
@@ -494,7 +494,7 @@ function prStep(req) {
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
     const declaredLimit=label.match(/maximum (\d{1,4}) characters/i);
-    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):key==='last_entry_place'?30:0;
+    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:0;
     fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))});
     nodes.push(el);
   }
@@ -707,6 +707,14 @@ function prStep(req) {
       }
       if(f.slash){v=v.replaceAll('-','/');adapted.push(i);}
     }else if(el.type==='month'||el.type==='date'||el.type==='number'&&!/^\d+$/.test(v)){blank.push(i);continue;}
+    // The live trip duration field has an Angular-only 16-character limit.
+    // Its source wording can be shortened only by replacing an explicit
+    // approximation marker with its common equivalent, preserving all digits
+    // and units. No generic substring truncation.
+    if(travelOwner&&/\.duration$/.test(f.key)&&f.limit&&v.length>f.limit){
+      const short=v.replace(/^approximately\s+/i,'approx. ');
+      if(short.length<=f.limit&&short!==v){v=short;adapted.push(i);}
+    }
     // Explicit, reversible equivalents for an observed 30-character portal
     // constraint. No freeform truncation or guessed abbreviations.
     if(f.key==='last_entry_place'&&v.length>30){

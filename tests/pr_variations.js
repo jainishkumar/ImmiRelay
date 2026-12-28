@@ -17,6 +17,15 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  person.data.education_level='Some education, uncertain level';assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'');
  person.data.education_level='Master’s Degree';assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'Master’s Degree');
  person.data.education_level='None';assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'None');
+ person.data.residence_status='Canada/ Worker';person.data.address='123 Example Street, Hamilton, ON, A1A 1A1';
+ assert.equal(prFamilyAnswer(record,person,'family_self_address','IMM 5406').value,'Hamilton, Canada');
+ person.rows.education=[{from:'2019-09',to:'2023-06',institution:'Example University',location:'Hamilton, ON, Canada',credential:'Bachelor of Biology'}];
+ assert.equal(prFamilyAnswer(record,person,'education.0.credential_type','IMM 5669').value,'Bachelor’s degree');
+ assert.equal(prFamilyAnswer(record,person,'education.0.field_of_study','IMM 5669').value,'Biology');
+ person.rows.education[0].credential='80%/ Example Program';assert.equal(prFamilyAnswer(record,person,'education.0.credential_type','IMM 5669').value,'');
+ Object.assign(person.rows.education[0],{credential_type:'College certificate',field_of_study:'Example Program',city_country:'Hamilton, Canada'});
+ assert.equal(prFamilyAnswer(record,person,'education.0.credential_type','IMM 5669').value,'College certificate');
+ console.log('PASS exact city/country recovery and structured education; no diploma invented from grades or program names');
  console.log('PASS verified education levels, total-year agreement, and no guess on conflicting or ambiguous credentials');
  person.data.national_id_expiry='No expiry shown';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'');
  person.data.national_id_portal_no_expiry='3000-01-01';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'3000-01-01');

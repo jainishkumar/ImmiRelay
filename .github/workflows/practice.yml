@@ -1,0 +1,33 @@
+name: Offline four-form practice
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'practice/**'
+      - '.github/workflows/practice.yml'
+      - 'web/app.js'
+      - 'docs/ImmiRelay.zip'
+permissions:
+  contents: read
+jobs:
+  offline:
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run encrypted examples with networking disabled in the browser
+        run: |
+          pip install playwright==1.56.0
+          playwright install chromium --only-shell
+          python -u practice/check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-sample-screens
+          path: practice-checks/*.png
+          retention-days: 2

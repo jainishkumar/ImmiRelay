@@ -3,7 +3,8 @@
 globalThis.createOffice = function({esc, dl, show, render, loadReturn, context}) {
   const $=s=>document.querySelector(s);
   const home='https://jainishkumar.github.io/ImmiRelay/';
-  const templateName='intake-v0.8.2.html';
+  const templateName='intake-v0.12.4-dev.html';
+  const hostedTemplate='intake-v0.8.2.html'; // Existing public release; candidate is not published.
   let firm, pending, epoch=0, screen='open', link='', offline='', destination='', busy=false;
   const btn=(a,label,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-office="'+a+'">'+label+'</button>';
   const inp=(key,title,type='text',attrs='')=>'<div class="field"><label for="'+key+'">'+title+'</label><input autocomplete="off" type="'+type+'" id="'+key+'" '+attrs+'></div>';
@@ -43,7 +44,7 @@ globalThis.createOffice = function({esc, dl, show, render, loadReturn, context})
       '<div class="card"><div class="eyebrow">Receive a file</div><h2>Import client intake</h2><p>Use the encrypted return sent by your client. Confirm who sent it before relying on the answers. Import replaces the open case.</p>'+
       '<div class="returnRow">'+inp('clientFile','Encrypted intake (.immirelay)','file','accept=".immirelay"')+btn('import','Decrypt & review',true)+'</div><div role="status" id="importNote"></div></div>'+
       '<div class="card"><div class="eyebrow">Start a case</div><h2>Choose where your client fills the intake</h2><div class="grid deliveryModes">'+
-      ['ImmiRelay hosted','Firm website','Fully offline'].map((label,i)=>'<label class="mode"><input type="radio" name="delivery" value="'+i+'" '+(i===0?'checked':'')+'> '+label+'<small>'+['Send a direct link. Use test data on the public preview.','Serve the unmodified file at your own HTTPS address.','Give the client a self-contained HTML file.'][i]+'</small></label>').join('')+
+      ['ImmiRelay hosted','Firm website','Fully offline'].map((label,i)=>'<label class="mode"><input type="radio" name="delivery" value="'+i+'" '+(i===0?'checked':'')+'> '+label+'<small>'+['Use existing public preview (older intake). Use test data only.','Serve the unmodified file at your own HTTPS address.','Give the client a self-contained HTML file.'][i]+'</small></label>').join('')+
       '</div><div id="customHost" hidden><p>Publish this file on an isolated site without added scripts, analytics or redirects. Use a Content-Security-Policy header with frame-ancestors set to none.</p>'+btn('template','Download client page')+
       inp('hostPath','Exact HTTPS address, including the filename','url','placeholder="https://intake.example.org/'+templateName+'"')+
       '</div><h3>Additional firm requests</h3><p class="mini">Optional. These are labelled separately for the principal applicant. Medical records apply to each person.</p>'+
@@ -136,7 +137,7 @@ globalThis.createOffice = function({esc, dl, show, render, loadReturn, context})
       if(a==='generate'){
         discardLink();
         const option=$('input[name=delivery]:checked').value;
-        const dest=option==='0'?home+templateName:option==='1'?$('#hostPath').value.trim():'offline';
+        const dest=option==='0'?home+hostedTemplate:option==='1'?$('#hostPath').value.trim():'offline';
         if(option==='1' && (!dest.startsWith('https://') || dest.length>512))throw Error('Enter the complete HTTPS address of the hosted page.');
         const requests=Array.from(document.querySelectorAll('input[name=request]:checked'),x=>x.value);
         const token=await FirmKeys.invite(firm,dest,requests);

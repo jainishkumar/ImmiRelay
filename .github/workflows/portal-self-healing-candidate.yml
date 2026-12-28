@@ -6,6 +6,9 @@ on:
     paths:
       - 'extension/portal-step.js'
       - 'tests/portal_self_healing.py'
+      - 'tests/pr_setup_candidate.py'
+      - 'extension/pr-setup.js'
+      - 'extension/journey.js'
       - '.github/workflows/portal-self-healing-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -25,4 +28,7 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install chromium --no-shell
           node --check extension/portal-step.js
+          node --check extension/pr-setup.js
+          node --check extension/journey.js
           python tests/portal_self_healing.py
+          python tests/pr_setup_candidate.py

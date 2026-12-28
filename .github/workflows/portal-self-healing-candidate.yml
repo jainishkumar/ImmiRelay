@@ -1,0 +1,28 @@
+name: Portal adapter candidate regression
+on:
+  push:
+    branches:
+      - dev/live-portal-self-healing
+    paths:
+      - 'extension/portal-step.js'
+      - 'tests/portal_self_healing.py'
+      - '.github/workflows/portal-self-healing-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install chromium --no-shell
+          node --check extension/portal-step.js
+          python tests/portal_self_healing.py

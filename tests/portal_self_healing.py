@@ -147,6 +147,58 @@ def run():
         res=step(packet(step(),a));assert res['rescan'],res
         scan=step();res=step(packet(scan,a));assert res['blank'] and res['changed']==0,res
         print('PASS incompatible city/province combination is not guessed');checks+=1
+        # Live IMM 0008 contact structure: Angular renders the form heading
+        # before controls, and a verified "Alternate Telephone Number" group
+        # used to be mistaken for a different person.
+        cpath='/en/application/case/'+DRAFT+'/imm0008/page4'
+        chead='Generic application form for Canada (IMM 0008)'
+        open_fixture(form(chead,'<h2>Contact information</h2>'),cpath)
+        assert 'still loading' in step().get('error','')
+        print('PASS heading-only contact page requests bounded read-only recovery, not manual entry');checks+=1
+        def radio_pair(name,id1,id2,labels=('Yes','No'),checked='',disabled=False):
+            return ''.join(f'<input type="radio" name="{name}" id="{i}" '+('checked ' if i==checked else '')+('disabled ' if disabled else '')+f'><label for="{i}">{escape(l)}</label>' for i,l in zip((id1,id2),labels))
+        def dropdown(id,label,options,selected='',disabled=False):
+            return f'<label for="{id}">{label}</label><select id="{id}" '+('disabled' if disabled else '')+'>'+''.join(f'<option value="{v}" '+('selected' if v==selected else '')+f'>{escape(l)}</option>' for v,l in options)+'</select>'
+        def locked(id,label,value=''):
+            return field(id,label).replace('type="text"',f'type="text" disabled value="{escape(value)}"')
+        def phone_fields(prefix,radio_name,r1,r2,legend,typ=True):
+            return '<fieldset><legend class="visually-hidden">'+legend+'</legend><div><span>'+legend+'</span>'+radio_pair(radio_name,r1,r2,('Canada/US','Other'))+'</div>'+(
+            dropdown(prefix+'Type','Type',[('','Select'),('C','Cellular'),('B','Business')]) if typ else '')+field(prefix+'CountryCode','Country Code')+field(prefix+'Number','No.')+field(prefix+'Extension','Ext.')+'<button type="submit">Clear section</button></fieldset>'
+        contact=form(chead,'<h2>Contact information</h2>'+group('Current Mailing Address',
+            locked('mailingPOBox','P.O. Box')+locked('MailingAptUnit','Apt./Unit','20')+locked('MailingStreetNum','Street no.','500')+
+            locked('MailingStreetName','Street Name','Example Road')+locked('MailingCityTown','City/Town','Hamilton')+
+            dropdown('MailingCountry','Country',[('','Select'),('CA','Canada')],'CA',True)+
+            dropdown('MailingProvinceState','Province/State',[('','Select'),('ON','ON')],'ON',True)+locked('MailingPostalCode','Postal Code','A1A 1A1')+locked('MailingDistrict','District'))+
+            '<fieldset><div><span>Residential address same as mailing address?</span>'+radio_pair('radio-same-address','yes','no',checked='yes',disabled=True)+'</div></fieldset>'+
+            phone_fields('Primary','primaryPhone','primaryNA','primaryOther','Primary Telephone Number')+
+            phone_fields('Alternate','altPhone','altNA','altOther','Alternate Telephone Number')+
+            phone_fields('Fax','faxNum','faxNA','faxOther','Fax Number',False)+
+            '<fieldset><div><span>Do you want us to contact you using the email address used for this account?</span>'+radio_pair('emailContact','contactYes','contactNo')+'</div></fieldset>'+
+            '<div id="emailPlaceholder"></div><button id="saveContact" disabled>Save and continue</button><button type="submit">Submit application</button>'+
+            '<script>document.getElementById("primaryNA").addEventListener("change",()=>{const e=document.getElementById("PrimaryCountryCode");e.value="1";e.disabled=true;});document.getElementById("contactNo").addEventListener("change",()=>{document.getElementById("emailPlaceholder").innerHTML=\'<fieldset><legend>If not, please provide the email address we can use to contact you.</legend><label for="Email">Email</label><input id="Email" type="email"></fieldset>\';document.getElementById("Email").addEventListener("input",()=>{document.getElementById("saveContact").disabled=false;});});</script>')
+        contact_answers={'mail_box':'','mail_unit':'20','mail_no':'500','mail_street':'Example Road','mail_city':'Hamilton','mail_country':'Canada','mail_region':'Ontario','mail_postal':'A1A 1A1','mail_district':'','res_same':'Yes','phone_region':'Canada/US','phone_type':'Cellular','phone_country_code':'1','phone_local_number':'5551234567','phone_extension':'','alternate_region':'','alternate_type':'','alternate_country_code':'','alternate_number':'','alternate_extension':'','fax_region':'','fax_country_code':'','fax_number':'','fax_extension':'','email_contact_answer':'No','email':'qa@example.invalid'}
+        answers={'Principal applicant|'+k:v for k,v in contact_answers.items()}
+        open_fixture(contact,cpath)
+        sc=step();assert sc['blocked']==0 and len(sc['fields'])==25,sc
+        for attempt in range(6):
+            sc=step()
+            res=step(packet(sc,answers))
+            assert not res.get('interrupted') and not res['blank'] and not res['conflicts'],res
+            if not res.get('layoutChanged'):break
+        else:raise AssertionError('Contact conditional fields did not settle')
+        sc=step();assert sc['blocked']==0 and len(sc['fields'])==26,sc
+        proof=step(packet(sc,answers,'compare'));assert proof['matched']==14 and not proof['conflicts'] and not proof['blank'],proof
+        assert page.locator('#PrimaryCountryCode').input_value()=='1' and page.locator('#PrimaryCountryCode').is_disabled()
+        assert page.locator('#Email').input_value()=='qa@example.invalid'
+        assert page.locator('#AlternateNumber').input_value()=='' and page.locator('#FaxNumber').input_value()==''
+        assert len(sc['actions'])==1 and sc['actions'][0]['kind']=='save',sc
+        print('PASS exact contact structure, inherited mailing data, optional alternate/fax, country-code and email redraw, read-back; no submit action');checks+=1
+        # Unknown controls may not be treated as alternate/optional just
+        # because they are on the verified contact route.
+        open_fixture(contact.replace('</main>',field('unknownContact','Additional personal declaration code')+'</main>'),cpath)
+        sc=step();assert sc['blocked']>0,sc
+        res=step(packet(sc,answers));assert res.get('error') and page.locator('#PrimaryNumber').input_value()==''
+        print('PASS unrecognized extra contact field stops; known fields untouched');checks+=1
         # Coded country names and a real field length limit.
         passport=form('Generic application form for Canada (IMM 0008)',
             '<h2>Passport</h2><label for="passportNumber">Passport/Travel document number</label><input id="passportNumber" maxlength="9">'+

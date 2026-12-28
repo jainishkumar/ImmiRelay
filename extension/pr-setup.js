@@ -217,15 +217,20 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
     return {...out.result,doc:out.documentId};
   }
   let last='',same=0;
-  for(let i=0;i<100;i++){
+  for(let i=0;i<180;i++){
     const tab=await active();
     // Creation must transition directly from the one clicked setup page into its new profile.
     if(setup.createClicked&&!setup.draft){
       const m=new URL(tab.url).pathname.match(/^\/en\/application\/profile\/(\d+)$/);
       if(m){setup.draft=m[1];pin={id:tab.id,role:'applicant',draft:m[1]};bind(pin);}
-      else {if(++same>24)throw Error('Creation did not reach a new profile. Check the dashboard; do not create another draft.');await wait(350);continue;}
+      else {if(++same>100)throw Error('Creation did not reach a new profile. Check the dashboard; do not create another draft.');await wait(350);continue;}
     }
-    const scanned=await send();
+    let scanned;
+    try{scanned=await send();}
+    catch(e){
+      if(!/frame.*(?:removed|detached)|no document|document changed/i.test(e.message)||same++>=30)throw e;
+      await wait(400);continue; // Read-only observation can be retried.
+    }
     if(scanned.done)return pin;
     if(scanned.error){
       if(/loading|Wait for the province|selector|unavailable/i.test(scanned.error)&&same++<20){await wait(400);continue;}
@@ -237,7 +242,14 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
     note('Setup · '+scanned.action+'…');
     const creating=scanned.action==='create PNP draft';
     if(creating)setup.createClicked=true; // A lost response is still an attempted creation.
-    const result=await send(scanned.token,scanned.doc,creating);
+    let result;
+    last=scanned.action;
+    try{result=await send(scanned.token,scanned.doc,creating);}
+    catch(e){
+      if(!/frame.*(?:removed|detached)|no document|document changed|page still loading/i.test(e.message))throw e;
+      note('Self-healing · waiting for the portal transition after the last action. No click is repeated.');
+      await wait(500);continue;
+    }
     if(result.error)throw Error(result.error);
     if(result.acted!==scanned.action)throw Error('Setup action was not confirmed.');
     last=scanned.action;

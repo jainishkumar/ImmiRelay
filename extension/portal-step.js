@@ -12,12 +12,18 @@ function prStep(req) {
       !/^\/en\/(?:rep\/)?applications?\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\/?$/i.test(u.pathname))return;
     // Live 5406/5669 person pages use precisely these opaque identifiers.
     if(u.search){
-      if(!/^\/en\/(?:rep\/)?application\/case\/\d+\/imm(?:5406|5669)$/i.test(u.pathname))return;
       const params=[...u.searchParams];
-      if(params.length!==3||new Set(params.map(([k])=>k)).size!==3||
-        !/^page[1-9]\d?$/i.test(u.searchParams.get('pageId')||'')||
-        !/^\d{1,20}$/.test(u.searchParams.get('documentId')||'')||
-        !/^[a-f0-9]{24}$/i.test(u.searchParams.get('formId')||''))return;
+      if(!/^page[1-9]\d?$/i.test(u.searchParams.get('pageId')||''))return;
+      // The observed IMM 5562 travel pages have pageId only. Roster pages
+      // for IMM 5406/5669 must retain all three opaque identifiers.
+      if(/^\/en\/(?:rep\/)?application\/case\/\d+\/imm5562$/i.test(u.pathname)){
+        if(params.length!==1||params[0][0]!=='pageId')return;
+      }else{
+        if(!/^\/en\/(?:rep\/)?application\/case\/\d+\/imm(?:5406|5669)$/i.test(u.pathname)||
+          params.length!==3||new Set(params.map(([k])=>k)).size!==3||
+          !/^\d{1,20}$/.test(u.searchParams.get('documentId')||'')||
+          !/^[a-f0-9]{24}$/i.test(u.searchParams.get('formId')||''))return;
+      }
     }
     const path=u.pathname.replace(/^\/en\/(?:rep\/)?applications?\//,'').replace(/\/$/,'');
     if(/(?:^|[-_/])(?:new|start|dashboard|login|logout|register|invite|create|withdraw|delete|review|attest|payment|pay|checkout|fee|sign|signature|declaration|submit|submission|submitted|consent|upload|documents|transmit|finalize|confirmation|complete|client)(?:$|[-_/])/i.test(path))return;
@@ -241,7 +247,11 @@ function prStep(req) {
   if(regionWaiting&&!fields.some(f=>f.key==='mail_country'))return fail('Select the mailing country manually and check the province.');
   if(!hub&&!intro&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
   const actions=[];
-  for(const e of all('a[href],button[type=button]',area)){
+  // On the observed IRCC digital form, Save and continue is a submit-type
+  // HTML button. Admit only that exact control, in a route-verified digital
+  // form, never a hub, declaration, or final application submit control.
+  for(const e of all('a[href],button[type=button],button[type=submit]',area)){
+    if(e.type==='submit'&&(!verifiedForm||hub||title(e)!=='Save and continue'))continue;
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
     const anchor=e.tagName==='A';
     if(anchor&&(route(e.href)!==draft||e.href===here))continue;
@@ -290,7 +300,8 @@ function prStep(req) {
           if(owner&&fields.some(f=>f.person===owner&&(f.key.startsWith(table+'.')||f.family===table)))kind='add';
         }
       }
-      if(anchor&&/^(?:back to application(?: forms)?|return to application(?: forms)?|application forms)$/i.test(t))kind='back';
+      if(anchor&&(/^(?:back to application(?: forms)?|return to application(?: forms)?|application forms)$/i.test(t)||
+        verifiedForm&&t==='Go back'&&/^\/en\/(?:rep\/)?application\/case\/\d+$/.test(new URL(e.href).pathname)&&!new URL(e.href).search))kind='back';
       if(/^(?:next|next page|continue|next section)$/i.test(t))kind=anchor?'link':'next';
       if(!anchor&&/^save and (?:continue|next)$/i.test(t))kind='save';
     }

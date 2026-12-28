@@ -390,6 +390,20 @@ def run():
         res=step({**fam_scope,**packet(step(fam_scope),ed2)});assert res['changed']==7,res
         assert page.locator('#from0').input_value()=='2019/09'
         print('PASS exact Schedule A education controls, wrong portal month placeholder and no inferred credential');checks+=1
+        # Live field limit is Angular-only. A name/location split is exact;
+        # unrelated existing values are never overwritten.
+        long=dict(ed2);long['Spouse / partner|education.0.institution']='Example College, Hamilton, ON, Canada'
+        open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
+        res=step({**fam_scope,**packet(sc,long)});assert res['changed']==7,res
+        assert page.locator('#nameOfInstitution0').input_value()=='Example College'
+        # Recover an exact old value entered by the previous build.
+        page.locator('#nameOfInstitution0').fill(long['Spouse / partner|education.0.institution'])
+        res=step({**fam_scope,**packet(step(fam_scope),long)});assert res['changed']==1,res
+        assert page.locator('#nameOfInstitution0').input_value()=='Example College'
+        page.locator('#nameOfInstitution0').fill('Different College')
+        res=step({**fam_scope,**packet(step(fam_scope),long)});assert res['conflicts'] and not res['changed'],res
+        print('PASS 24-character institution constraint, exact prior-value repair and unrelated conflict preservation');checks+=1
+
         dh=form('Schedule A (Background/Declaration)','<h2>Section D: Personal history</h2>'+group('Personal history 1',field('from0','From (YYYY/MM)')+field('to0','To (YYYY/MM)')+field('activity0','Activity')+field('cityAndCountry0','City/town and country/territory')+field('status0','Status in country or territory')+field('nameOfEmployerOrSchool0','Name of company, employer, school, facility (as applicable)'))+'<button type="button">Add another</button><button type="submit">Save and continue</button>')
         dp=spath.replace('page3','page5')
         open_fixture(dh,dp);sc=step(fam_scope);assert sc.get('blocked')==0 and len(sc['fields'])==6,sc

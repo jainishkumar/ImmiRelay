@@ -11,7 +11,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     def page():
         q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.on('dialog',lambda d:d.accept());return q
     office=page()
-    office.goto((out/'ImmiRelay-v0.12.11-dev.html').as_uri())
+    office.goto((out/'ImmiRelay-v0.13.0-dev.html').as_uri())
     office.locator('[data-action="office"]').first.click()
     office.locator('[data-office="new"]').click()
     office.locator('#firmName').fill('Synthetic Test Firm')
@@ -25,6 +25,10 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     office.locator('#keyFile').set_input_files(key)
     office.locator('#master').fill(pw_text);office.locator('#stored').check()
     office.locator('[data-office="unlock"]').click()
+    office.locator('#caseLabel').wait_for(timeout=30000)
+    office.locator('#caseLabel').fill('Synthetic case')
+    office.locator('#caseProgram').select_option('pnp')
+    office.locator('[data-office="caseNew"]').click()
     office.locator('[data-office="generate"]').wait_for(timeout=30000)
     office.locator('input[name="delivery"][value="2"]').check()
     office.locator('[data-office="generate"]').click()
@@ -38,6 +42,29 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     client.locator('[data-action="applysetup"]').click()
     client.locator('[data-bind="person"][data-key="given"]').fill('Synthetic')
     client.locator('[data-bind="person"][data-key="surname"]').fill('Client')
+    # Build a complete fictional draft using the same local encryption
+    # format, then exercise the actual client Resume and Return UI.
+    raw=client.evaluate("""async () => {
+      const token=document.querySelector('meta[name=ir-invite]').content;
+      const f=await Relay.readInvitation(token,'offline');
+      const c=IR.empty();c.id=f.caseRef;c.label='Draft '+f.code;
+      c.collection={conditions:{},requests:[...f.requests],status:{}};
+      const a=c.adults[0],d=a.data;
+      Object.assign(d,{surname:'Example',given:'Jordan',dob:'1990-01-02',birthplace:'Ottawa, Canada',citizenship:'Canada',marital:'Single',passport:'FAKE1234',passport_country:'Canada',passport_expiry:'2030-01-01',address:'123 Fictional Road, Ottawa, ON, A1A 1A1, Canada',residence_status:'Canada / Citizen',occupation:'Analyst',mother_tongue:'English',languages:'English',national_id:'No',siblings_answer:'No',children_answer:'No',travel_answer:'No',org_answer:'No',gov_answer:'No',mil_answer:'No'});
+      for(let i=1;i<=13;i++)d['q'+i]='No';
+      const from=IR.historyStart(d.dob);
+      a.rows={parents:[{relationship:'Father',name:'Example Father'},{relationship:'Mother',name:'Example Mother',maiden:'Example'}],personal:[{from,to:'',activity:'Analyst',location:'Ottawa, Canada',status:'Citizen',organization:'Example'}],addresses:[{from,to:'',address:d.address}],education:[{from:'2008-09',to:'2012-04',institution:'Example College',location:'Ottawa, Canada',credential:'Bachelor of Arts',credential_type:'Bachelor’s degree',field_of_study:'Arts',city_country:'Ottawa, Canada'}]};
+      if(IR.issues(c).items.length)throw Error(JSON.stringify(IR.issues(c).items));
+      return await IR.seal(c,'Synthetic-Draft-123');
+    }""")
+    draft=Path(tmp)/'example.immidraft';draft.write_text(raw)
+    client.locator('[data-client="resume"]').click()
+    client.locator('#savedDraft').set_input_files(draft)
+    client.locator('#draftPassword').fill('Synthetic-Draft-123')
+    client.locator('[data-client="read"]').click()
+    client.locator('#marital').wait_for(timeout=30000)
+    assert client.locator('#marital').input_value()=='Single'
+    client.locator('[data-action="applysetup"]').click()
     client.locator('nav [data-action="documents"]').click()
     client.locator('#sendConsent').check();client.locator('[data-client="finish"]').click()
     client.locator('[data-client="download"]').wait_for(timeout=30000)
@@ -45,8 +72,12 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     file=Path(tmp)/'synthetic.immirelay';d.value.save_as(file)
     assert 'Synthetic' not in file.read_text()
     office.locator('#clientFile').set_input_files(file);office.locator('[data-office="import"]').click()
-    office.locator('[data-action="copilotExport"]').wait_for(timeout=30000)
-    with office.expect_download() as d: office.locator('[data-action="copilotExport"]').click()
+    office.locator('#approveCheck').wait_for(timeout=30000)
+    assert office.locator('#approveCheck').is_enabled()
+    office.locator('#approveCheck').check()
+    office.locator('[data-office="approve"]').click()
+    office.locator('[data-office="export"]').wait_for(timeout=30000)
+    with office.expect_download() as d: office.locator('[data-office="export"]').click()
     copy=Path(tmp)/'synthetic-copilot.immirelay';d.value.save_as(copy)
     password=office.locator('#panelSecret').inner_text()
     assert 'Synthetic' not in copy.read_text()
@@ -57,7 +88,16 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     side.locator('#prfile').set_input_files(copy);side.locator('#prpass').fill(password)
     side.locator('[data-run="open"]').click()
     side.locator('#confirmCase').wait_for(timeout=30000)
-    assert '4 in this case' in side.locator('#journey').inner_text()
+    assert 'Jordan' in side.locator('#journey').inner_text()
+    office.locator('[data-action="office"]').first.click()
+    with office.expect_download() as d: office.locator('[data-office="vaultSave"]').click()
+    vault=Path(tmp)/'case.immivault';d.value.save_as(vault);assert 'Synthetic case' not in vault.read_text()
+    office.locator('[data-office="lock"]').click()
+    office.locator('#keyFile').set_input_files(key);office.locator('#master').fill(pw_text)
+    office.locator('[data-office="unlock"]').click()
+    office.locator('#vaultFile').set_input_files(vault)
+    office.locator('[data-office="vaultOpen"]').click()
+    office.get_by_text('Synthetic case',exact=True).wait_for(timeout=30000)
     assert not errors,errors
     print('PASS offline browser journey: firm setup, signed invitation, family intake, checklist, encrypted return, office review and Copilot import')
     ctx.close();browser.close()

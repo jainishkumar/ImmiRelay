@@ -358,13 +358,13 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     }
     if(page.fields.length)note(name+' · '+r.matched+' matched, '+r.changed+' entered'+(checking()?', '+empty.length+' blank':'')+'.');
   }
-  const visited=new Set(),layoutRetries=new Map();
+  const visited=new Set(),layoutRetries=new Map(),actionRetries=new Map();
   const signature=p=>JSON.stringify([p.form,p.depSection||'',p.fields]);
   const nextDep={personal:'education',education:'language',language:'passport',passport:'national',national:'roster'};
   const routeKey=p=>p.url+'|'+signature(p);
   let expected='',growth=null;
   plan.personRetries||=new Map();
-  for(let step=0;step<140;step++){
+  for(let step=0;step<400;step++){
     let page=await observe();
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
     expected='';
@@ -375,7 +375,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(transition){
       if(hub&&transition.form!=='Application forms'){
         if(transition.kind!=='finish'&&page.liveHub)stop('The portal returned before the recognized form completion action. No form was marked complete.');
-        if(page.liveHub&&!page.hubReady.includes(transition.form))stop(transition.form+' did not reach Ready to submit. Review the saved form before continuing.');
+        if(page.liveHub&&!page.hubReady.includes(transition.form)){
+          for(let n=0;n<20;n++){await delay(500);page=await observe();if(page.form!=='Application forms')stop('The form changed during completion verification.');if(page.hubReady.includes(transition.form))break;}
+          if(!page.hubReady.includes(transition.form))stop(transition.form+' did not reach Ready to submit. Review the saved form before continuing.');
+          note('Self-healing · verified delayed form completion before opening the next form.');
+        }
         plan.done.add(A.task({dest:transition.form}));
       }else if(page.rosterPage&&transition.person&&transition.form===page.form){
         const k=A.task({dest:page.form,owner:transition.person});
@@ -497,7 +501,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         // Never leave a writable section by a Back link just because its
         // Continue button is disabled. That may discard unsaved entries.
         action=forward[0]||(checking()?back[0]:null);
-        if(!action)stop(page.form+' · The portal has not enabled a verified Save/Continue action. Current entries are preserved. Check validation messages; do not choose Leave.');
+        if(!action){
+          const retry=(actionRetries.get(mark)||0)+1;actionRetries.set(mark,retry);
+          if(retry<=8){visited.delete(mark);await delay(600);continue;}
+          stop(page.form+' · The portal has not enabled a verified Save/Continue action. Current entries are preserved. Check validation messages; do not choose Leave.');
+        }
       }
     }else{
       plan.goal=null;
@@ -530,6 +538,10 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     }catch(e){
       // A navigation click may destroy its own source document before the
       // response returns. Re-observe only; never send the click a second time.
+      if(/verified navigation control is not ready; no navigation was attempted|page changed when the save control received focus|page changed\. Check the current screen and resume/i.test(e.message)){
+        const retry=(actionRetries.get(mark)||0)+1;actionRetries.set(mark,retry);
+        if(retry<=5){plan.pendingTransition=null;growth=null;visited.delete(mark);await delay(600);continue;}
+      }
       if(!/frame.*(?:removed|detached)|no document|document changed|page still loading/i.test(e.message))throw e;
       note('Self-healing · waiting for the result of the last action; no second click.');
     }

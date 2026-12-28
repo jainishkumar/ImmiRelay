@@ -67,6 +67,10 @@ function setupJourney({source,reset,esc,dl}) {
     const passports=new Set(),ucis=new Set();
     for(const p of people()){
       const d=p.data,r=p.rows;
+      for(const [i,row] of (r.education||[]).entries()){
+        const explicit=/^(?:BPT\s*\()?Bachelor(?:s|'s)? of [A-Za-z ]+\)?$|^Master(?:s|'s)? of [A-Za-z ]+$/i.test(String(row.credential||'').trim().replace(/^(?:\d+(?:\.\d+)?%|First Class|Pass Class)\s*\/\s*/i,''));
+        if(!explicit&&(!row.credential_type||!row.field_of_study))add(p,'Education '+(i+1)+' · Verify certificate/diploma type and field of study before Schedule A.');
+      }
       for(const [value,used,name] of [[d.passport,passports,'passport number'],[d.uci,ucis,'UCI']]){
         const token=value?.replace(/[\s-]/g,'').toUpperCase();
         if(!token)continue;
@@ -138,7 +142,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · 0.12.6 dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.0')+' dev</small></div>';
     if(!record)body=home();
     else{
       const issues=findings(),questions=reviewQuestions();
@@ -267,7 +271,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   async function run(readOnly,starting=false){
     if(!record||record.demo||!by('confirmCase')?.checked||(!readOnly&&!starting&&findings().length)||(starting&&!setupReady()))return;
-    const serial=++epoch,deadline=Date.now()+8*60*1000;
+    const serial=++epoch,deadline=Date.now()+30*60*1000;
     const target=readOnly?'review':'entry';
     if(mode!==target||plan.completed){
       plan=newPRPlan();report.clear();seen.clear();log=[];touched=0;

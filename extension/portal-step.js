@@ -76,8 +76,22 @@ function prStep(req) {
   const critical=()=>!liveHub&&(all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*\(?Background\s*\/\s*Declaration\)?/ig,'')))||
     all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h))));
   if(critical())return fail('Protected step. Review this page yourself. No further action taken.');
+  // A field-specific length validation is repairable, unlike global warnings.
+  const lengthText=t=>norm(t).match(/^(?:The )?maximum character length is (\d{1,4}) characters?\.?$/i);
+  const lengthLimit=e=>{
+    const hints=(e.getAttribute('aria-describedby')||'').split(/\s+/).map(id=>document.getElementById(id)).filter(Boolean);
+    let box=e.parentElement;
+    for(let n=0;n<3&&box&&box!==area;n++,box=box.parentElement){
+      if(box.querySelectorAll('input,select,textarea').length!==1)break;
+      hints.push(...box.querySelectorAll('[role=alert],.invalid-feedback,.error-message,small,span,p,div'));
+    }
+    const limits=[...new Set(hints.filter(visible).map(h=>lengthText(title(h))?.[1]).filter(Boolean))];
+    return limits.length===1?Number(limits[0]):0;
+  };
+  const knownInstitution=e=>e.matches('input[type=text]')&&Array.from(e.labels||[]).some(l=>title(l)==='Name of institution')&&e.value.length>24&&lengthLimit(e)===24;
   const validation=()=>all('[aria-invalid=true],[role=alert],.invalid-feedback,.error-message',area)
-    .some(e=>e.getAttribute('aria-invalid')==='true'||!!title(e));
+    .some(e=>(e.getAttribute('aria-invalid')==='true'||!!title(e))&&!knownInstitution(e)&&
+      !(lengthText(title(e))?.[1]==='24'&&all('input[type=text]',area).some(i=>knownInstitution(i)&&i.parentElement?.parentElement?.contains(e))));
   if(validation())return fail('The portal displays a warning. Check it before continuing.');
   const ids=s=>(s.match(/\bIMM\s*[- ]?\d{4}\b/ig)||[]).map(t=>'IMM '+t.slice(-4));
   const forms=['IMM 0008','IMM 5406','IMM 5669','IMM 5562'];
@@ -568,7 +582,7 @@ function prStep(req) {
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
     const declaredLimit=label.match(/maximum (\d{1,4}) characters/i);
-    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
+    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):scheduleC&&/^education\.\d+\.institution$/.test(key)?24:key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
     fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))||!!((familyB||familyC)&&!key.endsWith('.email'))||!!(scheduleC||scheduleHistory)});
     nodes.push(el);
   }
@@ -700,7 +714,7 @@ function prStep(req) {
     if(resolved.has(unique))return fail('Two controls map to the same answer. Inspect this page.');
     resolved.add(unique);
   }
-  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],limitFailures={};
+  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],limitFailures={},repairs=new Map();
   // The portal can add display punctuation after an input event. Compare
   // only documented field-specific equivalents, not arbitrary strings or
   // IDs. No acceptance if a digit, date component or selected region differs.
@@ -820,9 +834,27 @@ function prStep(req) {
       const airports={'Toronto Pearson International Airport':'Toronto Pearson Airport','Vancouver International Airport':'Vancouver Airport','Montréal-Trudeau International Airport':'Montréal-Trudeau Airport'};
       if(!airports[v]){blank.push(i);limitFailures[i]=30;continue;}v=airports[v];adapted.push(i);
     }
+    // The school and city/country belong in separate fields. Strip only
+    // an exact, independently supplied geographic suffix; never truncate.
+    if(scheduleC&&/^education\.\d+\.institution$/.test(f.key)&&f.limit&&v.length>f.limit){
+      const j=fields.findIndex(x=>x.person===f.person&&x.key===f.key.replace(/institution$/,'city_country'));
+      const loc=String(req.answers[j]||'').split(',').map(x=>x.trim());
+      const parts=v.split(',').map(x=>x.trim());
+      const region=/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|Prince Edward Island|Quebec|Saskatchewan)$/i;
+      const sameText=(a,b)=>a&&b&&a.toLowerCase()===b.toLowerCase();
+      if(j>=0&&loc.length===2&&parts.length>=3&&parts.length<=4&&loc.every(Boolean)&&
+        sameText(parts[1],loc[0])&&sameText(parts.at(-1),loc[1])&&
+        (parts.length===3||loc[1]==='Canada'&&region.test(parts[2]))&&parts[0]&&parts[0].length<=f.limit){
+        v=parts[0];adapted.push(i);
+        if(!empty&&getValue(el)===raw&&raw.length>f.limit&&unlocked(el)){
+          repairs.set(i,raw);pending.push([i,v]);continue;
+        }
+      }
+    }
     if(f.key==='uci'&&/^\d{4}-\d{4}$|^\d{2}-\d{4}-\d{4}$/.test(v)){v=v.replaceAll('-','');adapted.push(i);}
+    if(f.limit>0&&v.length>f.limit){blank.push(i);limitFailures[i]=f.limit;continue;}
     if(!empty){
-      if(!sameAnswer(i,getValue(el),v))conflicts.push(i);else{matched++;verified.push(i);if(getValue(el)!==v)adapted.push(i);if(!unlocked(el))inherited.push(i);}
+      if(!sameAnswer(i,getValue(el),v))conflicts.push(i);else if(invalidField(el)){blank.push(i);if(f.limit&&getValue(el).length>f.limit)limitFailures[i]=f.limit;}else{matched++;verified.push(i);if(getValue(el)!==v)adapted.push(i);if(!unlocked(el))inherited.push(i);}
     }else if(!unlocked(el)||(f.limit>0&&v.length>f.limit)||/[\x00-\x1f]/.test(v)){
       blank.push(i);if(f.limit>0&&v.length>f.limit)limitFailures[i]=f.limit;
     }else pending.push([i,v]);
@@ -858,7 +890,7 @@ function prStep(req) {
     }
     for(const [i,v] of batch){
       const e=nodes[i];
-      if(!valid()||!unlocked(e)||!(blankOf(e,fields[i])||e.type==='checkbox'&&!e.checked&&v==='No'))return {...result(),interrupted:true};
+      if(!valid()||!unlocked(e)||!(blankOf(e,fields[i])||repairs.has(i)&&getValue(e)===repairs.get(i)||e.type==='checkbox'&&!e.checked&&v==='No'))return {...result(),interrupted:true};
       if(e.type==='checkbox'){
         if(v!=='No'||e.checked)return {...result(),interrupted:true};
         if(!focusField(e))return {...result(),interrupted:true};e.click();finishField(e);if(getValue(e)!==v)return {...result(),interrupted:true};
@@ -889,11 +921,12 @@ function prStep(req) {
   }
   if(req.operation!=='move')return fail('Unknown step.');
   const action=actions[req.index];
+  if(nodes.some((e,i)=>!blankOf(e,fields[i])&&invalidField(e)))return fail('A field still fails portal validation. Check the highlighted field before continuing; no navigation was attempted.');
   if(!action||!valid()||regionWaiting||blocked.length||!unlocked(action.e)||!visible(action.e)||
      (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&['save','finish'].includes(action.kind))||
      (action.kind==='add'&&(!req.allowAdd||req.addTable!==action.table||req.addOwner!==action.owner))||
-     (!req.readOnly&&action.kind==='back')||(!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some((e,i)=>!blankOf(e,fields[i])&&invalidField(e))))
-    return fail('Review the next action manually.');
+     (!req.readOnly&&action.kind==='back')||(!req.readOnly&&pending.length))
+    return fail('The verified navigation control is not ready; no navigation was attempted.');
   if(action.e.tagName==='A'){
     if(route(action.e.href)!==draft)return fail('Link leaves this draft.');
     // Preserve Angular/router event handling and its own save lifecycle.

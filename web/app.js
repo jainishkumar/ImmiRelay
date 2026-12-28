@@ -59,11 +59,17 @@
     render();
   }
   const local = {esc, dl, show, render, context: () => c};
+  function clearActiveCase(){
+    resetView();c=R.empty();personId=c.adults[0].id;changed=caseLoaded=false;view='office';render();
+  }
   const office = !panel && !online && globalThis.createOffice?.({
-    ...local, loadReturn: record => loadCase(record, 'review')
+    ...local,loadReturn:(record,start)=>loadCase(record,start),
+    go:start=>{view=start;render();},clearCase:clearActiveCase,onSaved:()=>{changed=false;}
   });
   const client = globalThis.createClient?.({...local, load: loadCase, mark: v => changed=v});
-  if (office) nav.unshift(['office', 'Client invitations']);
+  const caseNav=[['setup','Household'],['intake','Personal information'],['program','Program questions'],['documents','Documents'],['review','Review decision']];
+  const workflowOf=v=>['setup','intake','program','documents','review'].includes(v)?'review':v==='guide'?'handoff':v;
+  if(office){nav.splice(0,nav.length,['office','Firm Workspace'],['invitations','Client Intake'],['review','Review Centre'],['handoff','Portal Copilot']);view='office';}
   if (client) nav.splice(0, nav.length, ...['setup','intake','program','review','documents'].map(k=>[k,k]));
   function show(t) {
     clearTimeout(toastTimer);
@@ -431,15 +437,14 @@
     if(client) return client.review(c);
     let v = R.issues(c),
       d = R.checklist(c);
+    if(office&&office.educationFindings){v={...v,items:[...v.items,...office.educationFindings(c)]};}
     let marked = d.filter((x) => ['Received', 'Not applicable'].includes(c.documents[x.key])).length;
     return (
       header(
-        'Review & validate',
+        office?'Review Centre':'Review & validate',
         'Check completeness, timeline gaps and missing records. Results are not an eligibility decision or confirmation that the application is ready for submission.',
       ) +
-      (office && c.collection ?
-        '<section class="card"><div class="eyebrow">Client return · Confirm sender independently</div><h2>'+esc(R.personName(c.adults[0]))+'</h2><p>Check all household answers against source documents. Save an encrypted case for your firm. Client progress is separate from your document review.</p>'+
-        '<div class="actions">'+button('Review documents','documents')+button('Save full case','save')+button('Prepare Portal Copilot file','copilotExport','primary')+'</div><div id="copilotCode" hidden></div></section>':'')+
+      (office ? office.approvalPanel() : '') +
       '<div class="stats"><div class="card"><div class="mini">Core prompts answered</div><div class="stat">' +
       v.percent +
       '%</div><div class="progress"><i style="width:' +
@@ -637,8 +642,10 @@
       return;
     }
     if(client) client.drop();
-    const body = view==='office' && office ? office.view() :
-      ({ setup, intake, program, documents: docs, review, guide, practice }[view] || setup)();
+    const sub=({setup,intake,program,documents:docs,review,guide,practice})[view];
+    const body=office?(view==='office'?office.view():view==='invitations'?office.invitations():view==='handoff'?office.portalView():
+      !office.active()?office.selection(workflowOf(view)):((workflowOf(view)==='review'?'<div class="work-tabs" role="navigation" aria-label="Case review sections">'+caseNav.map(([k,t])=>'<button class="work-tab '+(view===k?'active':'')+'" data-action="'+k+'">'+esc(t)+'</button>').join('')+'</div>':view==='guide'?'<div class="work-tabs">'+button('Back to Portal Copilot','handoff','small')+'</div>':'')+(sub||review)())):(sub||setup)();
+
     $('#app').innerHTML = client ? client.layout(view, body) :
       '<div class="shell"><aside class="sidebar"><div class="brand"><img alt="ImmiRelay" src="' +
       BRAND['ImmiRelay-Primary'] +
@@ -647,25 +654,21 @@
         .map(
           (x, i) =>
             '<button class="navbtn ' +
-            (view === x[0] ? 'active' : '') +
+            ((office?workflowOf(view):view) === x[0] ? 'active' : '') +
             '" data-action="' +
             x[0] +
-            '"><span class="navnum">' +
-            String(i + 1).padStart(2, '0') +
-            '</span>' +
+            '">' +
+            (office?'':'<span class="navnum">'+String(i+1).padStart(2,'0')+'</span>') +
             x[1] +
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.12.11-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
-      (panel ? copilotLogo() : esc(c.label)) +
+      '<div class="footer">ImmiRelay · v0.13.0-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
-      esc(label()) +
+      (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+
       '</small></div><div class="actions"><span class="badge">Local session</span>' +
-      button('Open case', 'open', 'small') +
-      (panel
-        ? ''
-        : button('Save encrypted', 'save', 'small primary') + button('Export Copilot answers', 'share', 'small')) +
+      (office?(office.hasKeys()?'<button class="btn small primary" data-office="vaultSave">Save vault</button>':'')+button('Open case','open','small')+(office.active()?button('Save case','save','small'):''):button('Open case','open','small')+(panel?'':button('Save encrypted','save','small primary')+button('Export Copilot answers','share','small'))) +
       button('Clear session', 'clear', 'small') +
       (panel ? button('Example', 'demo', 'small') : '') +
       '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
@@ -925,7 +928,7 @@
         obj = ownerObj(path);
       if (t) obj.rows[t][+i][el.dataset.key] = el.value;
       else obj.data[el.dataset.key] = el.value;
-      changed = true;
+      changed = true;office?.markChanged();
     }
     if (el.id === 'filter') {
       query = el.value;
@@ -948,7 +951,7 @@
       let [path] = el.dataset.bind.split('|'),
         o = ownerObj(path);
       if (!el.dataset.row) o.data[el.dataset.key] = el.value;
-      changed = true;
+      changed = true;office?.markChanged();
       if (el.dataset.key.startsWith('q') || el.dataset.key === 'dob') render();
     }
     if (client && el.id === 'clientSection') { section=el.value;render(); }
@@ -961,7 +964,7 @@
       $('#partner').value = ['Married', 'Common-law', 'Separated'].includes(el.value) ? 'yes' : 'no';
     if (el.dataset.doc) {
       c.documents[el.dataset.doc] = el.value;
-      changed = true;
+      changed = true;office?.markChanged();
     }
     if (!online && el.id === 'attachments') {
       const target = c;
@@ -987,7 +990,7 @@
         }
         added++;
         c.attachments.push({ name: f.name, owner, category, size: f.size, data: R.b64(a) });
-        changed = true;
+        changed = true;office?.markChanged();
       }
       render();
       show(
@@ -1032,7 +1035,7 @@
     if (office?.hasPending?.() && !['office','clear'].includes(act)){
       show('Verify the new backup or cancel setup before continuing.');return;
     }
-    if (nav.some((n) => n[0] === act)) {
+    if (nav.some((n) => n[0] === act)||office&&['setup','intake','program','documents','guide'].includes(act)) {
       view = act;
       render();
       return;
@@ -1067,20 +1070,8 @@
           });
           break;
         }
-        case 'copilotExport': {
-          if (!office || !c.collection || !$('#copilotCode')) break;
-          if(!confirm('Have you confirmed the source, reviewed the answers and addressed any relevant findings? Export a local, encrypted answers-only copy for Portal Copilot?'))return;
-          const record=c, box=$('#copilotCode');
-          const pass=Relay.encode(Relay.random(18));
-          const data=await R.seal(R.handoff(record),pass);
-          if(c!==record||!box.isConnected)return;
-          dl(new Blob([data],{type:'application/octet-stream'}),'Copilot-'+crypto.randomUUID().slice(0,8)+'.immirelay');
-          box.hidden=false;
-          box.innerHTML='<h3>Open case in Portal Copilot</h3><p>Select the downloaded Copilot file. Enter this file-specific password in the extension. Keep it separate and private. No private firm key, attachments or document statuses are included.</p><code id="panelSecret" class="secret">'+pass+'</code><p>This code disappears when you leave this screen. Export a new copy if needed. Delete old copies securely.</p>';
-          box.scrollIntoView({block:'center'});
-          break;
-        }
         case 'share':
+          if(office){view='handoff';render();break;}
           passwordModal('share');
           break;
         case 'clear':
@@ -1094,7 +1085,7 @@
             c = R.empty();
             personId = c.adults[0].id;
             changed = caseLoaded = false;
-            view = panel ? 'guide' : 'setup';
+            view = panel ? 'guide' : office?'office':'setup';
             render();
             show('Session cleared');
           }
@@ -1118,6 +1109,7 @@
             c.attachments.length
           )
             throw Error('Remove attached files before changing the program or removing people.');
+          if(office?.active()?.invitation&&c.program!==$('#program').value){show('This case has an issued invitation. Create a new case for a different program.');return;}
           if (
             c.program !== $('#program').value &&
             (Object.keys(c.modules).length || Object.keys(c.documents).length)
@@ -1138,7 +1130,7 @@
           if (client) c.adults[0].data.marital=c.marital;
           personId = c.adults[0].id;
           section = 'identity';
-          changed = true;
+          changed = true;office?.markChanged();
           caseLoaded = true;
           view = 'intake';
           render();
@@ -1186,19 +1178,19 @@
           let obj = ownerObj(a);
           if (obj.rows[b]?.length >= 500) throw Error('Limit of 500 entries per table');
           (obj.rows[b] || (obj.rows[b] = [])).push({});
-          changed = true;
+          changed = true;office?.markChanged();
           render();
           break;
         }
         case 'rowremove': {
           ownerObj(a).rows[b].splice(+i, 1);
-          changed = true;
+          changed = true;office?.markChanged();
           render();
           break;
         }
         case 'removefile':
           c.attachments.splice(+a, 1);
-          changed = true;
+          changed = true;office?.markChanged();
           render();
           break;
         case 'uploadzip':
@@ -1216,7 +1208,7 @@
           passwordModal('save');
           break;
         case 'open':
-          if (changed && !confirm('Opening another case replaces unsaved data. Continue?')) return;
+          if (!office?.hasKeys()&&changed && !confirm('Opening another case replaces unsaved data. Continue?')) return;
           passwordModal('open');
           break;
         case 'cancelmodal':
@@ -1250,8 +1242,9 @@
               if (file.size > 60 * 1024 * 1024) throw Error('File exceeds size limit');
               const incoming = await R.unseal(await file.text(), pwd, panel);
               if (modal !== pending) return;
+              if(!panel)delete incoming.handoff;
+              if(office){office.adopt(incoming);closeModal();changed=false;show('Encrypted case opened in Review Centre.');return;}
               resetView();
-              if (!panel) delete incoming.handoff;
               c = incoming;
               personId = c.adults[0].id;
               section = 'identity';
@@ -1324,7 +1317,7 @@
       c = R.empty();
       personId = c.adults[0].id;
       changed = caseLoaded = false;
-      view = panel ? 'guide' : 'setup';
+      view = panel ? 'guide' : office?'office':'setup';
       render();
     }
     function expired() {
@@ -1369,7 +1362,7 @@
     });
   }
   window.addEventListener('beforeunload', (e) => {
-    if ((changed || office?.hasPending?.()) && !online) {
+    if ((changed || office?.hasPending?.() || office?.isDirty?.()) && !online) {
       e.preventDefault();
       e.returnValue = '';
     }

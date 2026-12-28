@@ -176,6 +176,10 @@ function prSetupStep(req){
       if(!text(main).includes(title)||!text(main).includes('Initiated'))
         stop('The resulting case title or status could not be verified. No form entry.');
       return {stage,draft,done:true};
+    }else if(/^\/en\/application\/(?:start|profile\/\d+)$/.test(path)){
+      // URL can change before Angular replaces the preceding heading.
+      // Wait read-only on these exact known routes, never broaden creation.
+      stop('The applicant setup screen is still loading. Wait for the verified heading.',true);
     }else stop('This screen is outside the authorized applicant setup workflow.');
     if(!action)stop('No unique safe next action.');
     const fingerprint=()=>all('h1,h2,legend,label,input,select,textarea,button,a[href]',main).map(e=>JSON.stringify([e.tagName,e.type,e.id,e.name,e.getAttribute('for'),e.getAttribute('href'),e.getAttribute('aria-label'),e.required,e.disabled,e.checked,e.matches('input,select,textarea')?e.value:text(e),e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));

@@ -35,7 +35,7 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
       '<div class="field"><label for="verifyCode">Firm verification code</label><input id="verifyCode" maxlength="24" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>'+
       '<p>Your answers stay in this tab until you download or share them. Save a private draft before closing. After 15 minutes without activity the page clears. Only share the final encrypted return with the intended firm.</p>'+
       '<label class="tick"><input id="consent" type="checkbox">I confirmed the source, have permission to provide these household details and agree to prepare them for this firm.</label><div id="clientNote" role="alert"></div><div class="bottom">'+btn('begin','Start intake',true)+'</div></div>')+
-      '<p class="mini">ImmiRelay v0.12.11-dev by Flownex · Independent of IRCC · No account or government login required</p></main>';
+      '<p class="mini">ImmiRelay v0.13.0-dev by Flownex · Independent of IRCC · No account or government login required</p></main>';
   }
   function layout(view,body){
     const pos=Object.keys(labels).indexOf(view);
@@ -44,7 +44,7 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
       '<div class="progress"><i style="width:'+((pos+1)*20)+'%"></i></div>'+
       '<nav class="stages">'+Object.entries(labels).map(([key,label])=>'<button data-action="'+key+'" '+(view===key?'aria-current="step"':'')+' '+(view==='setup'&&key!=='setup'?'disabled':'')+'>'+label+'</button>').join('')+'</nav>'+
       '<div id="draftBox" hidden></div>'+body+
-      '<p class="mini">ImmiRelay v0.12.11-dev by Flownex · Always check with your consultant before sharing. No application is submitted here.</p></main>';
+      '<p class="mini">ImmiRelay v0.13.0-dev by Flownex · Always check with your consultant before sharing. No application is submitted here.</p></main>';
   }
   function setup(c) {
     return '<h1>Who is in your household?</h1><p class="intro">Include your spouse or partner and dependants, even if they will stay behind. Confirm uncertain relationships with your consultant.</p>'+
@@ -105,6 +105,7 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
         const v=$('#verifyCode').value.toUpperCase().replace(/[ -]/g,'');
         if(!$('#consent').checked || v!==firm.code.replaceAll('-',''))throw Error('Check the code with your firm and confirm the statement before starting.');
         approved=true;
+        if(firm.caseRef)c.id=firm.caseRef;
         c.collection={conditions:{},requests:[...firm.requests],status:{}};
         render();return;
       }
@@ -126,7 +127,7 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
         const file=$('#savedDraft').files[0],code=$('#draftPassword').value.trim();
         if(!file||file.size>17*1024*1024)throw Error('Select a valid draft file.');
         const draft=Relay.clientCase(await IR.unseal(await file.text(),code,true));
-        if(draft.label!=='Draft '+firm.code || JSON.stringify(draft.collection.requests)!==JSON.stringify(firm.requests))
+        if(draft.label!=='Draft '+firm.code || firm.caseRef&&draft.id!==firm.caseRef || JSON.stringify(draft.collection.requests)!==JSON.stringify(firm.requests))
           throw Error('Open the original invitation for this draft.');
         if(!live())return;
         if(!confirm('Replace current answers with the saved draft?'))return;

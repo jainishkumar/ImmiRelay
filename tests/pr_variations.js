@@ -25,6 +25,16 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  person.rows.education[0].credential='80%/ Example Program';assert.equal(prFamilyAnswer(record,person,'education.0.credential_type','IMM 5669').value,'');
  Object.assign(person.rows.education[0],{credential_type:'College certificate',field_of_study:'Example Program',city_country:'Hamilton, Canada'});
  assert.equal(prFamilyAnswer(record,person,'education.0.credential_type','IMM 5669').value,'College certificate');
+ person.rows.addresses=[{from:'2024-09',to:'',address:'123 Example St, Hamilton, ON, A1A 1A1, Canada'}];
+ assert.equal(prFamilyAnswer(record,person,'addresses.0.street','IMM 5669').value,'123 Example St');
+ assert.equal(prFamilyAnswer(record,person,'addresses.0.postal','IMM 5669').value,'A1A 1A1');
+ person.rows.addresses[0].address='123 Example St Hamilton, ON, A1A 1A1, Canada';
+ assert.equal(prFamilyAnswer(record,person,'addresses.0.city','IMM 5669').value,'');
+ person.rows.addresses[0].city='Hamilton';assert.equal(prFamilyAnswer(record,person,'addresses.0.city','IMM 5669').value,'Hamilton');
+ person.rows.personal=[{from:'2023-01',to:'2024-01',activity:'Student',location:'Hamilton, ON, Canada',status:'Student',organization:'Example University'}];
+ assert.equal(prFamilyAnswer(record,person,'personal.0.city_country','IMM 5669').value,'Hamilton, Canada');
+ person.data.gov_answer='No';assert.equal(prFamilyAnswer(record,person,'gov_answer','IMM 5669').value,'No');
+ console.log('PASS Schedule A history split, no guessed complex address, verified government None');
  console.log('PASS exact city/country recovery and structured education; no diploma invented from grades or program names');
  console.log('PASS verified education levels, total-year agreement, and no guess on conflicting or ambiguous credentials');
  person.data.national_id_expiry='No expiry shown';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'');

@@ -36,6 +36,21 @@ function setupJourney({source,reset,esc,dl}) {
         button('open','Open and review','primary')+'<small>Have a client return? Decrypt it in ImmiRelay.html first. For a case with attachments, export answers only.</small>')+
         button('close','Back');
   }
+  function setupReady(){
+    if(!record||record.demo||record.program!=='pnp')return false;
+    const p=record.adults[0]?.data||{},now=new Date().toISOString().slice(0,10);
+    const ids=new Set();
+    for(const member of people()){
+      const d=member.data||{};
+      if(!d.surname?.trim()||!d.given?.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(d.dob||'')||
+        !Number.isFinite(Date.parse(d.dob))||new Date(d.dob).toISOString().slice(0,10)!==d.dob||d.dob>now||ids.has(member.role))return false;
+      ids.add(member.role);
+      if(member.role.startsWith('Dependent')&&(!d.relationship||!['Yes','No'].includes(d.accompanying)))return false;
+    }
+    if(record.partner&&!['Married','Common-law'].includes(record.marital))return false;
+    return ['English','French'].includes(p.correspondence_lang)&&p.res_same==='Yes'&&
+      ['mail_no','mail_street','mail_city','mail_country','mail_region','mail_postal'].every(k=>p[k]?.trim());
+  }
   function findings(){
     const rows=IR.issues(record).items.map(q=>q.person+' · '+q.section+' · '+q.message);
     for(const p of people()){
@@ -129,9 +144,9 @@ function setupJourney({source,reset,esc,dl}) {
     if(!record)body=home();
     else{
       const issues=findings(),questions=reviewQuestions();
-      const blocked=!!(issues.length||record.demo);
+      const blocked=!!(issues.length||record.demo),canSetup=setupReady();
       const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+issues.length+' intake checks outstanding</p>'+
-        (issues.length?'<details open><summary>Questions to resolve</summary>'+list(issues)+'</details>'+(!running&&!pin?corrections():''):'<small>Core checks passed. Confirm all answers against the source documents.</small>')+
+        (issues.length?'<details open><summary>Questions to resolve</summary>'+list(issues)+'</details>'+(!running&&(!pin||setup?.finished)?corrections():''):'<small>Core checks passed. Confirm all answers against the source documents.</small>')+
         (questions.length?'<details open><summary>'+questions.length+' cross-checks for the reviewer</summary>'+list(questions)+'<small>Confirm possible discrepancies against the records. Correct the source and reopen if needed.</small></details>':'')+
         (dirty?'<details open><summary>Save edits before closing</summary>'+password('prnew','New passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase')+button('export','Save encrypted copy')+'</details>':''));
       const runInfo=card('<h3>'+(running?'Working on the active draft':plan.completed?'Review the run':pin?'Paused · '+esc(pin.role)+' draft':'Connect this case')+'</h3>'+
@@ -141,15 +156,15 @@ function setupJourney({source,reset,esc,dl}) {
           '<p>Review compares without editing. Run PR agent enters matching answers and follows supported steps. Keep the draft active. Edits can autosave immediately.</p>'+
           check('confirmCase','I have authority and checked the person, program, draft, answers and flagged discrepancies. This is an unsubmitted application.')+
           (!blocked?check('allowRows','Add missing numbered rows for this household.',priorRows)+
-            check('verifyPages','Reopen linked forms for a read-only check after entry.',priorVerify)+
-            check('allowSave','Allow recognized “Save and continue” buttons.',priorSave):'')+
-          (!pin&&!blocked&&!setup?'<details><summary>Start a new applicant PNP draft</summary><p>This creates a real, unsubmitted application. Confirm you are authorized to file this case. Use a non-personal unique title beginning PR-.</p><label>Application title<input id="setupTitle" type="text" maxlength="73" autocomplete="off" placeholder="PR-Case-001"></label>'+
+            check('verifyPages','Reopen linked forms for a read-only check after entry.',priorVerify):'')+
+          ((!blocked||canSetup)?check('allowSave','Allow recognized “Save and continue” buttons.',priorSave):'')+
+          (!pin&&canSetup&&!setup?'<details><summary>Start a new applicant PNP draft</summary><p>This creates one real, unsubmitted application. Confirm you are authorized to create the draft. Use a non-personal unique title beginning PR-. If intake findings remain, this run stops after profile setup and never fills the forms until they are resolved.</p><label>Application title<input id="setupTitle" type="text" maxlength="73" autocomplete="off" placeholder="PR-Case-001"></label>'+
             (people().some(p=>p.role==='Spouse / partner')?'<label>Is the spouse accompanying?<select id="setupSpouse"><option value="">Confirm from intake</option><option>Yes</option><option>No</option></select></label>':'')+
             check('confirmCreate','Create one unsubmitted Applicant Portal PNP draft for this reviewed case.')+
-            button('newPR','Start PR application','primary',true)+'</details>':'')+
-          (setup&&!setup.finished&&!blocked?'<p>Setup paused. Resume the same draft only; a creation attempt is never repeated.</p>'+button('newPR','Resume application setup','primary',true):'')+
+            button('newPR',blocked?'Start profile setup only':'Start PR application','primary',true)+'</details>':'')+
+          (setup&&!setup.finished&&canSetup?'<p>Setup paused. Resume the same draft only; a creation attempt is never repeated.</p>'+button('newPR','Resume application setup','primary',true):'')+
           '<div class="row">'+button('compare',pin&&!plan.completed?'Resume review':'Review portal','',true)+button('fill',pin&&!plan.completed?(plan.phase==='recheck'?'Resume read-back':'Resume agent'):'Run PR agent','primary',true)+'</div>'+
-          (blocked?'<small>Resolve local findings before enabling entry.</small>':'')+
+          (blocked?'<small>Resolve local findings before enabling four-form entry. A complete profile can be created separately without entering unresolved form answers.</small>':'')+
           (pin?button('detach','Disconnect draft'):'')+
           '<small>Activate the extension on the intended tab. No automatic declarations, signatures, payments or final submission.</small>')+
           '<ol id="prlog">'+log.slice(-12).map(e=>'<li>'+esc(e)+'</li>').join('')+'</ol>');
@@ -168,7 +183,7 @@ function setupJourney({source,reset,esc,dl}) {
     function updateStart(){
       const next=root.querySelector('[data-run=newPR]');
       if(!next)return;
-      next.disabled=!by('confirmCase')?.checked||!by('allowSave')?.checked||!!findings().length||
+      next.disabled=!by('confirmCase')?.checked||!by('allowSave')?.checked||!setupReady()||
         (!setup&&(!by('confirmCreate')?.checked||!/^PR-[A-Za-z0-9 -]{3,70}$/.test(by('setupTitle')?.value.trim()||'')||
           (by('setupSpouse')&&!['Yes','No'].includes(by('setupSpouse').value))));
     }
@@ -248,7 +263,7 @@ function setupJourney({source,reset,esc,dl}) {
     model.reset();plan=newPRPlan();priorSave=false;priorRows=priorVerify=true;reply='';
   }
   async function run(readOnly,starting=false){
-    if(!record||record.demo||!by('confirmCase')?.checked||(!readOnly&&findings().length))return;
+    if(!record||record.demo||!by('confirmCase')?.checked||(!readOnly&&!starting&&findings().length)||(starting&&!setupReady()))return;
     const serial=++epoch,deadline=Date.now()+8*60*1000;
     const target=readOnly?'review':'entry';
     if(mode!==target||plan.completed){
@@ -272,7 +287,11 @@ function setupJourney({source,reset,esc,dl}) {
     try{
       if(starting&&!setup.finished){
         pin=await drivePRSetup({record,title:setup.title,spouseAccompanying:setup.spouseAccompanying,pin,bind:v=>{pin=v;},live,note,save:priorSave,setup});
-        setup.finished=true;note('Applicant profile verified; four-form navigation is starting.');
+        setup.finished=true;note('Applicant profile verified; four-form hub reached.');
+      }
+      if(!readOnly&&findings().length){
+        pause('Profile setup is complete. Four-form entry is paused because the intake has unresolved findings. Confirm the missing answers below and then choose Run PR agent on this same draft.');
+        return;
       }
       const result=await drivePR({record,plan,pin,bind:v=>{pin=v;},model,review:readOnly,save:priorSave,addRows:priorRows,revisit:priorVerify,
         live,note,report,seen});

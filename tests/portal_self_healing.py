@@ -1,0 +1,114 @@
+"""Candidate adapter regression tests. All pages are fulfilled locally; no IRCC connection or client data."""
+from pathlib import Path
+from html import escape
+from playwright.sync_api import sync_playwright
+import os
+
+ROOT=Path(__file__).resolve().parents[1]
+HOST='https://prson-srpel.apps.cic.gc.ca'
+DRAFT='123456'
+BASE='<style>main,fieldset,div{padding:4px}input,label{display:block}</style>My applications'
+def field(id,label,kind='text',double=False):
+    return f'<div><label for="{id}">{escape(label)}</label>'+ (f'<label for="{id}">{escape(label)}</label>' if double else '')+f'<input id="{id}" type="{kind}"></div>'
+def group(legend,entries): return '<fieldset><legend>'+legend+'</legend>'+entries+'</fieldset>'
+def form(title,body): return BASE+'<main><h1>'+title+'</h1>'+body+'</main>'
+def named_rows(form_id, heading, fields): return form(form_id, group('Principal applicant',group(heading,fields)))
+FIXTURES=[
+ ('IMM 0008', form('IMM 0008',group('Principal applicant',field('new_2','Given names')+field('new_1','Surname')+field('new_3','Date of birth','date'))+
+     group('Spouse / partner',field('spouse_2','Given name(s)')+field('spouse_1','Family name(s)')+field('spouse_3','Birth date','date'))),
+  {'Principal applicant|surname':'Example','Principal applicant|given':'Jordan','Principal applicant|dob':'1991-01-01',
+   'Spouse / partner|surname':'Sample','Spouse / partner|given':'Taylor','Spouse / partner|dob':'1992-02-02'}),
+ ('IMM 5406',named_rows('IMM 5406','Parent 1',field('renamed_parent_2','Full legal name')+field('renamed_parent_1','Relationship')),
+  {'Principal applicant|parents.0.relationship':'Mother','Principal applicant|parents.0.name':'Fictional Parent'}),
+ ('IMM 5669',named_rows('IMM 5669','Activity 1',field('renamed_history_3','Activity or job title')+field('renamed_history_2','From','month')+field('renamed_history_1','Name of employer or school')),
+  {'Principal applicant|personal.0.activity':'Student','Principal applicant|personal.0.from':'2020-01','Principal applicant|personal.0.organization':'Example College'}),
+ ('IMM 5562',named_rows('IMM 5562','Travel entry 1',field('changed_trip_3','Destination (city, country)')+field('changed_trip_1','Date of departure','date')+field('changed_trip_2','Date of return','date')),
+  {'Principal applicant|travel.0.departure':'2024-03-01','Principal applicant|travel.0.return':'2024-03-04','Principal applicant|travel.0.destination':'Paris, France'})
+]
+def run():
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or pw.chromium.executable_path,args=['--no-sandbox'])
+        ctx=browser.new_context(offline=True)
+        page=ctx.new_page()
+        current={'markup':''}
+        unexpected=[]
+        def route(r):
+            if r.request.url.startswith(HOST+'/en/application/') and r.request.is_navigation_request():
+                r.fulfill(body=current['markup'],content_type='text/html')
+            else:
+                unexpected.append(r.request.url);r.abort()
+        ctx.route('**/*',route)
+        def open_fixture(html,path='/en/application/case/'+DRAFT):
+            current['markup']=html;page.goto(HOST+path)
+            for file in ['pr-rules.js','agent.js','portal-step.js']:
+                page.add_script_tag(content=(ROOT/'extension'/file).read_text())
+        def step(data=None):
+            return page.evaluate('a=>prStep({...a,rules:PR_ROW_RULES,limits:PRAgent.limits,vocabulary:PRAgent.vocabulary})',data or {})
+        def packet(scan,answers,operation='fill',mappings=None):
+            keys=[f['person']+'|'+(f['prefix']+mappings[str(i)] if f.get('caption') and mappings else f['key']) for i,f in enumerate(scan['fields'])]
+            return {'token':scan['token'],'operation':operation,'answers':[answers[k] for k in keys],
+                    'missing':[],'mappings':mappings or {}}
+        checks=0
+        for formid,html,answers in FIXTURES:
+            open_fixture(html)
+            scan=step()
+            assert scan.get('form')==formid and scan.get('blocked')==0, scan
+            expected=set(answers)
+            assert {f['person']+'|'+f['key'] for f in scan['fields']}==expected,scan
+            result=step(packet(scan,answers))
+            assert result['changed']==len(expected) and not result.get('interrupted'),result
+            result=step(packet(step(),answers,'compare'))
+            assert result['matched']==len(expected) and not result['conflicts'],result
+            print('PASS',formid,'reordered controls, renamed IDs, label alternatives, role scope and readback:',len(expected),'fields')
+            checks+=1
+        # A live masked DOB may expose the same caption twice; only identical labels are accepted.
+        dob=field('fresh_dob','Date of birth (YYYY/MM/DD)',double=True).replace('type="text"','type="text" placeholder="YYYY/MM/DD" value="____/__/__"')
+        open_fixture(form('Your profile','<p>Principal applicant</p>'+dob),'/en/application/profile/'+DRAFT)
+        scan=step();assert scan.get('blocked')==0 and scan['fields'][0]['key']=='dob',scan
+        result=step(packet(scan,{'Principal applicant|dob':'1990-03-15'})); assert result['changed']==1,result
+        assert page.locator('#fresh_dob').input_value()=='1990/03/15'
+        print('PASS duplicated identical DOB labels and correct masked formatting');checks+=1
+        # Active dependant editor duplicated visible ID: refuse rather than pick first.
+        open_fixture(form('Your profile','<p>Principal applicant</p>'+dob+group('Add spouse or dependent information',dob)),'/en/application/profile/'+DRAFT)
+        assert 'Duplicate visible control' in step().get('error','')
+        assert page.locator('#fresh_dob').count()==2
+        assert page.locator('#fresh_dob').first.input_value()=='____/__/__'
+        print('PASS ambiguous principal/dependant DOB is stopped');checks+=1
+        # Different labels on the same field are not considered equivalent.
+        open_fixture(form('Your profile','<p>Principal applicant</p>'+field('mixed','Family name(s)')+'<label for="mixed">Given name(s)</label>'),'/en/application/profile/'+DRAFT)
+        assert step().get('error')
+        print('PASS inconsistent visible labels abstain');checks+=1
+        # Paraphrase recognized via bundled vocabulary, not arbitrary ID.
+        open_fixture(form('IMM 0008',group('Principal applicant',field('renamed','Last name on passport'))))
+        scan=step();assert scan.get('blocked')==0,scan
+        f=scan['fields'][0]; assert f.get('caption')
+        mapped=page.evaluate('f=>PRAgent.predict(f).auto',f)
+        assert mapped=='surname',mapped
+        r=step(packet(scan,{'Principal applicant|surname':'Example'},mappings={'0':mapped}))
+        assert r['changed']==1,r
+        print('PASS safe caption paraphrase auto-mapping');checks+=1
+        # Unknown field stays blocked before entry.
+        open_fixture(form('IMM 0008',group('Principal applicant',field('known','Surname')+field('unknown','Mystery legal certification field'))))
+        scan=step();assert scan.get('blocked')==1,scan
+        r=step(packet(scan,{'Principal applicant|surname':'Example'}))
+        assert r.get('error') and not page.locator('#known').input_value()
+        print('PASS new unsupported question prevents writes');checks+=1
+        # Changing a visible field, even with the same apparent target, invalidates the scan.
+        open_fixture(form('IMM 0008',group('Principal applicant',field('some_id','Surname'))))
+        scan=step();page.locator('#some_id').evaluate("e=>e.id='changed_after_scan'")
+        r=step(packet(scan,{'Principal applicant|surname':'Example'}))
+        assert r.get('error') and not page.locator('#changed_after_scan').input_value()
+        print('PASS stale scan rejected after live layout drift');checks+=1
+        # The new case prefix must neither permit submitted routes nor cross-draft navigation.
+        html=form('Your application','<a href="/en/application/imm0008/'+DRAFT+'">IMM 0008</a>'+
+                  '<a href="/en/application/case/999999/imm0008">IMM 0008</a>'+
+                  '<a href="/en/application/case/'+DRAFT+'/submission">IMM 5406</a>')
+        open_fixture(html)
+        s=step();assert s['draft']==DRAFT and len(s['actions'])==1 and s['actions'][0]['dest']=='IMM 0008',s
+        open_fixture(html,'/en/application/case/'+DRAFT+'/submission')
+        assert step().get('error')
+        print('PASS same-draft navigation only; protected submission and cross-draft links denied');checks+=1
+        assert not unexpected,unexpected
+        ctx.close();browser.close()
+        print('PASS',checks,'offline fixture scenarios; no external requests, no real applicant data.')
+if __name__=='__main__': run()

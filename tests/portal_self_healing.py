@@ -374,6 +374,25 @@ def run():
         assert page.locator('#noneSelected').is_checked()
         open_fixture(eo.replace('id="nameOfOrganization0"','id="nameOfOrganization0" value="Existing organization"'),ep);assert step(noorg).get('error')
         print('PASS Schedule A explicit None only and existing-membership conflict protection');checks+=1
+        for number,title,table,caption,labels in [
+            ('7','Section F: Government positions','gov','Government positions 1',['From (YYYY/MM)','To (YYYY/MM)','Country/territory and level of jurisdiction (national, regional, municipal)','Department/branch','Activity and/or positions held']),
+            ('8','Section G: Military and paramilitary service','mil','Military and paramilitary service 1',['Name of country or territory','Branch of service, unit numbers and names of your commanding officers','From (YYYY/MM)','To (YYYY/MM)','Rank(s)','Reason for end of service','Dates and places of any active combat:'])]:
+            layout=form('Schedule A (Background/Declaration)','<h2>'+title+'</h2>'+field('noneSelected','None','checkbox')+group(caption,''.join(field('history'+str(i),l) for i,l in enumerate(labels)))+'<button type="submit">Save and continue</button>')
+            pth=spath.replace('page3','page'+number)
+            scope={**fam_scope,'roster':[listed[0],{**listed[1],table+'Answer':'No',table+'Rows':0}]}
+            open_fixture(layout,pth);sc=step(scope);assert sc.get('blocked')==0 and len(sc['fields'])==1,sc
+            res=step({**scope,**packet(sc,{'Spouse / partner|'+table+'_answer':'No'})});assert res['changed']==1,res
+            assert page.locator('#noneSelected').is_checked()
+            print('PASS exact Schedule A',table,'None and verified owner');checks+=1
+        ad=form('Schedule A (Background/Declaration)','<h2>Section H: Addresses</h2>'+group('Address 1',field('from0','From (YYYY/MM)')+field('to0','To (YYYY/MM)').replace('type="text"','type="text" disabled value="2026/12"')+field('street0','Street and number').replace('type="text"','type="text" disabled value="123 Example St"')+field('city0','City or town').replace('type="text"','type="text" disabled value="Hamilton"')+field('province0','Province, state or district').replace('type="text"','type="text" disabled value="ON"')+field('country0','Country or territory').replace('type="text"','type="text" disabled value="Canada"')+field('postal0','Postal code or zip code').replace('type="text"','type="text" disabled value="A1A 1A1"'))+'<button type="button">Add another</button><button type="submit">Save and continue</button>')
+        ap=spath.replace('page3','page9')
+        open_fixture(ad,ap);sc=step(fam_scope);assert sc.get('blocked')==0 and len(sc['fields'])==7 and sc['fields'][1]['currentAddressEnd'],sc
+        a2={f'Spouse / partner|addresses.0.{k}':v for k,v in [('from_month','2024-09'),('to_month','2026-12'),('street','123 Example St'),('city','Hamilton'),('region','ON'),('country','Canada'),('postal','A1A 1A1')]}
+        different={**a2,'Spouse / partner|addresses.0.street':'Wrong Street'}
+        res=step({**fam_scope,**packet(sc,different)});assert len(res['conflicts'])==1 and res['changed']==0,res
+        res=step({**fam_scope,**packet(step(fam_scope),a2)});assert res['changed']==1 and len(res['inherited'])==6,res
+        open_fixture(ad.replace(field('from0','From (YYYY/MM)'),'') ,ap);assert step(fam_scope).get('error')
+        print('PASS inherited address values, exact month, no overwrite and missing field protection');checks+=1
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.
         for value,expected in [('2: 02','conflicts'),('0: null','blank')]:

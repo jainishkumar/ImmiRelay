@@ -7,7 +7,7 @@ import os
 ROOT=Path(__file__).resolve().parents[1]
 HOST='https://prson-srpel.apps.cic.gc.ca'
 DRAFT='123456'
-BASE='<style>main,fieldset,div{padding:4px}input,label{display:block}</style>My applications'
+BASE='<meta charset="utf-8"><style>main,fieldset,div{padding:4px}input,label{display:block}</style>My applications'
 def field(id,label,kind='text',double=False):
     return f'<div><label for="{id}">{escape(label)}</label>'+ (f'<label for="{id}">{escape(label)}</label>' if double else '')+f'<input id="{id}" type="{kind}"></div>'
 def group(legend,entries): return '<fieldset><legend>'+legend+'</legend>'+entries+'</fieldset>'
@@ -252,7 +252,7 @@ def run():
             group('Occupation information',field('currentOccupation','Current occupation')+field('intendedOccupation','Intended occupation'))+'<button>Save and continue</button>')
         edpath='/en/application/case/'+DRAFT+'/imm0008/page7'
         ed={'Principal applicant|education_level_choice':'Bachelor’s Degree','Principal applicant|education_total_years':'17','Principal applicant|occupation':'Example Assistant','Principal applicant|intended_occupation':'Example Technician'}
-        for html in (education,education.replace('educationLevel','renamed_level').replace('numberOfYear','renamed_years').replace('currentOccupation','renamed_current').replace('intendedOccupation','renamed_intended')):
+        for html in (education,education.replace('Bachelor’s Degree',"Bachelor's Degree").replace('educationLevel','renamed_level').replace('numberOfYear','renamed_years').replace('currentOccupation','renamed_current').replace('intendedOccupation','renamed_intended')):
             open_fixture(html,edpath)
             scan=step();assert scan['blocked']==0 and len(scan['fields'])==4,scan
             res=step(packet(scan,ed));assert res['changed']==4,res

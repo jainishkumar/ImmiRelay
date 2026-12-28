@@ -455,7 +455,7 @@ def run():
         # Test both a new entry and repairing the exact previously rejected
         # value. Other answers and ordinary warnings must not be overwritten.
         cert=dict(ed2);cert['Spouse / partner|education.0.credential_type']='Ontario College Certificate'
-        open_fixture(ec,spath);sc=step(fam_scope)
+        open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
         ci=next(i for i,f in enumerate(sc['fields']) if f['key']=='education.0.credential_type')
         assert sc['fields'][ci]['limit']==17,sc
         res=step({**fam_scope,**packet(sc,cert)});assert res['changed']==len(cert) and ci in res['lengthAdapted'],res
@@ -474,23 +474,23 @@ def run():
         assert step({**fam_scope,**packet(step(fam_scope),cert,'compare')})['matched']==len(cert)
         print('PASS hidden 17-character credential constraint, new entry and exact invalid prior-value repair');checks+=1
         for full,short in [('Ontario College Graduate Certificate','ON Coll Grad Cert'),('Secondary School Certificate','Sec School Cert.'),('Higher Secondary Certificate','Higher Sec Cert.')]:
-            open_fixture(ec,spath);alt=dict(ed2);alt['Spouse / partner|education.0.credential_type']=full
+            open_fixture(ec,spath.replace('page3','page4'));alt=dict(ed2);alt['Spouse / partner|education.0.credential_type']=full
             sc=step(fam_scope);result=step({**fam_scope,**packet(sc,alt)})
             assert result['changed']==len(alt) and page.locator('#typeOfDiploma0').input_value()==short,result
             assert step({**fam_scope,**packet(step(fam_scope),alt,'compare')})['matched']==len(alt)
         # An unidentified credential cannot be truncated to an apparent award.
-        open_fixture(ec,spath);alt=dict(ed2);alt['Spouse / partner|education.0.credential_type']='Unrecognized Academic Award With Ambiguous Meaning'
+        open_fixture(ec,spath.replace('page3','page4'));alt=dict(ed2);alt['Spouse / partner|education.0.credential_type']='Unrecognized Academic Award With Ambiguous Meaning'
         sc=step(fam_scope);result=step({**fam_scope,**packet(sc,alt)})
         assert result['limitFailures'] and not result['changed'] and page.locator('#typeOfDiploma0').input_value()=='',result
         # A different existing answer stays unchanged, even if also overlong.
-        open_fixture(ec,spath);page.locator('#typeOfDiploma0').fill('Unrelated Existing Certificate')
+        open_fixture(ec,spath.replace('page3','page4'));page.locator('#typeOfDiploma0').fill('Unrelated Existing Certificate')
         result=step({**fam_scope,**packet(step(fam_scope),cert)})
         assert result['conflicts'] and not result['changed'] and page.locator('#typeOfDiploma0').input_value()=='Unrelated Existing Certificate',result
         print('PASS distinct college and high-school award abbreviations; unknown credential and existing discrepancies protected');checks+=1
         # A new portal-only limit surfaces AFTER the first field write. The
         # controller must observe it, retain it after the warning disappears,
         # and re-read the same shortened answer without a second save.
-        open_fixture(ec,spath)
+        open_fixture(ec,spath.replace('page3','page4'))
         study=dict(ed2);study['Spouse / partner|education.0.field_of_study']='Human Factors and Ergonomics'
         page.evaluate("""() => {
           const e=document.querySelector('#fieldOfStudy0');

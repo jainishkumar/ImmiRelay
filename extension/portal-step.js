@@ -142,7 +142,7 @@ function prStep(req) {
   const validation=()=>{
     const warnings=all('[aria-invalid=true],[role=alert],.invalid-feedback,.error-message',area).filter(e=>!inNotice(e)&&(e.getAttribute('aria-invalid')==='true'||!!title(e)));
     if(!warnings.length)return false;
-    const issues=all('input[type=text],textarea',area).map(e=>({e,...lengthEvidence(e)})).filter(x=>x.limit&&x.e.value.length>x.limit);
+    const issues=all('input,textarea',area).filter(e=>e.type==='text'||e.tagName==='TEXTAREA').map(e=>({e,...lengthEvidence(e)})).filter(x=>x.limit&&x.e.value.length>x.limit);
     return warnings.some(e=>{
       if(issues.some(x=>x.e===e))return false;
       // Do not suppress a global or ambiguous warning, even if it contains

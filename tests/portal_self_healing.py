@@ -130,7 +130,7 @@ def run():
             '<label for="prov5">Province/Territory</label><select id="prov5"><option value="0: null">Select</option><option value="9: 06">ON</option></select>'+
             '<label for="city5">City/Town</label><select id="city5"></select>'+
             '<button>Save and continue</button><button>Submit application</button>'+
-            '<script>document.getElementById("prov5").addEventListener("change",()=>{const c=document.getElementById("city5");c.disabled=false;c.add(new Option("Select","0: null"));c.add(new Option("Hamilton","14: 448"));});</script>')
+            '<script>document.getElementById("prov5").addEventListener("change",()=>{const c=document.getElementById("city5");c.disabled=false;c.add(new Option("Select","0: null"));c.add(new Option("Hamilton, ON","14: 448"));});</script>')
         open_fixture(details,'/en/application/case/'+DRAFT+'/imm0008/page2')
         a={'Principal applicant|correspondence_lang':'English','Principal applicant|interview_lang':'English',
            'Principal applicant|interpreter_requested':'No','Principal applicant|intended_province':'Ontario','Principal applicant|intended_city':'Hamilton'}
@@ -138,10 +138,31 @@ def run():
         res=step(packet(scan,a));assert res['changed']==1 and res['rescan'] and page.locator('#prov5').input_value()=='9: 06',res
         scan=step();assert not scan['regionWaiting'] and len(scan['fields'])==5,scan
         res=step(packet(scan,a));assert res['changed']==3 and res['matched']==2 and res['inherited']==[0],res
-        proof=step(packet(step(),a,'compare'));assert proof['matched']==5,proof
+        proof=step(packet(step(),a,'compare'));assert proof['matched']==5 and len(proof['adapted'])>=2,proof
         scan=step();assert len(scan['actions'])==1 and scan['actions'][0]['kind']=='save',scan
         assert page.locator('#corr5').is_disabled() and page.locator('#corr5').input_value()=='1: 01'
         print('PASS exact live IMM 0008 select codes, inherited disabled English, dynamic city, five verified answers, exact save only');checks+=1
+        # Wrong province suffix must not be silently adopted.
+        open_fixture(details.replace("Hamilton, ON","Hamilton, BC"),'/en/application/case/'+DRAFT+'/imm0008/page2')
+        res=step(packet(step(),a));assert res['rescan'],res
+        scan=step();res=step(packet(scan,a));assert res['blank'] and res['changed']==0,res
+        print('PASS incompatible city/province combination is not guessed');checks+=1
+        # Coded country names and a real field length limit.
+        passport=form('Generic application form for Canada (IMM 0008)',
+            '<h2>Passport</h2><label for="passportNumber">Passport/Travel document number</label><input id="passportNumber" maxlength="9">'+
+            '<label for="countryOfIssue">Country of issue</label><select id="countryOfIssue"><option value="">Select</option><option value="18: 356">IND (India)</option></select>'+
+            '<label for="issueDate">Issue date (YYYY/MM/DD)</label><input id="issueDate" placeholder="YYYY/MM/DD">'+
+            '<label for="expiryDate">Expiry date (YYYY/MM/DD)</label><input id="expiryDate" placeholder="YYYY/MM/DD"><button>Save and continue</button>')
+        open_fixture(passport,'/en/application/case/'+DRAFT+'/imm0008/page5')
+        p={'Principal applicant|passport':'X12345678','Principal applicant|passport_country':'India','Principal applicant|passport_issue':'2022-01-01','Principal applicant|passport_expiry':'2032-01-01'}
+        scan=step();assert scan['blocked']==0 and len(scan['fields'])==4,scan
+        too_long=dict(p);too_long['Principal applicant|passport']='X123456789'
+        res=step(packet(scan,too_long));assert res['limitFailures'] and res['changed']==0,res
+        res=step(packet(step(),p));assert res['changed']==4 and len(res['adapted'])==3,res
+        assert page.locator('#countryOfIssue').input_value()=='18: 356'
+        assert page.locator('#passportNumber').input_value()=='X12345678'
+        assert step(packet(step(),p,'compare'))['matched']==4
+        print('PASS coded issuing country, exact date masks, and refuses an overlength ID without truncation');checks+=1
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.
         for value,expected in [('2: 02','conflicts'),('0: null','blank')]:

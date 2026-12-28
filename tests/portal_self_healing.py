@@ -359,6 +359,21 @@ def run():
         res=step({**fam_scope,**packet(step(fam_scope),ed2)});assert res['changed']==7,res
         assert page.locator('#from0').input_value()=='2019/09'
         print('PASS exact Schedule A education controls, wrong portal month placeholder and no inferred credential');checks+=1
+        dh=form('Schedule A (Background/Declaration)','<h2>Section D: Personal history</h2>'+group('Personal history 1',field('from0','From (YYYY/MM)')+field('to0','To (YYYY/MM)')+field('activity0','Activity')+field('cityAndCountry0','City/town and country/territory')+field('status0','Status in country or territory')+field('nameOfEmployerOrSchool0','Name of company, employer, school, facility (as applicable)'))+'<button type="button">Add another</button><button type="submit">Save and continue</button>')
+        dp=spath.replace('page3','page5')
+        open_fixture(dh,dp);sc=step(fam_scope);assert sc.get('blocked')==0 and len(sc['fields'])==6,sc
+        hist={f'Spouse / partner|personal.0.{k}':v for k,v in [('from_month','2019-09'),('to_month','2023-06'),('activity','Student'),('city_country','Hamilton, Canada'),('status','Student'),('organization','Example University')]}
+        res=step({**fam_scope,**packet(sc,hist)});assert res['changed']==6,res
+        assert step({**fam_scope,**packet(step(fam_scope),hist,'compare')})['matched']==6
+        print('PASS Schedule A personal history, exact labels, month format and verified owner');checks+=1
+        eo=form('Schedule A (Background/Declaration)','<h2>Section E: Membership and association with organizations</h2>'+field('noneSelected','None','checkbox')+group('Membership 1',field('from0','From (YYYY/MM)')+field('to0','To (YYYY/MM)')+field('nameOfOrganization0','Name of organization')+field('typeOfOrganization0','Type of organization')+field('activities0','Activities and/or positions held within organization')+field('cityAndCountry0','City and country/territory'))+'<button type="button">Add another</button><button type="submit">Save and continue</button>')
+        ep=spath.replace('page3','page6')
+        noorg={**fam_scope,'roster':[listed[0],{**listed[1],'orgAnswer':'No','orgRows':0}]}
+        open_fixture(eo,ep);sc=step(noorg);assert sc.get('blocked')==0 and len(sc['fields'])==1,sc
+        res=step({**noorg,**packet(sc,{'Spouse / partner|org_answer':'No'})});assert res['changed']==1,res
+        assert page.locator('#noneSelected').is_checked()
+        open_fixture(eo.replace('id="nameOfOrganization0"','id="nameOfOrganization0" value="Existing organization"'),ep);assert step(noorg).get('error')
+        print('PASS Schedule A explicit None only and existing-membership conflict protection');checks+=1
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.
         for value,expected in [('2: 02','conflicts'),('0: null','blank')]:

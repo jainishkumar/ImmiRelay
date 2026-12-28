@@ -123,6 +123,19 @@ function prStep(req) {
   }
   const appDetails=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page2$/i.test(location.pathname)&&
     headings.some(h=>h.matches('h2')&&title(h)==='Application details');
+  const appPersonal=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page3$/i.test(location.pathname)&&
+    headings.some(h=>h.matches('h2')&&title(h)==='Personal details');
+  const appContact=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page4$/i.test(location.pathname)&&
+    headings.some(h=>h.matches('h2')&&title(h)==='Contact information');
+  const appPassport=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page5$/i.test(location.pathname)&&
+    headings.some(h=>h.matches('h2')&&title(h)==='Passport');
+  const appNational=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page6$/i.test(location.pathname)&&
+    headings.some(h=>h.matches('h2')&&title(h)==='National identity document');
+  const sectionId=new URL(location.href).searchParams.get('pageId');
+  const familyA=!!verifiedForm&&form==='IMM 5406'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A');
+  const scheduleA=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A: Personal details');
+  const travelOwner=!!verifiedForm&&form==='IMM 5562'&&
+    (sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A: Principal applicant (yourself)')?'Principal applicant':'');
   const intro=!!verifiedForm&&!all(controls,area).length&&headings.some(h=>/^before you get started$/i.test(title(h)))&&
     all('a,button',area).filter(e=>/^continue$/i.test(title(e))).length===1;
   if(!hub&&urlForm&&form!=='IMM '+urlForm[1])return fail('The heading and route indicate different forms.');
@@ -153,6 +166,49 @@ function prStep(req) {
   };
   const mail={mail_box:'P.O. Box',mail_unit:'Apt./Unit',mail_no:'Street no.',mail_street:'Street Name',mail_city:'City/Town',
      mail_country:'Country',mail_region:'Province/State',mail_postal:'Postal Code',mail_district:'District'};
+  // Exact observed personal-detail controls. A field's label must agree with
+  // its known meaning; the identifier is used only to disambiguate repeated
+  // captions (e.g. country or spouse/own name). Unique labels can survive ID changes.
+  const personalMap=[
+    ['familyName','Family name(s)','','surname'],
+    ['givenName','Given name(s)','','given'],
+    ['uci','UCI','','uci'],
+    ['sex','Sex','Physical characteristics','gender'],
+    ['eyeColour','Eye colour','Physical characteristics','eyes'],
+    ['heightInCM','Height (in cm)','Physical characteristics','height'],
+    ['dob','Date of birth (YYYY/MM/DD)','Birth information','dob'],
+    ['cityOfBirth','Place of birth','Birth information','birth_city'],
+    ['countryOfBirth','Country of birth','Birth information','birth_country'],
+    ['citizenship1','Country','Citizenship(s)','citizenship'],
+    ['citizenship2','Country','Citizenship(s)','citizenship_second'],
+    ['currentCountry','Country','Current country of residence','residence_country'],
+    ['immigrationStatus','Status','Current country of residence','residence_category'],
+    ['startDateofImmigrationStatus','From (YYYY/MM/DD)','Current country of residence','residence_from_date'],
+    ['endDateOfImmigrationStatus','To (YYYY/MM/DD)','Current country of residence','residence_to_date'],
+    ['dateOfLastEntry','Date (YYYY/MM/DD)','Date and place of your last entry to Canada','last_entry_date'],
+    ['placeOfLastEntry','Place','Date and place of your last entry to Canada','last_entry_place'],
+    ['maritalStatus','Current marital status','Marital and relationship status','marital'],
+    ['dateOfMarriageOrCommonLaw','Date (YYYY/MM/DD)','','relationship_date'],
+    ['familyNameOfSpouse','Family name(s)','','spouse_surname'],
+    ['givenNameOfSpouse','Given name(s)','','spouse_given']
+  ];
+  const personalQuestion={
+    'Have you ever used any other name (e.g. nickname, maiden name, alias, etc.)?':'other_names_answer',
+    'Previous countries of residence: during the past five years, have you lived in any country other than your country of citizenship or your current country of residence (indicated above) for more than six months?':'previous_residence_answer',
+    'Have you previously been married or in a common-law relationship?':'prior_relationship'
+  };
+  const contactGroup={
+    'Primary Telephone Number':{'Type':'phone_type','Country Code':'phone_country_code','No.':'phone_local_number','Ext.':'phone_extension'},
+    'Alternate Telephone Number':{'Type':'alternate_type','Country Code':'alternate_country_code','No.':'alternate_number','Ext.':'alternate_extension'},
+    'Fax Number':{'Country Code':'fax_country_code','No.':'fax_number','Ext.':'fax_extension'}
+  };
+  const fieldsetCaption=e=>title(e.closest('fieldset')?.querySelector(':scope > legend,:scope > span,:scope > h3,:scope > h4'));
+  // Help text can be part of a label, but only accept the exact first-line
+  // caption on a route-verified section; don't use it for unknown controls.
+  const firstLine=e=>{
+    const a=[...new Set([...(e.labels||[])].filter(visible).map(l=>norm(l.innerText.split('\n')[0])).filter(Boolean))];
+    return a.length===1?a[0]:'';
+  };
   const years={primary_years:'Elementary/primary school',secondary_years:'Secondary/high school',college_years:'University/college',other_years:'Trade school or other post-secondary school'};
   const match=(dict,label)=>Object.keys(dict).find(k=>dict[k].split('|').some(x=>x.toLowerCase()===label.toLowerCase()));
   // Match explicit ordinals, never the display order of two similar records.
@@ -213,28 +269,82 @@ function prStep(req) {
     if(labels.length>1||aria&&labels.length&&labels[0]!==aria)return '';
     return labels[0]||(!el.labels?.length?aria:'');
   }
+  let sectionOwner='',roleControls=new Set();
+  if(familyA||scheduleA){
+    const locked=(id,label,type)=>pageControls.filter(e=>e.id===id&&firstLine(e)===label&&e.type===type&&!unlocked(e));
+    const birth=locked(familyA?'applicantDOB':'dob',familyA?'Date of Birth (YYYY/MM/DD)':'Date of birth (YYYY/MM/DD)','text');
+    const n=familyA?locked('applicantFullName','Full name','text'):locked('familyName','Family name(s)','text');
+    const g=familyA?[]:locked('givenName','Given name(s)','text');
+    const matches=(req.roster||[]).filter(p=>birth.length===1&&norm(birth[0].value).replaceAll('/','-')===p.dob&&n.length===1&&
+      (familyA?norm(n[0].value).toLowerCase()===norm(p.given+' '+p.surname).toLowerCase():
+        norm(n[0].value).toLowerCase()===norm(p.surname).toLowerCase()&&g.length===1&&norm(g[0].value).toLowerCase()===norm(p.given).toLowerCase()));
+    const choices=pageControls.filter(e=>e.type==='radio'&&!unlocked(e)&&['Yourself (the principal applicant)','On behalf of any of your family members 18 years of age or older'].includes(firstLine(e)));
+    if(matches.length!==1||choices.length!==2||choices.filter(e=>e.checked).length!==1||
+       (firstLine(choices.find(e=>e.checked))==='Yourself (the principal applicant)')!==(matches[0].role==='Principal applicant'))
+      return fail('The locked identity or household role does not match the reviewed intake. No fields were changed.');
+    sectionOwner=matches[0].role;roleControls=new Set(choices);
+    if(req.owner&&req.owner!==sectionOwner)return fail('The selected household member differs from this form.');
+  }
+  const familyLabels={
+    name:'Full name',dob:'Date of Birth (YYYY/MM/DD)',birth_country:'Country or territory of birth',
+    marital:'Marital status',email:'Email',address:'Provide address below. Give city/town and country or territory (maximum 80 characters):|Provide address below. If deceased, give city or town, country or territory and date (maximum 80 characters):'
+  };
+  const familyGroups={
+    'Relationship - Applicant':'self','Relationship - Spouse, common-law partner or conjugal partner':'partner',
+    'Relationship - Parent 1 (mother or father)':'mother','Relationship - Parent 2 (mother or father)':'father'
+  };
+  const scheduleMap=[
+    ['familyName','Family name(s)','surname'],['givenName','Given name(s)','given'],
+    ['nativeFullName','Full name','native_name'],['dob','Date of birth (YYYY/MM/DD)','dob'],
+    ['familyNameFather','Family name(s)','father_surname'],['givenNameFather','Given name(s)','father_given'],
+    ['sectionAFormFatherDOB','Date of birth (YYYY/MM/DD)','father_dob'],['sectionAFormFatherDeceasedDate','Date of death, if deceased (YYYY/MM/DD)','father_deceased_date'],
+    ['sectionAFormFatherCityOfBirth','Town/city of birth','father_birth_city'],['sectionAFormFatherCountryOfBirth','Country or territory of birth','father_birth_country'],
+    ['familyNameMother','Family name(s) at birth','mother_surname'],['givenNameMother','Given name(s)','mother_given'],
+    ['sectionAFormMotherDOB','Date of birth (YYYY/MM/DD)','mother_dob'],['sectionAFormMotherDeceasedDate','Date of death, if deceased (YYYY/MM/DD)','mother_deceased_date'],
+    ['sectionAFormMotherCityOfBirth','Town/city of birth','mother_birth_city'],['sectionAFormMotherCountryOfBirth','Country or territory of birth','mother_birth_country']
+  ];
   for(const el of pageControls){
+    if(roleControls.has(el))continue; // verified inherited role radio, never altered
+    if(travelOwner&&el.type==='checkbox'&&firstLine(el)==='Did not travel'&&el.id==='haveNotTravelled'){
+      fields.push({person:travelOwner,key:'travel_answer',format:'checkbox',required:true});nodes.push(el);continue;
+    }
     if(el.type==='radio'){
       const box=el.closest('fieldset');
       if(radioPairs.has(box))continue;
-      const pair=box?all(controls,box):[];
+      const pair=box?all('input[type=radio]',box).filter(r=>r.name===el.name):[];
       const titles=box?all(':scope > span,:scope > legend',box):[];
       const textOf=r=>r.labels?.length===1&&visible(r.labels[0])?title(r.labels[0]):'';
       const question=title(titles[0]);
-      const key=profile&&question==='Residential address same as mailing address?'?'res_same':simpleQuestion(question);
-      const person=profile?'Principal applicant':ownerOf(el);
-      if(!key||!person||!box||pair.length!==2||!el.name||titles.length!==1||
-         !pair.every(r=>r.type==='radio'&&r.name===el.name&&unlocked(r))||
+      const plainQuestion=norm(box?.innerText.split('\n')[0]);
+      const group=fieldsetCaption(el)||plainQuestion;
+      let key=profile&&question==='Residential address same as mailing address?'?'res_same':simpleQuestion(question);
+      let person=profile?'Principal applicant':ownerOf(el),expected=['Yes','No'],optional=false;
+      if(appPersonal){key=personalQuestion[plainQuestion];person='Principal applicant';}
+      if(appPassport&&plainQuestion==='Do you have a valid passport/travel document?'){key='passport_valid';person='Principal applicant';}
+      if(appNational&&plainQuestion==='Do you have a national identity document?'){key='national_id';person='Principal applicant';}
+      if(appContact){
+        person='Principal applicant';
+        if(plainQuestion==='Residential address same as mailing address?')key='res_same';
+        else if(plainQuestion==='Do you want us to contact you using the email address used for this account?')key='email_contact_answer';
+        else if(['Primary Telephone Number','Alternate Telephone Number','Fax Number'].includes(group)){
+          key={'Primary Telephone Number':'phone_region','Alternate Telephone Number':'alternate_region','Fax Number':'fax_region'}[group];
+          expected=['Canada/US','Other'];optional=key!=='phone_region';
+        }
+      }
+      const locked=pair.length===2&&pair.every(r=>!unlocked(r));
+      if(!key||!person||!box||pair.length!==2||!el.name||
+         (!appPersonal&&!appContact&&!appPassport&&!appNational&&titles.length!==1)||
+         !pair.every(r=>r.type==='radio'&&r.name===el.name&&(unlocked(r)||locked))||
          [...document.querySelectorAll('input[type=radio]')].filter(r=>r.name===el.name).length!==2||
-         !['Yes','No'].every(t=>pair.some(r=>textOf(r)===t))||fields.some(f=>f.key===key&&f.person===person)){
-        blocked.push('Unclear residential choice');continue;
+         !expected.every(t=>pair.some(r=>textOf(r)===t))||fields.some(f=>f.key===key&&f.person===person)){
+        blocked.push('Unclear choice');continue;
       }
       const choices=Object.fromEntries(pair.map(r=>[textOf(r),r]));
       radioPairs.set(box,choices);
-      fields.push({person,key,format:'radio',required:true});
+      fields.push({person,key,format:'radio',required:!optional,radioChoices:expected});
       nodes.push(el);continue;
     }
-    const label=controlLabel(el);
+    const label=appPersonal||appContact||appPassport||appNational||familyA||scheduleA||travelOwner?firstLine(el)||controlLabel(el):controlLabel(el);
     let names=[],row,mailing=false,ambiguous=false;
     for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
       if(!node.matches(groups))continue;
@@ -248,17 +358,54 @@ function prStep(req) {
         if(hs.length>1&&(w||r))ambiguous=true;
       }
     }
-    if((profile||appDetails)&&!names.length&&!candidates.length)names=['Principal applicant'];
+    if((profile||appDetails||appPersonal||appContact||appPassport||appNational)&&!names.length&&!candidates.length)names=['Principal applicant'];
+    if(familyA||scheduleA||travelOwner){names=[sectionOwner||travelOwner];ambiguous=false;row=undefined;}
     if(names.length!==1||ambiguous||!label||!['select-one','text','textarea','date','month','email','tel','number'].includes(el.type)||
         (profile&&names[0]!=='Principal applicant')||(mailing&&names[0]!=='Principal applicant')){
       blocked.push('Unrecognized person, row or control');continue;
     }
     const person=names[0];
     let key,sourceForm='',extra={};
-    if(row){
+    if(familyA){
+      const group=familyGroups[fieldsetCaption(el)],col=match(familyLabels,label);
+      const prefix={self:'applicant',partner:'partner',mother:'mother',father:'father'}[group];
+      if(group&&col&&el.id.startsWith(prefix))key='family_'+group+'_'+col;
+    }else if(scheduleA){
+      const found=scheduleMap.filter(([id,l])=>el.id===id&&label===l);
+      if(found.length===1){key=found[0][2];if(['surname','given','dob','native_name'].includes(key))sourceForm='IMM 0008';}
+    }else if(travelOwner){
+      const group=fieldsetCaption(el);
+      if(group==='Your full name'&&['Family name(s)','Given name(s)'].includes(label)){
+        key=label==='Family name(s)'?'surname':'given';sourceForm='IMM 0008';
+      }else{
+        const n=group.match(/^Trip ([1-9]\d?)$/);
+        const cols={'From (YYYY/MM)':'from_month','To (YYYY/MM)':'to_month','Destination (city, country)':'destination','Length (for example: 6 days)':'duration','Purpose of travel (for example: business)':'purpose'};
+        if(n&&cols[label])key='travel.'+(Number(n[1])-1)+'.'+cols[label];
+      }
+    }else if(row){
       const col=match(row.cols,label);
       if(col)key=row.table+'.'+row.index+'.'+col;
     }else if(appDetails)key=match(applicationDetails,label);
+    else if(appPersonal){
+      const group=fieldsetCaption(el);
+      const matches=personalMap.filter(([,l,g])=>label===l&&group===g);
+      const exact=matches.filter(([id])=>el.id==='personalDetailsForm-'+id||el.name==='personalDetailsForm-'+id);
+      // The same exact label can occur for both applicant and spouse.
+      // Only a unique caption+group or matching observed semantic ID is safe.
+      const item=exact.length===1?exact[0]:matches.length===1?matches[0]:null;
+      key=item?.[3];
+    }else if(appContact){
+      const group=fieldsetCaption(el);
+      if(group==='Current Mailing Address')key=match(mail,label);
+      else if(contactGroup[group])key=contactGroup[group][label];
+      else if(['Email address','E-mail address','Email'].includes(label)&&el.id==='Email')key='email';
+    }
+    else if(appPassport||appNational){
+      const ids=appPassport?{passportNumber:['Passport/Travel document number','passport'],countryOfIssue:['Country of issue','passport_country'],issueDate:['Issue date (YYYY/MM/DD)','passport_issue'],expiryDate:['Expiry date (YYYY/MM/DD)','passport_expiry']}:
+        {nationalIdentityNumber:['National identity document number','national_id_number'],countryOfIssue:['Country of Issue','national_id_country'],issueDate:['Issue date (YYYY/MM/DD)','national_id_issue'],expiryDate:['Expiry date (YYYY/MM/DD)','national_id_expiry']};
+      const found=ids[el.id];
+      if(found&&found[0]===label)key=found[1];
+    }
     else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
     else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
     if(!row&&!key&&!mailing&&el.type==='select-one')key=simpleQuestion(label);
@@ -266,7 +413,7 @@ function prStep(req) {
       const identity=match(single,label);
       if(['given','surname','dob'].includes(identity)){key=identity;sourceForm='IMM 0008';}
     }
-    if(!key&&!appDetails&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
+    if(!key&&!appDetails&&!appPersonal&&!appContact&&!appPassport&&!appNational&&!familyA&&!scheduleA&&!travelOwner&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
       const family=row?.table||(mailing?'mail':(profile||form==='IMM 0008')?'identity':'');
       if(req.limits?.[family]){
         extra={caption:label.toLowerCase(),family,prefix:row?row.table+'.'+row.index+'.':''};
@@ -278,10 +425,12 @@ function prStep(req) {
        (el.disabled||![...el.options].some(o=>!o.disabled&&!o.closest('optgroup')?.disabled&&o.value&&!/^select(?: an option)?$/i.test(o.text.trim())))&&!regionWaiting){
       regionWaiting=true;continue;
     }
-    if(!key||!unlocked(el)&&!el.value){blocked.push('Unavailable or unfamiliar field');continue;}
+    if(!key||!unlocked(el)&&!el.value&&el.required){blocked.push('Unavailable or unfamiliar field');continue;}
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
-    fields.push({person,key,slash,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'});
+    const declaredLimit=label.match(/maximum (\d{1,4}) characters/i);
+    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):key==='last_entry_place'?30:0;
+    fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))});
     nodes.push(el);
   }
   if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
@@ -344,9 +493,9 @@ function prStep(req) {
       }
     }else if(!hub){
       if(!anchor){
-        table=match(explicitRows[form]||{},t)||'';
+        table=travelOwner&&t==='Add another'?'travel':match(explicitRows[form]||{},t)||'';
         if(table){
-          owner=ownerOf(e);
+          owner=travelOwner||ownerOf(e);
           if(owner&&fields.some(f=>f.person===owner&&(f.key.startsWith(table+'.')||f.family===table)))kind='add';
         }
       }
@@ -357,9 +506,11 @@ function prStep(req) {
     }
     if(kind)actions.push({kind,dest,e,owner,table});
   }
-  const description={role,form,draft,fields,rosterPage,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
+  const contactEmailMatch=appContact&&req.contactEmail?all('header, [role=banner]').flatMap(h=>h.innerText.match(/Signed in as\s+[^\s]+/ig)||[]).some(x=>x.replace(/^Signed in as\s+/i,'').trim().toLowerCase()===req.contactEmail.trim().toLowerCase()):null;
+  const accountEmailVisible=appContact&&all('header, [role=banner]').some(h=>/Signed in as\s+[^\s@]+@[^\s]+/i.test(h.innerText));
+  const description={role,form,draft,fields,rosterPage,contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
-  const getValue=e=>e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
+  const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
   const valid=()=>safe()&&roleOf()===role&&!critical()&&!validation()&&same(elements,layout())&&same(attrs,fingerprint(elements));
   if(!req.token){
@@ -381,47 +532,86 @@ function prStep(req) {
     if(resolved.has(unique))return fail('Two controls map to the same answer. Inspect this page.');
     resolved.add(unique);
   }
-  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[];
-  const blankOf=(e,f)=>!getValue(e)||profile&&f.key==='dob'&&f.slash&&e.value==='____/__/__'||
+  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],limitFailures={};
+  const blankOf=(e,f)=>!getValue(e)||f.slash&&/^[_/\s-]+$/.test(e.value)||
     e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
   for(const [i,f] of fields.entries()){
     const el=nodes[i],raw=req.answers[i];
-    const empty=blankOf(el,f);
+    let empty=blankOf(el,f);
+    if(el.type==='checkbox'&&f.key==='travel_answer'&&raw==='No'&&!el.checked){
+      const tripNodes=nodes.filter((n,j)=>fields[j].key.startsWith('travel.'));
+      if(tripNodes.some(n=>n.value&&!/^[_/\s-]+$/.test(n.value))){conflicts.push(i);continue;}
+      empty=true;
+    }
     if(!raw){
       if(!empty||f.required||req.missing.includes(i))blank.push(i);else skipped.push(i);
       continue;
     }
     let v=raw;
     if(f.key==='citizenship'&&/[,;|/]/.test(v)){blank.push(i);continue;}
-    if(el.type==='radio'){
-      if(!['Yes','No'].includes(v)){blank.push(i);continue;}
+    if(el.type==='checkbox'){if(!['Yes','No'].includes(v)){blank.push(i);continue;}}else if(el.type==='radio'){
+      if(!(f.radioChoices||['Yes','No']).includes(v)){blank.push(i);continue;}
     }else if(el.type==='select-one'){
       const provinces={Alberta:'AB','British Columbia':'BC',Manitoba:'MB','New Brunswick':'NB','Newfoundland and Labrador':'NL','Nova Scotia':'NS','Northwest Territories':'NT',Nunavut:'NU',Ontario:'ON','Prince Edward Island':'PE',Quebec:'QC',Saskatchewan:'SK',Yukon:'YT'};
-      const allowed=f.key==='intended_province'?[v,provinces[v],...Object.keys(provinces).filter(k=>provinces[k]===v)].filter(Boolean):[v];
-      const opts=[...el.options].filter(o=>allowed.includes(o.text.trim())&&o.value);
+      const canonical=x=>String(x||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+      let allowed=[v];
+      if(['intended_province','mail_region'].includes(f.key))allowed.push(provinces[v],...Object.keys(provinces).filter(k=>provinces[k]===v));
+      if(f.key==='intended_city'){
+        const parent=fields.findIndex(x=>x.person===f.person&&x.key==='intended_province');
+        const stated=req.answers[parent],code=provinces[stated]||Object.values(provinces).find(p=>p===stated),full=Object.keys(provinces).find(p=>provinces[p]===code);
+        // Accept a province suffix only if it is the same verified province.
+        // Never strip arbitrary suffixes, and never choose among two matches.
+        if(parent>=0&&code&&getValue(nodes[parent])&&nodes[parent].selectedOptions?.length&&
+           [code,full].some(p=>canonical(p)===canonical(nodes[parent].selectedOptions[0].text))){
+          if(!v.includes(','))allowed.push(v+', '+code,v+', '+full);
+        }
+      }
+      if(f.key==='gender'){const g={Female:'F Female',Male:'M Male',Unknown:'U Unknown','Another gender':'X Another gender'};allowed.push(g[v],...Object.keys(g).filter(k=>g[k]===v));}
+      if(f.key==='marital'&&v==='Annulled')allowed.push('Annulled Marriage');
+      const accepted=new Set(allowed.filter(Boolean).map(canonical));
+      const opts=[...el.options].filter(o=>{
+        if(!o.value)return false;
+        if(accepted.has(canonical(o.text)))return true;
+        if(['passport_country','national_id_country'].includes(f.key)){
+          const coded=o.text.trim().match(/^[A-Z]{3}\s+\(([^()]+)\)$/);
+          return !!coded&&accepted.has(canonical(coded[1]));
+        }
+        return false;
+      });
       if(opts.length!==1||[...el.options].filter(o=>o.value===opts[0].value).length!==1){blank.push(i);continue;}
       // A disabled SELECT inherits its saved answer from an earlier profile.
       // Read back a unique exact choice, without trying to unlock or change it.
       // Disabled options/groups are acceptable for verification only, never entry.
       const target=opts[0];
       if(empty&&(target.disabled||target.closest('optgroup')?.disabled||!unlocked(el))){blank.push(i);continue;}
+      if(target.text.trim()!==v)adapted.push(i);
       v=target.value;
-    }else if(/(?:^|\.)(?:dob|departure|return|from|to|passport_expiry|passport_issue)$/.test(f.key)){
+    }else if(travelOwner&&/\.(?:from_month|to_month)$/.test(f.key)){
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)){blank.push(i);continue;}
+      v=v.replace('-','/');adapted.push(i);
+    }else if(/(?:^|\.)(?:dob|departure|return|from|to|passport_expiry|passport_issue|relationship_date|residence_from_date|residence_to_date|last_entry_date|national_id_issue|national_id_expiry|family_self_dob|family_partner_dob|family_mother_dob|family_father_dob|father_dob|mother_dob|father_deceased_date|mother_deceased_date)$/.test(f.key)){
       const month=/\.(?:from|to)$/.test(f.key),fmt=month?'YYYY-MM':'YYYY-MM-DD';
       if(!(month?/^\d{4}-(0[1-9]|1[0-2])$/:/^\d{4}-\d{2}-\d{2}$/).test(v)||
         !month&&(Number.isNaN(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)||
         !(el.type===(month?'month':'date')||el.type==='text'&&[fmt,fmt.replaceAll('-','/')].includes(el.placeholder))){
         blank.push(i);continue;
       }
-      if(f.slash)v=v.replaceAll('-','/');
+      if(f.slash){v=v.replaceAll('-','/');adapted.push(i);}
     }else if(el.type==='month'||el.type==='date'||el.type==='number'&&!/^\d+$/.test(v)){blank.push(i);continue;}
+    // Explicit, reversible equivalents for an observed 30-character portal
+    // constraint. No freeform truncation or guessed abbreviations.
+    if(f.key==='last_entry_place'&&v.length>30){
+      const airports={'Toronto Pearson International Airport':'Toronto Pearson Airport','Vancouver International Airport':'Vancouver Airport','Montréal-Trudeau International Airport':'Montréal-Trudeau Airport'};
+      if(!airports[v]){blank.push(i);limitFailures[i]=30;continue;}v=airports[v];adapted.push(i);
+    }
+    if(f.key==='uci'&&/^\d{4}-\d{4}$|^\d{2}-\d{4}-\d{4}$/.test(v)){v=v.replaceAll('-','');adapted.push(i);}
     if(!empty){
       if(getValue(el)!==v)conflicts.push(i);else{matched++;verified.push(i);if(!unlocked(el))inherited.push(i);}
-    }else if(!unlocked(el)||el.maxLength>=0&&v.length>el.maxLength||/[\x00-\x1f]/.test(v)){
-      blank.push(i);
+    }else if(!unlocked(el)||(f.limit>0&&v.length>f.limit)||/[\x00-\x1f]/.test(v)){
+      blank.push(i);if(f.limit>0&&v.length>f.limit)limitFailures[i]=f.limit;
     }else pending.push([i,v]);
   }
-  const result=()=>({matched,changed,conflicts,blank,verified,inherited,skipped,empty:pending.map(x=>x[0])});
+  const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:adapted.filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
   if(conflicts.length||blank.length||req.operation==='compare')return result();
   if(req.operation==='fill'){
     if(blocked.length)return fail('A field is unclear. Review this section manually.');
@@ -436,21 +626,27 @@ function prStep(req) {
     }
     for(const [i,v] of batch){
       const e=nodes[i];
-      if(!valid()||!unlocked(e)||!blankOf(e,fields[i]))return {...result(),interrupted:true};
+      if(!valid()||!unlocked(e)||!(blankOf(e,fields[i])||e.type==='checkbox'&&!e.checked&&v==='No'))return {...result(),interrupted:true};
+      if(e.type==='checkbox'){
+        if(v!=='No'||e.checked)return {...result(),interrupted:true};
+        e.click();if(getValue(e)!==v)return {...result(),interrupted:true};
+        verified.push(i);changed++;if(!valid())return {...result(),layoutChanged:true};continue;
+      }
       if(e.type==='radio'){
         const chosen=radioPairs.get(e.closest('fieldset'))[v];
         if(!chosen||!unlocked(chosen))return {...result(),interrupted:true};
         chosen.click();
         if(getValue(e)!==v)return {...result(),interrupted:true};
-        verified.push(i);changed++;continue;
+        verified.push(i);changed++;if(!valid())return {...result(),layoutChanged:true};continue;
       }
       const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value')?.set;
       if(!setter)return {...result(),interrupted:true};
       setter.call(e,v);
       e.dispatchEvent(new Event('input',{bubbles:true}));
       e.dispatchEvent(new Event('change',{bubbles:true}));
-      if(e.value!==v||!e.validity.valid){return {...result(),interrupted:true};}
+      if(e.value!==v||!e.validity.valid||e.getAttribute('aria-invalid')==='true'||e.classList.contains('ng-invalid')){return {...result(),interrupted:true,rejected:i};}
       verified.push(i);changed++;
+      if(!regionWaiting&&!valid())return {...result(),layoutChanged:true};
     }
     if(regionWaiting)return {...result(),rescan:true};
     return {...result(),interrupted:!valid()};

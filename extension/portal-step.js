@@ -63,8 +63,11 @@ function prStep(req) {
         const close=buttons[0],label=norm(close.getAttribute('aria-label')||close.getAttribute('title')||title(close));
         const iconOnly=close.type==='button'&&!label&&close.querySelector('svg')&&/\b(?:btn-close|toast-close-button|close-button|close)\b/i.test(close.className);
         if(close.form||!unlocked(close)||!(/^(?:close|dismiss)(?: (?:notification|alert|message|success))?$/i.test(label)||/^[×✕✖xX]$/.test(label)||iconOnly))continue;
-        const text=title(box),bt=title(close);
-        if(![bodyText,'Success '+bt+' '+message,bodyText+' '+bt,bt+' '+bodyText].some(v=>norm(v)===text))continue;
+        // Inline text renders "Success×" without a separating space in
+        // some Angular layouts. Remove only the single close button's own
+        // visible label, then require the complete exact positive message.
+        const bt=title(close),text=norm(bt?title(box).replace(bt,' '):title(box));
+        if(text!==bodyText)continue;
         matches.set(close,box);
       }
     }

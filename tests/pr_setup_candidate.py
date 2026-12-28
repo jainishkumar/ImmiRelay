@@ -70,6 +70,19 @@ def run():
   if s.get('error'): print('Synthetic hub diagnostic',page.url,page.locator('main').inner_text(),flush=True)
   assert s.get('form')=='Application forms' and sorted(a['dest'] for a in s['actions'])==['IMM 0008','IMM 5406','IMM 5562','IMM 5669'],s
   print('PASS four digital forms independently detected; no upload, payment, declaration or submit actions')
+  # The URL may change before Angular renders the case table. Do not pause the
+  # setup at a partially-rendered hub or create a second draft.
+  paths['/en/application/case/'+DRAFT]=document('<h1>Loading...</h1>')
+  page.goto(HOST+'/en/application/case/'+DRAFT)
+  s=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+  assert 'still loading' in s.get('error',''),s
+  s=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',{**req,'draft':'999999'})
+  assert 'differs' in s.get('error',''),s
+  paths['/en/application/case/'+DRAFT]=HUB
+  page.goto(HOST+'/en/application/case/'+DRAFT)
+  s=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+  assert s.get('done'),s
+  print('PASS partially rendered authorized hub waits; another draft is refused; completed hub resumes')
   # Existing title prevents another creation.
   paths['/en/application/dashboard']=DASH.replace('</main>',f'<a href="/en/application/case/{DRAFT}">View {TITLE}</a></main>')
   page.goto(HOST+'/en/application/dashboard');req.update(draft='',allowCreate=True)

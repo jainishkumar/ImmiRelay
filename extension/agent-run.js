@@ -141,6 +141,27 @@ function prFamilyAnswer(record,member,key,form){
     else if(col==='address')value=cityCountry(x.address,adult?x.residence_status:'');
     return {section:'Family information',label:rel+' '+col.replaceAll('_',' '),value,key};
   }
+  const relative=key.match(/^(siblings|children)\.(\d+)\.(relation|name|dob|birth_country|marital|email|city_country)$/);
+  if(form==='IMM 5406'&&relative){
+    const [,table,index,col]=relative,x=(rows[table]||[])[Number(index)]||{};
+    const values={relation:x.relation,name:x.name,dob:x.dob,birth_country:splitCountry(x.birthplace),marital:x.marital==='Separated'?'Legally Separated':x.marital,email:x.email,city_country:cityCountry(x.address)};
+    return {section:'Family information',label:table+' '+(Number(index)+1)+' '+col,value:trim(values[col]),key};
+  }
+  if(form==='IMM 5669'&&key==='questionnaire_details'){
+    const positive=Array.from({length:11},(_,i)=>'q'+(i+1)).filter(k=>d[k]==='Yes');
+    const details=positive.map(k=>trim(d[k+'_details']));
+    return {section:'Schedule A · questionnaire',label:'Details of Yes answers',value:details.every(Boolean)?details.map((v,i)=>positive[i].toUpperCase()+': '+v.replace(/\s*\r?\n\s*/g,' ')).join('; '):'',key};
+  }
+  const educationRow=key.match(/^education\.(\d+)\.(from_month|to_month|institution|city_country|credential_type|field_of_study)$/);
+  if(form==='IMM 5669'&&educationRow){
+    const [,i,col]=educationRow,x=(rows.education||[])[Number(i)]||{};
+    // Only explicit credential evidence may be split. A grade/program name is not an issued credential type.
+    const credential=trim(x.credential).replace(/^(?:\d+(?:\.\d+)?%|First Class|Pass Class)\s*\/\s*/i,'');
+    const b=credential.match(/^(?:BPT\s*\()?Bachelor(?:s|'s)? of ([A-Za-z ]+)\)?$/i),m=credential.match(/^Master(?:s|'s)? of ([A-Za-z ]+)$/i);
+    const city=cityCountry(x.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(x.location))?trim(x.location):'');
+    const values={from_month:x.from,to_month:x.to,institution:x.institution,city_country:trim(x.city_country)||city,credential_type:x.credential_type||(b?'Bachelor’s degree':m?'Master’s degree':''),field_of_study:x.field_of_study||(b?trim(b[1]):m?trim(m[1]):'')};
+    return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
+  }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
   if(form==='IMM 5669'&&schedule){
     const [,rel,col]=schedule,found=parent(rel),x=found.length===1?found[0]:{};
@@ -201,7 +222,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||''}))};
+    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
@@ -223,6 +244,10 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(page.depEditor&&page.sectionOwner){
       if(plan.goal?.owner&&plan.goal.owner!==page.sectionOwner)stop('The dependant identity changed.');
       plan.goal={kind:'person',dest:'IMM 0008',owner:page.sectionOwner,targetPath:page.sectionPath};
+    }
+    if(page.personFormRef&&page.sectionOwner){
+      if(plan.goal?.owner&&plan.goal.owner!==page.sectionOwner)stop('The form person identity changed.');
+      plan.goal={kind:'person',dest:page.form,owner:page.sectionOwner,ownerRef:page.personFormRef};
     }
     if(page.blocked)stop(page.form+' has '+page.blocked+' unrecognized or locked controls. Review this section manually. No uncertain control will be filled.');
     if(plan.goal?.owner&&page.form!=='Application forms'&&page.fields.some(f=>f.person!==plan.goal.owner))
@@ -257,6 +282,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     const answers=page.fields.map((f,i)=>{
       mappings.push(f.mapping||'');
       const a=field(page,f);
+      if(f.key==='questionnaire_details'&&!a?.value&&Array.from({length:11},(_,j)=>'q'+(j+1)).some(k=>roster.find(p=>p.role===f.person)?.data[k]==='Yes')){missing.push(i);return '';}
       if(a?.value==='Present'&&f.ongoing&&!f.required)return '';
       if(!a||a.value==='Unsure'||a.value==='Present'||f.key==='national_id'&&!['Yes','No'].includes(a.value)){
         missing.push(i);return '';

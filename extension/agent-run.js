@@ -1,7 +1,7 @@
 // Ephemeral run state lives in the side panel. Nothing is queued in a worker.
 'use strict';
 function newPRPlan(){
-  return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),
+  return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),
     goal:null,personDone:new Set(),phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
 async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,live,note,report,seen}){
@@ -43,11 +43,12 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return {...r,doc:frame.documentId,url:t.url};
   }
   async function observe(doc){
-    let page;
+    let page,recoveredLoad=false;
     for(let attempt=0;attempt<20;attempt++){
-      try{page=await send({},doc);break;}
+      try{page=await send({},doc);if(recoveredLoad&&!plan.healed.has('load|'+page.url)){plan.healed.add('load|'+page.url);note('Self-healing · confirmed the loaded portal screen.');}break;}
       catch(e){
         if(!/still loading|wait for the authorized form table/i.test(e.message)||attempt===19)throw e;
+        recoveredLoad=true;
         await delay(500);
       }
     }
@@ -93,6 +94,13 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   function saveResult(page,r,writing){
     const name=page.form+' · '+[...new Set(page.fields.map(f=>f.person))].join(', ');
     const mark=(i,status)=>report.set(id(page,page.fields[i]),status);
+    for(const i of r.inherited||[]){
+      const f=page.fields[i],key='inherited|'+id(page,f);
+      if(!plan.healed.has(key)){
+        plan.healed.add(key);
+        note('Self-healing · inherited read-only answer verified: '+(field(page,f)?.label||f.key)+'.');
+      }
+    }
     for(const i of r.verified){
       const f=page.fields[i],k=id(page,f);
       if(writing&&r.empty.includes(i))plan.approved.add(k);
@@ -168,7 +176,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
           stop('The dependent choices have not loaded. Review the current section and resume.');
         const check=await send({...packet(after),operation:'compare'},after.doc);
         if(!check.verified.includes(trigger))stop('The parent choice was not confirmed. Check the section.');
-        note('Parent choice checked. Reading the new dependent menu…');
+        const recovery='dependent|'+after.url+'|'+after.waitDependent;
+        if(!plan.healed.has(recovery)){plan.healed.add(recovery);note('Self-healing · dependent menu loaded; parent choice verified.');}
         continue;
       }
       await delay(350);

@@ -157,7 +157,12 @@ function prStep(req) {
   const familyA=!!verifiedForm&&form==='IMM 5406'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A');
   const scheduleA=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A: Personal details');
   const travelOwner=!!verifiedForm&&form==='IMM 5562'&&
-    (sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A: Principal applicant (yourself)')?'Principal applicant':'');
+    (sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A: Principal applicant (yourself)')?'Principal applicant':sectionId==='page3'&&headings.some(h=>h.matches('h2')&&title(h)==='Section B: Your spouse or common-law partner')&&(req.roster||[]).some(p=>p.role==='Spouse / partner')?'Spouse / partner':'');
+  const travelChildren=!!verifiedForm&&form==='IMM 5562'&&sectionId==='page4'&&headings.some(h=>h.matches('h2')&&title(h)==='Section C: Your dependant children 18 years or older');
+  const adultChildCutoff=new Date();adultChildCutoff.setFullYear(adultChildCutoff.getFullYear()-18);
+  const travelChildEmpty=travelChildren&&Array.isArray(req.roster)&&req.roster.some(p=>p.role==='Principal applicant')&&req.roster.filter(p=>/^Dependent /.test(p.role)).every(p=>/^\d{4}-\d{2}-\d{2}$/.test(p.dob)&&Number.isFinite(Date.parse(p.dob))&&new Date(p.dob)>adultChildCutoff);
+  if(travelChildren&&!travelChildEmpty)return fail('Adult dependant travel needs verified child-by-child records. No answers were changed.');
+  if(travelChildEmpty&&all(controls,area).some(e=>e.type==='checkbox'?e.checked:e.value&&!/^[_/\s-]+$/.test(e.value)))return fail('Unexpected entries in the travel child section. Review before completing.');
   const intro=!!verifiedForm&&!all(controls,area).length&&headings.some(h=>/^before you get started$/i.test(title(h)))&&
     all('a,button',area).filter(e=>/^continue$/i.test(title(e))).length===1;
   if(!hub&&urlForm&&form!=='IMM '+urlForm[1])return fail('The heading and route indicate different forms.');
@@ -276,10 +281,10 @@ function prStep(req) {
     e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
-  const pageControls=hub||intro||rosterPage?[]:all(controls,area);
+  const pageControls=hub||intro||rosterPage||travelChildEmpty?[]:all(controls,area);
   // Angular can show a verified form heading before mounting its controls.
   // Retry observation (never click or mutate) while this exact form loads.
-  if(verifiedForm&&!hub&&!intro&&!rosterPage&&!pageControls.length)
+  if(verifiedForm&&!hub&&!intro&&!rosterPage&&!travelChildEmpty&&!pageControls.length)
     return fail('The digital form controls are still loading. Wait for the current section.');
   // A real portal dependant editor can repeat the principal applicant DOB ID.
   // Never resolve duplicate HTML IDs by document order or the first matching node.
@@ -411,6 +416,7 @@ function prStep(req) {
     if(appContact&&names.length===1&&names[0]==='Principal applicant'&&['Current Mailing Address',...Object.keys(contactGroup)].includes(fieldsetCaption(el))){
       ambiguous=false;row=undefined;
     }
+    if(appLanguage&&names.length===1&&names[0]===(depOwner||'Principal applicant')&&['Native language/mother tongue','Are you able to communicate in English and/or French?'].includes(fieldsetCaption(el))){ambiguous=false;row=undefined;}
     if(names.length!==1||ambiguous||!label||!['select-one','text','textarea','date','month','email','tel','number'].includes(el.type)||
         (profile&&names[0]!=='Principal applicant')||(mailing&&names[0]!=='Principal applicant')){
       blocked.push('Unrecognized person, row or control');continue;
@@ -494,7 +500,7 @@ function prStep(req) {
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
     const declaredLimit=label.match(/maximum (\d{1,4}) characters/i);
-    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:0;
+    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
     fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))});
     nodes.push(el);
   }
@@ -504,7 +510,7 @@ function prStep(req) {
   if(appLanguage&&!['mother_tongue','language_ability','language_test_answer'].every(k=>fields.some(f=>f.key===k)))return fail('Language controls are still loading or differ from the verified layout.');
   if(appEducation&&!['education_level_choice','education_total_years','occupation','intended_occupation'].every(k=>fields.some(f=>f.key===k)))
     return fail('Education/occupation controls are still loading or differ from the verified layout. No answers were changed.');
-  if(!hub&&!intro&&!rosterPage&&!fields.length){
+  if(!hub&&!intro&&!rosterPage&&!travelChildEmpty&&!fields.length){
     const section=headings.find(h=>h.matches('h2'));
     return fail('Unsupported section: '+form+' · '+(section?title(section):'unrecognized heading')+'. '+pageControls.length+' visible controls; no safe matches. No answers were changed.');
   }
@@ -523,7 +529,7 @@ function prStep(req) {
       /^(?:\*\s*)?IMM\s*\d{4}(?:\s*\(required\))?$/i.test(cell)&&
       /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(title(e))&&
       /\b(?:in progress|not started|ready to submit)\b/i.test(title(row));
-    if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||!['Save and continue',...((intro||depEditor&&(appPersonal||appEducation||appLanguage||appPassport||appNational))?['Continue']:[])].includes(title(e))))continue;
+    if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||!['Save and continue',...(travelChildEmpty?['Complete and return to application']:[]),...((intro||depEditor&&(appPersonal||appEducation||appLanguage||appPassport||appNational))?['Continue']:[])].includes(title(e))))continue;
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
     const anchor=e.tagName==='A';
     if(anchor&&(route(e.href)!==draft||e.href===here))continue;
@@ -577,6 +583,7 @@ function prStep(req) {
         verifiedForm&&t==='Go back'&&/^\/en\/(?:rep\/)?application\/case\/\d+$/.test(new URL(e.href).pathname)&&!new URL(e.href).search))kind='back';
       if(/^(?:next|next page|continue|next section)$/i.test(t))kind=anchor?'link':'next';
       if(!anchor&&(/^save and (?:continue|next)$/i.test(t)||depEditor&&t==='Continue'))kind='save';
+      if(travelChildEmpty&&!anchor&&t==='Complete and return to application'){kind='finish';dest='Application forms';}
     }
     if(kind)actions.push({kind,dest,e,owner,table});
   }
@@ -712,8 +719,13 @@ function prStep(req) {
     // approximation marker with its common equivalent, preserving all digits
     // and units. No generic substring truncation.
     if(travelOwner&&/\.duration$/.test(f.key)&&f.limit&&v.length>f.limit){
-      const short=v.replace(/^approximately\s+/i,'approx. ');
+      const short=v.replace(/^approximately\s+/i,'Approx. ').replace(/\bhours\b/gi,'hrs').replace(/\bminutes\b/gi,'mins');
       if(short.length<=f.limit&&short!==v){v=short;adapted.push(i);}
+    }
+    if(travelOwner&&/\.purpose$/.test(f.key)&&f.limit&&v.length>f.limit){
+      const m=v.match(/^Family visit\s*[-–;:]\s*((?:grandfather|grandmother|father|mother|brother|sister|aunt|uncle|cousin)[’']s\s+.+)$/i);
+      const short=m?'Visit for '+m[1].toLowerCase().replace(/[’‘]/g,"'"):'';
+      if(short&&short.length<=f.limit){v=short;adapted.push(i);}
     }
     // Explicit, reversible equivalents for an observed 30-character portal
     // constraint. No freeform truncation or guessed abbreviations.

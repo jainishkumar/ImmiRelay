@@ -32,8 +32,9 @@ function prStep(req) {
     // Keep the same draft ID and protected-route restrictions after recognizing the prefix.
     if(/^(?:case|profile|details|forms|imm-?(?:0008|5669|5406|5562))$/i.test(parts[0]))parts.shift();
     const id=parts.shift();
+    const dependantEditor=parts.length===3&&parts[0]==='imm0008'&&parts[1]==='dependant'&&/^[a-f0-9]{24}$/i.test(parts[2])&&!u.search;
     if(!id||!(/^\d+$/.test(id)||/^[\da-f]{8}-[\da-f-]{20,48}$/i.test(id)||/^[a-z\d_-]{8,96}$/i.test(id)&&/\d/.test(id))||
-       !parts.every(s=>/^(?:\d+|profile|details|overview|forms?|application|edit|section-?\d+|part-?\d+|page-?\d+|(?:imm-?)?(?:0008|5669|5406|5562)|family|personal|history|education|addresses|travel|contact|identity|dependants|dependents|spouse|principal|passport|applicant|mailing|background|personal-history|address-history|personal-details|additional-family-information|travel-history|national-identity-document|education-history|organizations|siblings|children|parents|details-of-family-members|dependant-?\d+|dependent-?\d+)$/i.test(s)))return;
+       !dependantEditor&&!parts.every(s=>/^(?:\d+|profile|details|overview|forms?|application|edit|section-?\d+|part-?\d+|page-?\d+|(?:imm-?)?(?:0008|5669|5406|5562)|family|personal|history|education|addresses|travel|contact|identity|dependants|dependents|spouse|principal|passport|applicant|mailing|background|personal-history|address-history|personal-details|additional-family-information|travel-history|national-identity-document|education-history|organizations|siblings|children|parents|details-of-family-members|dependant-?\d+|dependent-?\d+)$/i.test(s)))return;
     return (u.pathname.startsWith('/en/rep/')?'rep/':'')+id;
   }
   const draft=route(here);
@@ -123,16 +124,35 @@ function prStep(req) {
   }
   const appDetails=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page2$/i.test(location.pathname)&&
     headings.some(h=>h.matches('h2')&&title(h)==='Application details');
-  const appPersonal=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page3$/i.test(location.pathname)&&
-    headings.some(h=>h.matches('h2')&&title(h)==='Personal details');
-  const appContact=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page4$/i.test(location.pathname)&&
-    headings.some(h=>h.matches('h2')&&title(h)==='Contact information');
-  const appPassport=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page5$/i.test(location.pathname)&&
-    headings.some(h=>h.matches('h2')&&title(h)==='Passport');
-  const appNational=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page6$/i.test(location.pathname)&&
-    headings.some(h=>h.matches('h2')&&title(h)==='National identity document');
-  const appEducation=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page7$/i.test(location.pathname)&&
-    headings.some(h=>h.matches('h2')&&title(h)==='Education/occupation detail');
+  const depEditor=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/dependant\/[a-f0-9]{24}$/i.test(location.pathname)&&headings.some(h=>h.matches('h2')&&title(h)==='Dependant');
+  const depHead=x=>depEditor&&headings.some(h=>h.matches('h2,h3,h4')&&title(h)===x);
+  const principalSection=(n,label)=>!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page[1-9]\d?$/i.test(location.pathname)&&headings.some(h=>h.matches('h2')&&title(h)===label);
+  const appPersonal=principalSection(3,'Personal details')||depHead('Personal Details');
+  const appContact=principalSection(4,'Contact information');
+  const appPassport=principalSection(5,'Passport')||depHead('Passport Details');
+  const appNational=principalSection(6,'National identity document')||depHead('National Identity Document');
+  const appEducation=principalSection(7,'Education/occupation detail')||depHead('Education/occupation details');
+  const languageSignature=all('fieldset > legend',area).some(h=>title(h)==='Native language/mother tongue')&&all('fieldset > legend',area).some(h=>title(h)==='Are you able to communicate in English and/or French?')&&all('fieldset',area).some(f=>norm(f.innerText.split('\n')[0])==='Have you taken a test from a designated testing agency to assess your English or French skills?');
+  const appLanguage=principalSection(8,'Language detail')||depHead('Language Details')||!!verifiedForm&&form==='IMM 0008'&&languageSignature&&(depEditor||/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page[1-9]\d?$/i.test(location.pathname));
+  const depRoster=principalSection(9,'Dependants');
+  let depAllComplete=false,depOwner='';
+  if(depRoster){
+    const expected=(req.roster||[]).filter(p=>p.role!=='Principal applicant');
+    const tables=all('table',area).filter(t=>JSON.stringify(all('th',t).map(title))===JSON.stringify(['Family name(s)','Given name(s)','Date of birth','Status','Actions']));
+    if(tables.length!==1)return fail('Dependant roster is still loading or has an unverified empty-household layout.');
+    const rows=all('tr',tables[0]).filter(r=>r.querySelector('td'));
+    if(rows.length!==expected.length)return fail('The dependant roster differs from the reviewed intake. No person was selected.');
+    const used=new Set();let completed=0;
+    for(const row of rows){
+      const cells=all(':scope > td',row),links=all('a[href]',row);
+      if(cells.length!==5||links.length!==1)return fail('A dependant roster row has an unknown structure.');
+      const link=links[0],name=norm(title(cells[0])).toLowerCase(),given=norm(title(cells[1])).toLowerCase(),birth=title(cells[2]).replaceAll('/','-'),status=title(cells[3]);
+      const found=expected.filter(p=>norm(p.surname).toLowerCase()===name&&norm(p.given).toLowerCase()===given&&p.dob===birth);
+      if(found.length!==1||used.has(found[0].role)||route(link.href)!==draft||!/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/dependant\/[a-f0-9]{24}$/i.test(new URL(link.href).pathname)||title(link)!=='Edit')return fail('Dependant identity, birth date or edit link differs from the verified intake.');
+      used.add(found[0].role);rosterButtons.set(link,found[0].role);if(status==='Complete')completed++;
+    }
+    depAllComplete=completed===expected.length;rosterPage=true;
+  }
   const sectionId=new URL(location.href).searchParams.get('pageId');
   const familyA=!!verifiedForm&&form==='IMM 5406'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A');
   const scheduleA=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A: Personal details');
@@ -251,7 +271,7 @@ function prStep(req) {
       if(n)return {table,index:Number(n[1])-1,cols};
     }
   };
-  const layout=()=>all((profile||appContact?'fieldset > span,fieldset > legend,':'')+head+',label,'+controls+',a[href],button',area);
+  const layout=()=>all((profile||appContact||appLanguage?'fieldset > span,fieldset > legend,':'')+head+',label,'+controls+',a[href],button',area);
   const fingerprint=nodes=>nodes.map(e=>JSON.stringify([e.tagName,e.type,e.id,e.getAttribute('for'),e.getAttribute('href'),
     e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
@@ -291,6 +311,23 @@ function prStep(req) {
     sectionOwner=matches[0].role;roleControls=new Set(choices);
     if(req.owner&&req.owner!==sectionOwner)return fail('The selected household member differs from this form.');
   }
+  if(depEditor){
+    const lockedValue=id=>{const found=pageControls.filter(e=>e.id===id&&!unlocked(e));return found.length===1?norm(found[0].value):'';};
+    if(appPersonal){
+      const surname=lockedValue('personalDetailsForm-familyName'),given=lockedValue('personalDetailsForm-givenName'),birth=lockedValue('personalDetailsForm-dob').replaceAll('/','-');
+      const found=(req.roster||[]).filter(p=>p.role!=='Principal applicant'&&norm(p.surname).toLowerCase()===surname.toLowerCase()&&norm(p.given).toLowerCase()===given.toLowerCase()&&p.dob===birth);
+      if(!surname||!birth||found.length!==1||req.owner&&req.owner!==found[0].role)return fail('Locked dependant identity does not match the reviewed household.');
+      depOwner=found[0].role;
+      const relation=pageControls.find(e=>e.id==='dependantDetailsForm-relationshipToPA'&&!unlocked(e));
+      const accompanying=pageControls.filter(e=>e.type==='radio'&&/^dependantDetailsForm-accompanyingPA-(?:yes|no)$/.test(e.id)&&!unlocked(e));
+      const declared=accompanying.find(e=>e.checked);
+      if(!relation||!relation.selectedOptions?.[0]?.text||accompanying.length!==2||!declared||found[0].relation&&norm(relation.selectedOptions[0].text).toLowerCase()!==norm(found[0].relation).toLowerCase()||found[0].accompanying&&firstLine(declared)!==found[0].accompanying)return fail('The inherited dependant relationship or accompanying status does not match the reviewed profile.');
+      roleControls=new Set([relation,...accompanying]);
+    }else{
+      if(!req.owner||req.owner==='Principal applicant'||req.ownerPath!==location.pathname||!(req.roster||[]).some(p=>p.role===req.owner))return fail('This dependant editor needs its verified roster identity. Open the dependant from the roster before resuming.');
+      depOwner=req.owner;
+    }
+  }
   const familyLabels={
     name:'Full name',dob:'Date of Birth (YYYY/MM/DD)',birth_country:'Country or territory of birth',
     marital:'Marital status',email:'Email',address:'Provide address below. Give city/town and country or territory (maximum 80 characters):|Provide address below. If deceased, give city or town, country or territory and date (maximum 80 characters):'
@@ -325,9 +362,10 @@ function prStep(req) {
       const group=fieldsetCaption(el)||plainQuestion;
       let key=profile&&question==='Residential address same as mailing address?'?'res_same':simpleQuestion(question);
       let person=profile?'Principal applicant':ownerOf(el),expected=['Yes','No'],optional=false;
-      if(appPersonal){key=personalQuestion[plainQuestion];person='Principal applicant';}
-      if(appPassport&&plainQuestion==='Do you have a valid passport/travel document?'){key='passport_valid';person='Principal applicant';}
-      if(appNational&&plainQuestion==='Do you have a national identity document?'){key='national_id';person='Principal applicant';}
+      if(appPersonal){key=personalQuestion[plainQuestion];person=depOwner||'Principal applicant';}
+      if(appPassport&&plainQuestion==='Do you have a valid passport/travel document?'){key='passport_valid';person=depOwner||'Principal applicant';}
+      if(appNational&&plainQuestion==='Do you have a national identity document?'){key='national_id';person=depOwner||'Principal applicant';}
+      if(appLanguage&&plainQuestion==='Have you taken a test from a designated testing agency to assess your English or French skills?'){key='language_test_answer';person=depOwner||'Principal applicant';}
       if(appContact){
         person='Principal applicant';
         if(plainQuestion==='Residential address same as mailing address?')key='res_same';
@@ -339,7 +377,7 @@ function prStep(req) {
       }
       const locked=pair.length===2&&pair.every(r=>!unlocked(r));
       if(!key||!person||!box||pair.length!==2||!el.name||
-         (!appPersonal&&!appContact&&!appPassport&&!appNational&&titles.length!==1)||
+         (!appPersonal&&!appContact&&!appPassport&&!appNational&&!appLanguage&&titles.length!==1)||
          !pair.every(r=>r.type==='radio'&&r.name===el.name&&(unlocked(r)||locked))||
          [...document.querySelectorAll('input[type=radio]')].filter(r=>r.name===el.name).length!==2||
          !expected.every(t=>pair.some(r=>textOf(r)===t))||fields.some(f=>f.key===key&&f.person===person)){
@@ -350,7 +388,7 @@ function prStep(req) {
       fields.push({person,key,format:'radio',required:!optional,radioChoices:expected});
       nodes.push(el);continue;
     }
-    const label=appPersonal||appContact||appPassport||appNational||appEducation||familyA||scheduleA||travelOwner?firstLine(el)||controlLabel(el):controlLabel(el);
+    const label=appPersonal||appContact||appPassport||appNational||appEducation||appLanguage||familyA||scheduleA||travelOwner?firstLine(el)||controlLabel(el):controlLabel(el);
     let names=[],row,mailing=false,ambiguous=false;
     for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
       if(!node.matches(groups))continue;
@@ -364,7 +402,7 @@ function prStep(req) {
         if(hs.length>1&&(w||r))ambiguous=true;
       }
     }
-    if((profile||appDetails||appPersonal||appContact||appPassport||appNational||appEducation)&&!names.length&&!candidates.length)names=['Principal applicant'];
+    if((profile||appDetails||appPersonal||appContact||appPassport||appNational||appEducation||appLanguage)&&!names.length&&!candidates.length)names=[depOwner||'Principal applicant'];
     if(familyA||scheduleA||travelOwner){names=[sectionOwner||travelOwner];ambiguous=false;row=undefined;}
     // The observed contact section has a distinct alternate phone fieldset.
     // Its exact caption is not another applicant, despite the generic
@@ -417,23 +455,30 @@ function prStep(req) {
       const ids=appPassport?{passportNumber:['Passport/Travel document number','passport'],countryOfIssue:['Country of issue','passport_country'],issueDate:['Issue date (YYYY/MM/DD)','passport_issue'],expiryDate:['Expiry date (YYYY/MM/DD)','passport_expiry']}:
         {nationalIdentityNumber:['National identity document number','national_id_number'],countryOfIssue:['Country of Issue','national_id_country'],issueDate:['Issue date (YYYY/MM/DD)','national_id_issue'],expiryDate:['Expiry date (YYYY/MM/DD)','national_id_expiry']};
       const found=ids[el.id];
-      if(found&&found[0]===label)key=found[1];
+      const matches=Object.values(ids).filter(v=>v[0]===label);
+      if(found&&found[0]===label)key=found[1];else if(matches.length===1)key=matches[0][1];
     }
     else if(appEducation){
       const group=fieldsetCaption(el);
       const education={'Highest level of education':['education_level_choice','select-one'],'Number of years of education in total':['education_total_years','text']};
       const occupation={'Current occupation':['occupation','text'],'Intended occupation':['intended_occupation','text']};
       const found=(group==='Education information'?education:group==='Occupation information'?occupation:{})[label];
-      if(found&&el.type===found[1]&&person==='Principal applicant')key=found[0];
+      if(found&&el.type===found[1]&&person===(depOwner||'Principal applicant'))key=found[0];
+    }
+    else if(appLanguage){
+      const group=fieldsetCaption(el);
+      if(el.type==='select-one'&&group==='Native language/mother tongue'&&label==='Native language/mother tongue')key='mother_tongue';
+      else if(el.type==='select-one'&&group==='Are you able to communicate in English and/or French?'&&label==='Language')key='language_ability';
+      else if(el.type==='select-one'&&label==='Which language are you most at ease in?')key='language_ease';
     }
     else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
     else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
-    if(!row&&!key&&!mailing&&!appEducation&&el.type==='select-one')key=simpleQuestion(label);
+    if(!row&&!key&&!mailing&&!appEducation&&!appLanguage&&el.type==='select-one')key=simpleQuestion(label);
     if(!row&&!key&&!mailing&&['IMM 5406','IMM 5669','IMM 5562'].includes(form)&&groupTitle(el.closest(groups)||area).some(h=>who(title(h))===person)){
       const identity=match(single,label);
       if(['given','surname','dob'].includes(identity)){key=identity;sourceForm='IMM 0008';}
     }
-    if(!key&&!appDetails&&!appPersonal&&!appContact&&!appPassport&&!appNational&&!appEducation&&!familyA&&!scheduleA&&!travelOwner&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
+    if(!key&&!appDetails&&!appPersonal&&!appContact&&!appPassport&&!appNational&&!appEducation&&!appLanguage&&!familyA&&!scheduleA&&!travelOwner&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
       const family=row?.table||(mailing?'mail':(profile||form==='IMM 0008')?'identity':'');
       if(req.limits?.[family]){
         extra={caption:label.toLowerCase(),family,prefix:row?row.table+'.'+row.index+'.':''};
@@ -456,6 +501,7 @@ function prStep(req) {
   if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
   if(appContact&&!['mail_country','res_same','phone_region','phone_type','phone_country_code','phone_local_number','email_contact_answer'].every(k=>fields.some(f=>f.key===k)))
     return fail('Contact information controls are still loading or the field layout has changed. Wait for the complete contact section.');
+  if(appLanguage&&!['mother_tongue','language_ability','language_test_answer'].every(k=>fields.some(f=>f.key===k)))return fail('Language controls are still loading or differ from the verified layout.');
   if(appEducation&&!['education_level_choice','education_total_years','occupation','intended_occupation'].every(k=>fields.some(f=>f.key===k)))
     return fail('Education/occupation controls are still loading or differ from the verified layout. No answers were changed.');
   if(!hub&&!intro&&!rosterPage&&!fields.length){
@@ -477,15 +523,16 @@ function prStep(req) {
       /^(?:\*\s*)?IMM\s*\d{4}(?:\s*\(required\))?$/i.test(cell)&&
       /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(title(e))&&
       /\b(?:in progress|not started|ready to submit)\b/i.test(title(row));
-    if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||title(e)!=='Save and continue'))continue;
+    if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||!['Save and continue',...((intro||depEditor&&(appPersonal||appEducation||appLanguage||appPassport||appNational))?['Continue']:[])].includes(title(e))))continue;
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
     const anchor=e.tagName==='A';
     if(anchor&&(route(e.href)!==draft||e.href===here))continue;
     let t=title(e);
-    if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t)continue;
+    if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t&&!(depRoster&&rosterButtons.has(e)))continue;
     let kind='',dest='',table='',owner='';
     if(rosterPage){
-      if(rosterButtons.has(e))actions.push({kind:'person',dest:form,e,owner:rosterButtons.get(e),table:''});
+      if(rosterButtons.has(e))actions.push({kind:'person',dest:form,e,owner:rosterButtons.get(e),table:'',targetPath:depRoster?new URL(e.href).pathname:''});
+      if(depRoster&&depAllComplete&&e.tagName==='BUTTON'&&title(e)==='Complete and return to application')actions.push({kind:'finish',dest:'Application forms',e,owner:'',table:''});
       continue; // No roster completion/declaration/submit button is exposed.
     }
     if(hub){
@@ -529,13 +576,13 @@ function prStep(req) {
       if(anchor&&(/^(?:back to application(?: forms)?|return to application(?: forms)?|application forms)$/i.test(t)||
         verifiedForm&&t==='Go back'&&/^\/en\/(?:rep\/)?application\/case\/\d+$/.test(new URL(e.href).pathname)&&!new URL(e.href).search))kind='back';
       if(/^(?:next|next page|continue|next section)$/i.test(t))kind=anchor?'link':'next';
-      if(!anchor&&/^save and (?:continue|next)$/i.test(t))kind='save';
+      if(!anchor&&(/^save and (?:continue|next)$/i.test(t)||depEditor&&t==='Continue'))kind='save';
     }
     if(kind)actions.push({kind,dest,e,owner,table});
   }
   const contactEmailMatch=appContact&&req.contactEmail?all('header, [role=banner]').flatMap(h=>h.innerText.match(/Signed in as\s+[^\s]+/ig)||[]).some(x=>x.replace(/^Signed in as\s+/i,'').trim().toLowerCase()===req.contactEmail.trim().toLowerCase()):null;
   const accountEmailVisible=appContact&&all('header, [role=banner]').some(h=>/Signed in as\s+[^\s@]+@[^\s]+/i.test(h.innerText));
-  const description={role,form,draft,fields,rosterPage,contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,fields,rosterPage,depRoster,depEditor,sectionOwner:depOwner,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
@@ -718,7 +765,7 @@ function prStep(req) {
   if(req.operation!=='move')return fail('Unknown step.');
   const action=actions[req.index];
   if(!action||!valid()||regionWaiting||blocked.length||!unlocked(action.e)||!visible(action.e)||
-     (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&action.kind==='save')||
+     (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&['save','finish'].includes(action.kind))||
      (action.kind==='add'&&(!req.allowAdd||req.addTable!==action.table||req.addOwner!==action.owner))||
      (!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some((e,i)=>!blankOf(e,fields[i])&&invalidField(e))))
     return fail('Review the next action manually.');

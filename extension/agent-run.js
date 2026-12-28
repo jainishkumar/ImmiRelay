@@ -255,7 +255,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     for(const [set,status] of [[empty,'Blank on portal'],[r.conflicts,'Different'],[r.blank,'Check format or answer']]){
       for(const i of set){plan.rechecked.delete(id(page,page.fields[i]));mark(i,status);}
     }
-    if(r.rejected!==undefined){const f=page.fields[r.rejected],a=field(page,f);stop(name+' · '+(a?.label||f.key)+' was rejected by the portal validation. Review the exact field before resuming.');}
+    if(r.rejected!==undefined){const f=page.fields[r.rejected],a=field(page,f);stop(name+' · '+(a?.label||f.key)+(r.rejection==='readback'?' displayed a different value after entry. The new value was not accepted as equivalent.':' was rejected by the portal validation.')+' Review the exact field before resuming.');}
     if(r.interrupted)stop('The page changed during entry. Check the last fields manually. Some may have been saved.');
     const missingAgain=plan.phase==='recheck'?empty.filter(i=>plan.required.has(id(page,page.fields[i]))):[];
     if(r.conflicts.length||r.blank.length||missingAgain.length){

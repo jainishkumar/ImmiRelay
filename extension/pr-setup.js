@@ -213,15 +213,15 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
     if(setup.createClicked&&!setup.draft){
       const m=new URL(tab.url).pathname.match(/^\/en\/application\/profile\/(\d+)$/);
       if(m){setup.draft=m[1];pin={id:tab.id,role:'applicant',draft:m[1]};bind(pin);}
-      else {if(++same>16)throw Error('Creation did not reach a new profile. Check the dashboard; do not create another draft.');await wait(350);continue;}
+      else {if(++same>24)throw Error('Creation did not reach a new profile. Check the dashboard; do not create another draft.');await wait(350);continue;}
     }
     const scanned=await send();
     if(scanned.done)return pin;
     if(scanned.error){
-      if(/loading|Wait for the province|selector|unavailable/i.test(scanned.error)&&same++<4){await wait(400);continue;}
+      if(/loading|Wait for the province|selector|unavailable/i.test(scanned.error)&&same++<20){await wait(400);continue;}
       throw Error(scanned.error);
     }
-    if(scanned.action===last){if(++same>10)throw Error('The previous action did not advance. Check the draft; the last click was not repeated.');await wait(350);continue;}
+    if(scanned.action===last){if(++same>24)throw Error('The previous action did not advance. Check the draft; the last click was not repeated.');await wait(350);continue;}
     same=0;
     // Never retry the mutation if it succeeded or if a browser interruption left the outcome uncertain.
     note('Setup · '+scanned.action+'…');

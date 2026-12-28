@@ -280,12 +280,23 @@ def run():
         print('PASS real language fields and nested radio; moved page, renamed IDs and heading recovery');checks+=1
         dep_path='/en/application/case/'+DRAFT+'/imm0008/dependant/'+'a'*24
         listed=[{'role':'Principal applicant','given':'Jordan','surname':'Example','dob':'1990-01-02'},{'role':'Spouse / partner','given':'Taylor','surname':'Sample','dob':'1991-03-04','relation':'Spouse','accompanying':'Yes'}]
-        dep_roster=form('Generic application form for Canada (IMM 0008)','<h2>Dependants</h2><table><thead><tr><th>Family name(s)</th><th>Given name(s)</th><th>Date of birth</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>Sample</td><td>Taylor</td><td>1991/03/04</td><td>Complete</td><td><a href="'+dep_path+'" aria-label="Edit Taylor Sample">Edit</a></td></tr></tbody></table><button type="button">Complete and return to application</button><button type="button">Submit application</button>')
+        dep_roster=form('Generic application form for Canada (IMM 0008)','<h2>Dependants</h2><table><thead><tr><th>Family name(s)</th><th>Given name(s)</th><th>Date of birth</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>Sample</td><td>Taylor</td><td>1991/03/04</td><td>Complete</td><td><a href="'+dep_path+'" aria-label="Edit Taylor Sample">Edit</a></td></tr></tbody></table><button>Complete and return to application</button><button>Submit application</button>')
         open_fixture(dep_roster,'/en/application/case/'+DRAFT+'/imm0008/page9')
-        sc=step({'roster':listed});assert sc.get('depRoster') and [x['kind'] for x in sc['actions']]==['person','finish'],sc
+        sc=step({'roster':listed});assert sc.get('depRoster') and [x['kind'] for x in sc['actions']]==['person'],sc
+        completed={'roster':listed,'completedPeople':['IMM 0008|Spouse / partner']}
+        sc=step(completed);assert [x['kind'] for x in sc['actions']]==['person','finish'] and sc['rosterPeople']==[{'role':'Spouse / partner','status':'complete'}],sc
         assert sc['actions'][0]['owner']=='Spouse / partner' and sc['actions'][0]['targetPath']==dep_path,sc
-        open_fixture(dep_roster.replace('<td>Complete</td>','<td>Incomplete</td>'),'/en/application/case/'+DRAFT+'/imm0008/page9')
-        assert [x['kind'] for x in step({'roster':listed})['actions']]==['person']
+        missing=dep_roster.replace('<td>Complete</td>','<td>Missing Information</td>').replace('<button>Complete and return to application','<button disabled>Complete and return to application')
+        open_fixture(missing,'/en/application/case/'+DRAFT+'/imm0008/page9')
+        sc=step(completed);assert [x['kind'] for x in sc['actions']]==['person'] and sc['rosterPeople'][0]['status']=='incomplete',sc
+        # A routed anchor must invoke its existing click handler rather than
+        # forcing a full-document navigation or bypassing the portal router.
+        page.locator('a[aria-label="Edit Taylor Sample"]').evaluate("e=>e.addEventListener('click',event=>{event.preventDefault();window.routerClick=(window.routerClick||0)+1})")
+        sc=step(completed)
+        r=step({**completed,**packet(sc,{},'move'),'allowSave':True,'index':0})
+        assert r.get('moved') and page.evaluate('window.routerClick')==1,r
+        assert page.url.endswith('/imm0008/page9')
+        print('PASS real routed anchor click, stale completed-person flag, and default-type finish gate');checks+=1
         open_fixture(dep_roster.replace('1991/03/04','1991/03/05'),'/en/application/case/'+DRAFT+'/imm0008/page9')
         assert step({'roster':listed}).get('error')
         open_fixture(dep_roster.replace(dep_path,dep_path.replace(DRAFT,'999999')),'/en/application/case/'+DRAFT+'/imm0008/page9')

@@ -62,11 +62,12 @@ function prStep(req) {
   const area=mains[0]||document.body;
   const headings=all(head,area);
   const hubText=norm(area.innerText).toLowerCase();
-  const liveHub= /^\/en\/(?:rep\/)?application\/case\/\d+$/i.test(location.pathname)&&
+  const hubShell= /^\/en\/(?:rep\/)?application\/case\/\d+$/i.test(location.pathname)&&
     headings.some(h=>title(h).toLowerCase()==='digital forms for provincial nominee program (pnp)')&&
-    hubText.includes('application status: initiated')&&hubText.includes('provincial nominee program (pnp)')&&
-    all('tr,[role=row]',area).some(r=>/^(?:\*\s*)?imm\s*\d{4}(?:\s*\(required\))?$/i.test(title(r.querySelector('td,[role=cell]')))&&
-      all('button',r).some(b=>/^(?:start|edit|continue) imm\s*\d{4}$/i.test(title(b))));
+    hubText.includes('application status: initiated')&&hubText.includes('provincial nominee program (pnp)');
+  const liveHub=hubShell&&all('tr,[role=row]',area).some(r=>/^(?:\*\s*)?imm\s*\d{4}(?:\s*\(required\))?$/i.test(title(r.querySelector('td,[role=cell]')))&&
+    all('button',r).some(b=>/^(?:start|edit|continue) imm\s*\d{4}$/i.test(title(b))));
+  if(hubShell&&!liveHub)return fail('Digital form links are still loading. Wait for the authorized form table.');
 
   const critical=()=>!liveHub&&(all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*\(?Background\s*\/\s*Declaration\)?/ig,'')))||
     all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h))));
@@ -88,6 +89,34 @@ function prStep(req) {
   const verifiedForm=routeForm&&observed[routeForm]?.test(formHeading);
   const form=hub?'Application forms':profile?'Your profile':verifiedForm?routeForm:formIds.length===1&&forms.includes(formIds[0])?formIds[0]:null;
   if(!form)return fail('No single supported IMM form or application overview. Open the relevant form.');
+  // The live family/background overview shows one row per required person.
+  // Resolve the exact visible full name + date of birth against the reviewed
+  // case locally. Never select by row order or name alone.
+  const rosterShell=!!verifiedForm&&['IMM 5406','IMM 5669'].includes(form)&&!location.search&&
+    /^\/en\/(?:rep\/)?application\/case\/\d+\/imm(?:5406|5669)$/i.test(location.pathname);
+  const rosterButtons=new Map();
+  let rosterPage=false;
+  if(rosterShell){
+    const tables=all('table',area).filter(t=>JSON.stringify(all('th',t).map(title))===JSON.stringify(['Full name','Date of birth','Actions']));
+    if(tables.length!==1)return fail('Household form roster is still loading. Wait for the person table.');
+    const rows=all('tr',tables[0]).filter(r=>r.querySelector('td'));
+    if(!rows.length)return fail('Household form roster is still loading. Wait for the person table.');
+    if(!Array.isArray(req.roster)||!req.roster.length)return fail('Review the case household before opening a person form.');
+    const roles=new Set();
+    for(const r of rows){
+      const cells=all(':scope > td',r),bs=all('button',r);
+      if(cells.length!==3||bs.length!==1)return fail('A household row has an unknown structure. Review it manually.');
+      const name=title(cells[0]),birth=title(cells[1]).replaceAll('/','-'),b=bs[0];
+      const match=req.roster.filter(p=>norm(p.given+' '+p.surname).toLowerCase()===name.toLowerCase()&&p.dob===birth);
+      if(match.length!==1||roles.has(match[0].role)||!['Principal applicant','Spouse / partner'].includes(match[0].role)&&!/^Dependent [1-9]\d?$/.test(match[0].role)||
+         title(b).toLowerCase()!==norm('Edit '+name).toLowerCase()||b.form||!unlocked(b))
+        return fail('A roster name, birth date or edit control differs from the reviewed household. No person was selected.');
+      roles.add(match[0].role);rosterButtons.set(b,match[0].role);
+    }
+    rosterPage=true;
+  }
+  const appDetails=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page2$/i.test(location.pathname)&&
+    headings.some(h=>h.matches('h2')&&title(h)==='Application details');
   const intro=!!verifiedForm&&!all(controls,area).length&&headings.some(h=>/^before you get started$/i.test(title(h)))&&
     all('a,button',area).filter(e=>/^continue$/i.test(title(e))).length===1;
   if(!hub&&urlForm&&form!=='IMM '+urlForm[1])return fail('The heading and route indicate different forms.');
@@ -103,6 +132,8 @@ function prStep(req) {
   const candidates=headings.filter(h=>who(title(h)));
   const fields=[],nodes=[],blocked=[],skipped=[],radioPairs=new Map();
   let regionWaiting=false;
+  const waitTrigger=appDetails?'intended_province':'mail_country',waitDependent=appDetails?'intended_city':'mail_region';
+  const applicationDetails={correspondence_lang:'Correspondence',interview_lang:'Interview',interpreter_requested:'Interpreter requested',intended_province:'Province/Territory',intended_city:'City/Town'};
   const single={
     surname:'Family name(s)|Family name|Surname|Last name',given:'Given name(s)|Given names|First and middle names',
     dob:'Date of birth|Date of birth (YYYY/MM/DD)|Date of birth (YYYY-MM-DD)|Birth date',
@@ -161,7 +192,7 @@ function prStep(req) {
     e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
-  const pageControls=hub||intro?[]:all(controls,area);
+  const pageControls=hub||intro||rosterPage?[]:all(controls,area);
   // A real portal dependant editor can repeat the principal applicant DOB ID.
   // Never resolve duplicate HTML IDs by document order or the first matching node.
   const controlIds=new Map();
@@ -211,7 +242,7 @@ function prStep(req) {
         if(hs.length>1&&(w||r))ambiguous=true;
       }
     }
-    if(profile&&!names.length&&!candidates.length)names=['Principal applicant'];
+    if((profile||appDetails)&&!names.length&&!candidates.length)names=['Principal applicant'];
     if(names.length!==1||ambiguous||!label||!['select-one','text','textarea','date','month','email','tel','number'].includes(el.type)||
         (profile&&names[0]!=='Principal applicant')||(mailing&&names[0]!=='Principal applicant')){
       blocked.push('Unrecognized person, row or control');continue;
@@ -221,21 +252,23 @@ function prStep(req) {
     if(row){
       const col=match(row.cols,label);
       if(col)key=row.table+'.'+row.index+'.'+col;
-    }else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
+    }else if(appDetails)key=match(applicationDetails,label);
+    else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
     else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
     if(!row&&!key&&!mailing&&el.type==='select-one')key=simpleQuestion(label);
     if(!row&&!key&&!mailing&&['IMM 5406','IMM 5669','IMM 5562'].includes(form)&&groupTitle(el.closest(groups)||area).some(h=>who(title(h))===person)){
       const identity=match(single,label);
       if(['given','surname','dob'].includes(identity)){key=identity;sourceForm='IMM 0008';}
     }
-    if(!key&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
+    if(!key&&!appDetails&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
       const family=row?.table||(mailing?'mail':(profile||form==='IMM 0008')?'identity':'');
       if(req.limits?.[family]){
         extra={caption:label.toLowerCase(),family,prefix:row?row.table+'.'+row.index+'.':''};
         key='?'+fields.length;
       }
     }
-    if(profile&&key==='mail_region'&&el.type==='select-one'&&el.disabled&&!el.value&&!regionWaiting){
+    if((profile||appDetails)&&key===waitDependent&&el.type==='select-one'&&!el.value&&
+       (el.disabled||appDetails&&![...el.options].some(o=>!o.disabled&&o.value))&&!regionWaiting){
       regionWaiting=true;continue;
     }
     if(!key||!unlocked(el)&&!el.value){blocked.push('Unavailable or unfamiliar field');continue;}
@@ -244,29 +277,39 @@ function prStep(req) {
     fields.push({person,key,slash,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'});
     nodes.push(el);
   }
-  if(regionWaiting&&!fields.some(f=>f.key==='mail_country'))return fail('Select the mailing country manually and check the province.');
-  if(!hub&&!intro&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
+  if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
+  if(!hub&&!intro&&!rosterPage&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
   const actions=[];
   // On the observed IRCC digital form, Save and continue is a submit-type
   // HTML button. Admit only that exact control, in a route-verified digital
   // form, never a hub, declaration, or final application submit control.
-  for(const e of all('a[href],button[type=button],button[type=submit]',area)){
-    if(e.type==='submit'&&(!verifiedForm||hub||title(e)!=='Save and continue'))continue;
+  for(const e of all('a[href],button[type=button],button[type=submit],button:not([type])',area)){
+    // Observed 2026-12-28: visible IRCC roster/hub edit/start buttons omit
+    // the type attribute, so their DOM type defaults to submit. Permit only
+    // exact supported form actions in a verified initiated hub row.
+    const row=e.closest('tr,[role=row]'),fid=ids(title(e));
+    const cell=title(row?.querySelector('td,[role=cell]'));
+    const liveFormAction=liveHub&&e.tagName==='BUTTON'&&!!row&&visible(row)&&
+      fid.length===1&&forms.includes(fid[0])&&ids(cell).length===1&&ids(cell)[0]===fid[0]&&
+      /^(?:\*\s*)?IMM\s*\d{4}(?:\s*\(required\))?$/i.test(cell)&&
+      /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(title(e))&&
+      /\b(?:in progress|not started|ready to submit)\b/i.test(title(row));
+    if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||title(e)!=='Save and continue'))continue;
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
     const anchor=e.tagName==='A';
     if(anchor&&(route(e.href)!==draft||e.href===here))continue;
     let t=title(e);
     if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t)continue;
     let kind='',dest='',table='',owner='';
+    if(rosterPage){
+      if(rosterButtons.has(e))actions.push({kind:'person',dest:form,e,owner:rosterButtons.get(e),table:''});
+      continue; // No roster completion/declaration/submit button is exposed.
+    }
     if(hub){
       if(liveHub){
         // Do not treat the sidebar or PDF, declaration, payment or upload controls as form actions.
-        const row=e.closest('tr,[role=row]');
-        const f=ids(t);
-        if(e.tagName==='BUTTON'&&row&&f.length===1&&forms.includes(f[0])&&
-            /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(t)&&ids(title(row)).every(x=>x===f[0])&&
-            /\b(?:in progress|not started|ready to submit)\b/i.test(title(row)))
-          actions.push({kind:'form',dest:f[0],e,owner:'',table:''});
+        if(liveFormAction&&ids(title(row)).every(x=>x===fid[0]))
+          actions.push({kind:'form',dest:fid[0],e,owner:'',table:''});
         continue;
       }
       const named=t.match(/^((?:(?:open|edit|continue|view)\s+)?IMM\s*-?\s*\d{4})\s+[-–—·:]\s+(.+)$/i);
@@ -307,7 +350,7 @@ function prStep(req) {
     }
     if(kind)actions.push({kind,dest,e,owner,table});
   }
-  const description={role,form,draft,fields,regionWaiting,intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,fields,rosterPage,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
@@ -346,7 +389,9 @@ function prStep(req) {
     if(el.type==='radio'){
       if(!['Yes','No'].includes(v)){blank.push(i);continue;}
     }else if(el.type==='select-one'){
-      const opts=[...el.options].filter(o=>!o.disabled&&!o.parentElement.disabled&&o.text.trim()===v&&o.value);
+      const provinces={Alberta:'AB','British Columbia':'BC',Manitoba:'MB','New Brunswick':'NB','Newfoundland and Labrador':'NL','Nova Scotia':'NS','Northwest Territories':'NT',Nunavut:'NU',Ontario:'ON','Prince Edward Island':'PE',Quebec:'QC',Saskatchewan:'SK',Yukon:'YT'};
+      const allowed=f.key==='intended_province'?[v,provinces[v],...Object.keys(provinces).filter(k=>provinces[k]===v)].filter(Boolean):[v];
+      const opts=[...el.options].filter(o=>!o.disabled&&!o.parentElement.disabled&&allowed.includes(o.text.trim())&&o.value);
       if(opts.length!==1||[...el.options].filter(o=>o.value===opts[0].value).length!==1){blank.push(i);continue;}
       v=opts[0].value;
     }else if(/(?:^|\.)(?:dob|departure|return|from|to|passport_expiry|passport_issue)$/.test(f.key)){
@@ -370,8 +415,8 @@ function prStep(req) {
     if(blocked.length)return fail('A field is unclear. Review this section manually.');
     // A dependent region menu can appear only after its country is set.
     // Make that single change and require another scan of the new layout.
-    const batch=regionWaiting?pending.filter(([i])=>fields[i].key==='mail_country'):pending;
-    if(regionWaiting&&!batch.length)return fail('Check the disabled province menu before continuing.');
+    const batch=regionWaiting?pending.filter(([i])=>fields[i].key===waitTrigger):pending;
+    if(regionWaiting&&!batch.length)return fail('Wait for the dependent region or city menu before continuing.');
     for(const [i,v] of batch){
       const e=nodes[i];
       if(!valid()||!unlocked(e)||!blankOf(e,fields[i]))return {...result(),interrupted:true};

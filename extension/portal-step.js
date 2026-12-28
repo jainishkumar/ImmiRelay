@@ -163,11 +163,18 @@ function prStep(req) {
   const scheduleC=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page4'&&headings.some(h=>h.matches('h2')&&title(h)==='Section C: Education');
   const scheduleD=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page5'&&headings.some(h=>h.matches('h2')&&title(h)==='Section D: Personal history');
   const scheduleE=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page6'&&headings.some(h=>h.matches('h2')&&title(h)==='Section E: Membership and association with organizations');
-  const carriedOwner=(familyB||familyC||scheduleB||scheduleC||scheduleD||scheduleE)&&req.owner&&req.ownerRef===formRef&&(req.roster||[]).some(p=>p.role===req.owner)?req.owner:'';
-  if((familyB||familyC||scheduleB||scheduleC||scheduleD||scheduleE)&&!carriedOwner)return fail('The person identity for this section is not verified. Reopen that person at Section A.');
+  const scheduleF=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page7'&&headings.some(h=>h.matches('h2')&&title(h)==='Section F: Government positions');
+  const scheduleG=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page8'&&headings.some(h=>h.matches('h2')&&title(h)==='Section G: Military and paramilitary service');
+  const scheduleH=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page9'&&headings.some(h=>h.matches('h2')&&title(h)==='Section H: Addresses');
+  const scheduleHistory=scheduleD||scheduleE||scheduleF||scheduleG||scheduleH;
+  const carriedOwner=(familyB||familyC||scheduleB||scheduleC||scheduleHistory)&&req.owner&&req.ownerRef===formRef&&(req.roster||[]).some(p=>p.role===req.owner)?req.owner:'';
+  if((familyB||familyC||scheduleB||scheduleC||scheduleHistory)&&!carriedOwner)return fail('The person identity for this section is not verified. Reopen that person at Section A.');
   const selectedPerson=(req.roster||[]).find(p=>p.role===carriedOwner);
-  const organizationEmpty=scheduleE&&selectedPerson?.orgAnswer==='No'&&selectedPerson.orgRows===0;
-  if(scheduleE&&selectedPerson?.orgAnswer==='No'&&selectedPerson.orgRows!==0)return fail('The reviewed organization answer conflicts with its intake rows.');
+  const noneTable=scheduleE?'org':scheduleF?'gov':scheduleG?'mil':'';
+  const noneAnswer=noneTable?selectedPerson?.[noneTable+'Answer']:'';
+  const noneRows=noneTable?selectedPerson?.[noneTable+'Rows']:undefined;
+  const historyEmpty=!!noneTable&&noneAnswer==='No'&&noneRows===0;
+  if(noneTable&&noneAnswer==='No'&&noneRows!==0)return fail('The reviewed None answer conflicts with its intake rows.');
   const familyEmpty=familyB&&selectedPerson?.childrenAnswer==='No'&&selectedPerson.childRows===0&&!(req.roster||[]).some(p=>/^Dependent /.test(p.role))||familyC&&selectedPerson?.siblingsAnswer==='No'&&selectedPerson.siblingRows===0;
   if(familyEmpty&&all(controls,area).some(e=>e.type==='select-one'?!/^Select$/i.test(e.selectedOptions[0]?.text||''):e.value&&!/^[_/\s-]+$/.test(e.value)))return fail('The reviewed no-family-members answer conflicts with entries on the portal.');
   const travelOwner=!!verifiedForm&&form==='IMM 5562'&&
@@ -383,8 +390,8 @@ function prStep(req) {
     if(travelOwner&&el.type==='checkbox'&&firstLine(el)==='Did not travel'&&el.id==='haveNotTravelled'){
       fields.push({person:travelOwner,key:'travel_answer',format:'checkbox',required:true});nodes.push(el);continue;
     }
-    if(scheduleE&&el.type==='checkbox'&&el.id==='noneSelected'&&firstLine(el)==='None'){
-      fields.push({person:sectionOwner,key:'org_answer',format:'checkbox',required:true});nodes.push(el);continue;
+    if(noneTable&&el.type==='checkbox'&&el.id==='noneSelected'&&firstLine(el)==='None'){
+      fields.push({person:sectionOwner,key:noneTable+'_answer',format:'checkbox',required:true});nodes.push(el);continue;
     }
     if(el.type==='radio'){
       const box=el.closest('fieldset');
@@ -424,7 +431,7 @@ function prStep(req) {
       fields.push({person,key,format:'radio',required:!optional,radioChoices:expected});
       nodes.push(el);continue;
     }
-    const label=appPersonal||appContact||appPassport||appNational||appEducation||appLanguage||familyA||familyB||familyC||scheduleA||scheduleB||scheduleC||scheduleD||scheduleE||travelOwner?firstLine(el)||controlLabel(el):controlLabel(el);
+    const label=appPersonal||appContact||appPassport||appNational||appEducation||appLanguage||familyA||familyB||familyC||scheduleA||scheduleB||scheduleC||scheduleHistory||travelOwner?firstLine(el)||controlLabel(el):controlLabel(el);
     let names=[],row,mailing=false,ambiguous=false;
     for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
       if(!node.matches(groups))continue;
@@ -439,7 +446,7 @@ function prStep(req) {
       }
     }
     if((profile||appDetails||appPersonal||appContact||appPassport||appNational||appEducation||appLanguage)&&!names.length&&!candidates.length)names=[depOwner||'Principal applicant'];
-    if(familyA||familyB||familyC||scheduleA||scheduleB||scheduleC||scheduleD||scheduleE||travelOwner){names=[sectionOwner||travelOwner];ambiguous=false;row=undefined;}
+    if(familyA||familyB||familyC||scheduleA||scheduleB||scheduleC||scheduleHistory||travelOwner){names=[sectionOwner||travelOwner];ambiguous=false;row=undefined;}
     // The observed contact section has a distinct alternate phone fieldset.
     // Its exact caption is not another applicant, despite the generic
     // role ambiguity check for 'alternate'. Never infer ownership for an
@@ -469,16 +476,21 @@ function prStep(req) {
       const cols={'From (YYYY/MM)':'from_month','To (YYYY/MM)':'to_month','Name of institution':'institution','City and country/territory':'city_country','Type of certificate or diploma issued':'credential_type','Field of study':'field_of_study'};
       if(n&&cols[label])key='education.'+(Number(n[1])-1)+'.'+cols[label];
       else if(group==='Give the number of years of school you successfully completed for each of the following levels of education:')key=match(years,label);
-    }else if(scheduleD||scheduleE){
-      const group=fieldsetCaption(el),n=group.match(scheduleD?/^Personal history ([1-9]\d?)$/:/^Membership ([1-9]\d?)$/);
-      const cols=scheduleD?{'From (YYYY/MM)':'from_month','To (YYYY/MM)':'to_month','Activity':'activity','City/town and country/territory':'city_country','Status in country or territory':'status','Name of company, employer, school, facility (as applicable)':'organization'}:
-        {'From (YYYY/MM)':'from_month','To (YYYY/MM)':'to_month','Name of organization':'name','Type of organization':'organization_type','Activities and/or positions held within organization':'role','City and country/territory':'city_country'};
+    }else if(scheduleHistory){
+      const group=fieldsetCaption(el),n=group.match(scheduleD?/^Personal history ([1-9]\d?)$/:scheduleE?/^Membership ([1-9]\d?)$/:scheduleF?/^Government positions ([1-9]\d?)$/:scheduleG?/^Military and paramilitary service ([1-9]\d?)$/:/^Address ([1-9]\d?)$/);
+      const dates={'From (YYYY/MM)':'from_month','To (YYYY/MM)':'to_month'};
+      const cols=scheduleD?{...dates,'Activity':'activity','City/town and country/territory':'city_country','Status in country or territory':'status','Name of company, employer, school, facility (as applicable)':'organization'}:
+        scheduleE?{...dates,'Name of organization':'name','Type of organization':'organization_type','Activities and/or positions held within organization':'role','City and country/territory':'city_country'}:
+        scheduleF?{...dates,'Country/territory and level of jurisdiction (national, regional, municipal)':'jurisdiction','Department/branch':'department_name','Activity and/or positions held':'role'}:
+        scheduleG?{...dates,'Name of country or territory':'country','Branch of service, unit numbers and names of your commanding officers':'branch','Rank(s)':'rank','Reason for end of service':'reason_end','Dates and places of any active combat:':'combat_details'}:
+        {...dates,'Street and number':'street','City or town':'city','Province, state or district':'region','Country or territory':'country','Postal code or zip code':'postal'};
       if(n&&cols[label]){
-        if(organizationEmpty){
-          if(el.value&&!/^[_/\s-]+$/.test(el.value))return fail('Existing organization entries conflict with the reviewed None answer.');
+        if(historyEmpty){
+          if(el.value&&!/^[_/\s-]+$/.test(el.value))return fail('Existing history entries conflict with the reviewed None answer.');
           continue;
         }
-        key=(scheduleD?'personal':'org')+'.'+(Number(n[1])-1)+'.'+cols[label];
+        key=(scheduleD?'personal':scheduleH?'addresses':noneTable)+'.'+(Number(n[1])-1)+'.'+cols[label];
+        if(scheduleH&&cols[label]==='to_month'&&Number(n[1])===1&&!unlocked(el))extra={currentAddressEnd:true};
       }
     }else if(scheduleA){
       const found=scheduleMap.filter(([id,l])=>el.id===id&&label===l);
@@ -532,12 +544,12 @@ function prStep(req) {
     }
     else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
     else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
-    if(!row&&!key&&!mailing&&!appEducation&&!appLanguage&&el.type==='select-one')key=simpleQuestion(label);
-    if(!row&&!key&&!mailing&&['IMM 5406','IMM 5669','IMM 5562'].includes(form)&&groupTitle(el.closest(groups)||area).some(h=>who(title(h))===person)){
+    if(!row&&!key&&!mailing&&!appEducation&&!appLanguage&&!scheduleC&&!scheduleHistory&&el.type==='select-one')key=simpleQuestion(label);
+    if(!row&&!key&&!mailing&&!scheduleC&&!scheduleHistory&&['IMM 5406','IMM 5669','IMM 5562'].includes(form)&&groupTitle(el.closest(groups)||area).some(h=>who(title(h))===person)){
       const identity=match(single,label);
       if(['given','surname','dob'].includes(identity)){key=identity;sourceForm='IMM 0008';}
     }
-    if(!key&&!appDetails&&!appPersonal&&!appContact&&!appPassport&&!appNational&&!appEducation&&!appLanguage&&!familyA&&!familyB&&!familyC&&!scheduleA&&!scheduleB&&!scheduleC&&!scheduleD&&!scheduleE&&!travelOwner&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
+    if(!key&&!appDetails&&!appPersonal&&!appContact&&!appPassport&&!appNational&&!appEducation&&!appLanguage&&!familyA&&!familyB&&!familyC&&!scheduleA&&!scheduleB&&!scheduleC&&!scheduleHistory&&!travelOwner&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
       const family=row?.table||(mailing?'mail':(profile||form==='IMM 0008')?'identity':'');
       if(req.limits?.[family]){
         extra={caption:label.toLowerCase(),family,prefix:row?row.table+'.'+row.index+'.':''};
@@ -554,13 +566,20 @@ function prStep(req) {
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
     const declaredLimit=label.match(/maximum (\d{1,4}) characters/i);
     const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
-    fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))||!!((familyB||familyC)&&!key.endsWith('.email'))||!!(scheduleC||scheduleD||scheduleE)});
+    fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))||!!((familyB||familyC)&&!key.endsWith('.email'))||!!(scheduleC||scheduleHistory)});
     nodes.push(el);
   }
   if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
   if(appContact&&!['mail_country','res_same','phone_region','phone_type','phone_country_code','phone_local_number','email_contact_answer'].every(k=>fields.some(f=>f.key===k)))
     return fail('Contact information controls are still loading or the field layout has changed. Wait for the complete contact section.');
-  if(scheduleE&&!fields.some(f=>f.key==='org_answer'))return fail('Organization None control unavailable or changed. No answers were changed.');
+  if(noneTable&&!fields.some(f=>f.key===noneTable+'_answer'))return fail('History None control unavailable or changed. No answers were changed.');
+  if(scheduleHistory&&!historyEmpty){
+    const table=scheduleD?'personal':scheduleH?'addresses':noneTable;
+    const count=scheduleD||scheduleE?6:scheduleF?5:7;
+    const groups=new Map();
+    for(const f of fields.filter(f=>f.key.startsWith(table+'.'))){const n=Number(f.key.split('.')[1]);groups.set(n,(groups.get(n)||0)+1);}
+    if(!groups.size||[...groups].some(([n,c])=>c!==count||n>=groups.size))return fail('History fields are missing or changed. No answers were changed.');
+  }
   if(scheduleB&&!scheduleQuestions.every(x=>fields.some(f=>f.key===x[2])))return fail('The Schedule A questionnaire is still loading or differs from the verified questions.');
   if(appLanguage&&!['mother_tongue','language_ability','language_test_answer'].every(k=>fields.some(f=>f.key===k)))return fail('Language controls are still loading or differ from the verified layout.');
   if(appEducation&&!['education_level_choice','education_total_years','occupation','intended_occupation'].every(k=>fields.some(f=>f.key===k)))
@@ -628,7 +647,7 @@ function prStep(req) {
       }
     }else if(!hub){
       if(!anchor){
-        table=t==='Add another'?(travelOwner?'travel':familyB?'children':familyC?'siblings':scheduleC?'education':scheduleD?'personal':scheduleE?'org':''):match(explicitRows[form]||{},t)||'';
+        table=t==='Add another'?(travelOwner?'travel':familyB?'children':familyC?'siblings':scheduleC?'education':scheduleD?'personal':scheduleH?'addresses':noneTable||''):match(explicitRows[form]||{},t)||'';
         if(table){
           owner=travelOwner||sectionOwner||ownerOf(e);
           if(owner&&fields.some(f=>f.person===owner&&(f.key.startsWith(table+'.')||f.family===table)))kind='add';
@@ -707,8 +726,8 @@ function prStep(req) {
   for(const [i,f] of fields.entries()){
     const el=nodes[i],raw=req.answers[i];
     let empty=blankOf(el,f);
-    if(el.type==='checkbox'&&['travel_answer','org_answer'].includes(f.key)&&raw==='No'&&!el.checked){
-      const tripNodes=nodes.filter((n,j)=>fields[j].key.startsWith(f.key==='travel_answer'?'travel.':'org.'));
+    if(el.type==='checkbox'&&['travel_answer','org_answer','gov_answer','mil_answer'].includes(f.key)&&raw==='No'&&!el.checked){
+      const tripNodes=nodes.filter((n,j)=>fields[j].key.startsWith(f.key.replace('_answer','.')));
       if(tripNodes.some(n=>n.value&&!/^[_/\s-]+$/.test(n.value))){conflicts.push(i);continue;}
       empty=true;
     }
@@ -757,7 +776,7 @@ function prStep(req) {
       if(empty&&(target.disabled||target.closest('optgroup')?.disabled||!unlocked(el))){blank.push(i);continue;}
       if(target.text.trim()!==v)adapted.push(i);
       v=target.value;
-    }else if((travelOwner||scheduleC||scheduleD||scheduleE)&&/\.(?:from_month|to_month)$/.test(f.key)){
+    }else if((travelOwner||scheduleC||scheduleHistory)&&/\.(?:from_month|to_month)$/.test(f.key)){
       if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)){blank.push(i);continue;}
       v=v.replace('-','/');adapted.push(i);
     }else if(/(?:^|\.)(?:dob|departure|return|from|to|passport_expiry|passport_issue|relationship_date|residence_from_date|residence_to_date|last_entry_date|national_id_issue|national_id_expiry|family_self_dob|family_partner_dob|family_mother_dob|family_father_dob|father_dob|mother_dob|father_deceased_date|mother_deceased_date)$/.test(f.key)){

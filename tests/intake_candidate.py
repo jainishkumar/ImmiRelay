@@ -90,7 +90,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     side.locator('#confirmCase').wait_for(timeout=30000)
     assert 'Jordan' in side.locator('#journey').inner_text()
     office.locator('[data-action="office"]').first.click()
-    with office.expect_download() as d: office.locator('[data-office="vaultSave"]').click()
+    with office.expect_download() as d: office.get_by_role('button',name='Save encrypted vault',exact=True).click()
     vault=Path(tmp)/'case.immivault';d.value.save_as(vault);assert 'Synthetic case' not in vault.read_text()
     office.locator('[data-office="lock"]').click()
     office.locator('#keyFile').set_input_files(key);office.locator('#master').fill(pw_text)

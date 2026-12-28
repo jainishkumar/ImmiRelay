@@ -4,6 +4,134 @@ function newPRPlan(){
   return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),
     goal:null,personDone:new Set(),phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
+// Local transformations for portal split fields. Stop on ambiguous formats.
+// No case-specific constants or inferred personal details.
+function prDerivedAnswer(record,member,key,page={}){
+  const d=member.data||{}, rows=member.rows||{},trim=x=>String(x||'').trim();
+  const date=x=>{const v=trim(x).replaceAll('/','-');return /^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:'';};
+  const parts=trim(d.birthplace).split(',').map(trim).filter(Boolean);
+  const birthCity=parts.length>=2?parts[0]:'',birthCountry=parts.length>=2?parts.at(-1):'';
+  const residence=trim(d.residence_status).match(/^([^/;]+)\s*[/;]\s*([^/;]+)$/);
+  const country=trim(residence?.[1]);
+  const statusText=trim(residence?.[2]);
+  const statusAliases={'Work Permit':'Worker','Post Graduation Work Permit':'Worker','Post-Graduation Work Permit':'Worker','Spousal Open Work Permit':'Worker','Open Work Permit':'Worker','Employer-Specific Work Permit':'Worker','Study Permit':'Student','Visitor Record':'Visitor','Citizen':'Citizen','Permanent resident':'Permanent resident','Worker':'Worker','Student':'Student','Visitor':'Visitor'};
+  const status=Object.entries(statusAliases).find(([k])=>k.toLowerCase()===statusText.toLowerCase())?.[1]||'';
+  const interval=trim(d.status_dates).match(/^(\d{4}[-/]\d{2}[-/]\d{2})\s*(?:to|[-–])\s*(\d{4}[-/]\d{2}[-/]\d{2})(?:\s*;|$)/i);
+  const entry=trim(d.last_entry);
+  let entryDate='',entryPlace='';
+  const iso=entry.match(/^(\d{4}[-/]\d{2}[-/]\d{2})(?:\s*[;,]\s*|\s+)(.+)$/);
+  const written=entry.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4})\s+(.+)$/i);
+  if(iso){entryDate=date(iso[1]);entryPlace=iso[2];}
+  else if(written){
+    const month=['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(written[2].toLowerCase())+1;
+    if(month){entryDate=date(written[3]+'-'+String(month).padStart(2,'0')+'-'+written[1].padStart(2,'0'));entryPlace=written[4];}
+  }
+  const citizens=trim(d.citizenship).split(/[,;|/]/).map(trim).filter(Boolean);
+  const spouse=record.adults.filter(p=>p.id!==member.id&&['Principal applicant','Spouse / partner'].includes(p.role));
+  // A 'No' to prior foreign residence may be recovered only if the reviewed
+  // full address history covers EVERY month and every address in that period
+  // ends in a verified current country or citizenship. Never treat empty rows as No.
+  function previousResidence(){
+    if(['Yes','No'].includes(d.previous_residence_answer))return d.previous_residence_answer;
+    if(!country||!citizens.length||rows.other_residence?.length)return '';
+    const now=new Date(),end=now.getFullYear()*12+now.getMonth(),start=end-60;
+    const month=x=>{const m=String(x||'').match(/^(\d{4})-(0[1-9]|1[0-2])$/);return m?Number(m[1])*12+Number(m[2])-1:null;};
+    const covered=new Set(),allowed=new Set([country,...citizens].map(x=>x.toLowerCase()));
+    for(const a of rows.addresses||[]){
+      const from=month(a.from),to=a.to?month(a.to):end;if(from===null||to===null||to<from)return '';
+      if(to<start||from>end)continue;
+      const c=trim(a.address).split(',').at(-1)?.trim().toLowerCase();
+      if(!allowed.has(c))return '';
+      for(let m=Math.max(from,start);m<=Math.min(to,end);m++)covered.add(m);
+    }
+    return covered.size===end-start+1?'No':'';
+  }
+  const phone=trim(d.phone).match(/^\+1[ ()-]*((?:\d[ ()-]*){10})$/);
+  const values={
+    passport_valid:['Yes','No'].includes(d.passport_valid)?d.passport_valid:trim(d.passport)&&date(d.passport_issue)&&date(d.passport_expiry)&&date(d.passport_expiry)>=new Date().toISOString().slice(0,10)?'Yes':'',
+    other_names_answer:['none','no','n/a','not applicable'].includes(trim(d.aliases).toLowerCase())?'No':trim(d.aliases)?'Yes':'',
+    birth_city:birthCity,birth_country:birthCountry,
+    citizenship:/\/imm0008\/page3(?:[?#]|$)/.test(page.url||'')?(citizens.length<=2?citizens[0]:''):trim(d.citizenship),
+    citizenship_second:citizens.length===2?citizens[1]:'',
+    residence_country:country,residence_category:status,
+    residence_from_date:date(interval?.[1]),residence_to_date:date(interval?.[2]),
+    last_entry_date:entryDate,last_entry_place:entryDate?entryPlace:'',
+    previous_residence_answer:previousResidence(),
+    spouse_surname:spouse.length===1&&record.partner?spouse[0].data.surname:'',
+    spouse_given:spouse.length===1&&record.partner?spouse[0].data.given:'',
+    phone_region:phone?'Canada/US':'',phone_country_code:phone?'1':'',
+    phone_local_number:phone?phone[1].replace(/\D/g,''):'',phone_extension:'',
+    phone_type:trim(d.phone_type)||(/\b(?:mobile|cellular)\b/i.test(d.phone||'')?'Cellular':''),
+    alternate_region:'',alternate_type:'',alternate_country_code:'',alternate_number:'',alternate_extension:'',
+    fax_region:'',fax_country_code:'',fax_number:'',fax_extension:'',
+    email_contact_answer:['Yes','No'].includes(d.email_contact_answer)?d.email_contact_answer:'',
+    national_id_expiry:date(d.national_id_expiry)||(/^(?:no expiry shown|no expiry printed)$/i.test(trim(d.national_id_expiry))?date(d.national_id_portal_no_expiry):'')
+  };
+  return Object.hasOwn(values,key)?{section:'Portal details',label:key.replaceAll('_',' '),value:trim(values[key]),key}:null;
+}
+// Family and travel conversions are kept separate from generic field
+// matching. No arbitrary truncation of names, addresses, IDs, or evidence.
+function prFamilyAnswer(record,member,key,form){
+  const d=member.data||{},rows=member.rows||{},trim=x=>String(x||'').trim();
+  const parent=relation=>(rows.parents||[]).filter(r=>trim(r.relationship).toLowerCase()===relation);
+  const splitCountry=x=>{const p=trim(x).split(',').map(trim).filter(Boolean);return p.length?p.at(-1):'';};
+  const splitCity=x=>{const p=trim(x).split(',').map(trim).filter(Boolean);return p.length>=2?p[0]:'';};
+  function cityCountry(value){
+    const a=trim(value).split(',').map(trim).filter(Boolean),c=a.at(-1);
+    if(a.length<3||!c||/deceased|died/i.test(value))return '';
+    let city='';
+    if(c.toLowerCase()==='canada'){
+      const prov=/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Northwest Territories|Nunavut|Ontario|Prince Edward Island|Quebec|Saskatchewan|Yukon)(?:\s+[A-Z]\d[A-Z] ?\d[A-Z]\d)?$/i;
+      const indexes=a.map((x,i)=>prov.test(x)?i:-1).filter(i=>i>=1);
+      if(indexes.length===1)city=a[indexes[0]-1];
+    }else if(c.toLowerCase()==='india'){
+      const state=/^(?:Gujarat|Maharashtra|Punjab|Delhi|Haryana|Rajasthan|Madhya Pradesh|Uttar Pradesh|Tamil Nadu|Karnataka|Kerala|Andhra Pradesh|Telangana|West Bengal|Bihar|Odisha)(?:[ -]+\d{6})?$/i;
+      if(state.test(a.at(-2)||''))city=a.at(-3);
+    }
+    return city?city+', '+c:'';
+  }
+  const family=key.match(/^family_(self|partner|father|mother)_(name|dob|birth_country|marital|email|address)$/);
+  if(form==='IMM 5406'&&family){
+    const [,rel,col]=family;let row,adult;
+    if(rel==='self')adult=member;
+    else if(rel==='partner'){
+      const other=record.adults.filter(p=>p.id!==member.id&&['Principal applicant','Spouse / partner'].includes(p.role));
+      if(record.partner&&other.length===1)adult=other[0];
+    }else{const found=parent(rel);if(found.length===1)row=found[0];}
+    const x=adult?.data||row||{};
+    let value='';
+    if(col==='name')value=adult?trim(x.given+' '+x.surname):trim(x.name);
+    else if(col==='dob')value=trim(x.dob);
+    else if(col==='birth_country')value=splitCountry(x.birthplace);
+    else if(col==='marital'){
+      value=trim(x.marital);
+      if(adult&&value==='Married')value=x.marriage_presence==='Yes'?'Married - Physically Present':x.marriage_presence==='No'?'Married - Not Physically Present':'';
+      if(value==='Separated')value='Legally Separated';
+    }else if(col==='email')value=trim(x.email);
+    else if(col==='address')value=cityCountry(x.address);
+    return {section:'Family information',label:rel+' '+col.replaceAll('_',' '),value,key};
+  }
+  const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
+  if(form==='IMM 5669'&&schedule){
+    const [,rel,col]=schedule,found=parent(rel),x=found.length===1?found[0]:{};
+    const val={surname:rel==='mother'?x.maiden:x.surname,given:x.given,dob:x.dob,deceased_date:x.deceased_date,birth_city:splitCity(x.birthplace),birth_country:splitCountry(x.birthplace)};
+    return {section:'Schedule A · parent',label:rel+' '+col.replaceAll('_',' '),value:trim(val[col]),key};
+  }
+  if(form==='IMM 5562'){
+    const a=key.match(/^travel\.(\d+)\.(from_month|to_month|duration|purpose|destination)$/);
+    if(!a)return null;
+    const trip=(rows.travel||[])[Number(a[1])]||{},reason=trim(trip.reason);
+    const day=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x?Date.parse(x):NaN;
+    const f=day(trip.departure),t=day(trip.return);
+    // Explicit supplied duration takes priority. Date difference is a
+    // deterministic calendar-day duration; preserve source wording if given.
+    const explicit=reason.match(/^(.*?)\s*[-–;]\s*((?:approximately\s+)?\d+(?:\+)?\s*(?:hours?|days?|weeks?|months?))$/i);
+    const duration=trim(trip.duration)||explicit?.[2]||(Number.isFinite(f)&&Number.isFinite(t)&&t>f?((t-f)/86400000)+' days':'');
+    const value={from_month:Number.isFinite(f)?trip.departure.slice(0,7):'',to_month:Number.isFinite(t)?trip.return.slice(0,7):'',duration,purpose:explicit?trim(explicit[1]):reason,destination:trim(trip.destination)}[a[2]];
+    return {section:'Travel history',label:'Trip '+(Number(a[1])+1)+' · '+a[2].replaceAll('_',' '),value:trim(value),key};
+  }
+  return null;
+}
 async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,live,note,report,seen}){
   const A=PRAgent,roster=[...record.adults,...record.children];
   const stop=s=>{throw Error(s);};
@@ -18,7 +146,16 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(users.length!==1)stop('No unique '+f.person+' in this case. Check the household.');
       known.set(key,new Map(IR.guide(record,formFor(page,f),users[0].id).map(a=>[a.key,a])));
     }
-    return known.get(key).get(f.key);
+    const raw=known.get(key).get(f.key);
+    // Only route-scoped actual split fields can use the deterministic local
+    // formatter. Never use it to re-interpret arbitrary mapped legal answers.
+    if(formFor(page,f)==='IMM 0008'){
+      const member=roster.find(p=>p.role===f.person);
+      const derived=member&&prDerivedAnswer(record,member,f.key,page);
+      if(derived&&(f.key!=='citizenship'||raw?.value))return derived;
+    }
+    const member=roster.find(p=>p.role===f.person);
+    return member&&prFamilyAnswer(record,member,f.key,formFor(page,f))||raw;
   };
   const checking=()=>review||plan.phase==='recheck';
   let tabId=pin?.id;
@@ -34,7 +171,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||''}))};
+    const req={...arg,owner:plan.goal?.owner||'',contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||''}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
@@ -101,6 +238,10 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         note('Self-healing · inherited read-only answer verified: '+(field(page,f)?.label||f.key)+'.');
       }
     }
+    for(const i of r.adapted||[]){
+      const f=page.fields[i],key='format|'+id(page,f);
+      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified compatible portal format: '+(field(page,f)?.label||f.key)+'.');}
+    }
     for(const i of r.verified){
       const f=page.fields[i],k=id(page,f);
       if(writing&&r.empty.includes(i))plan.approved.add(k);
@@ -111,6 +252,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     for(const [set,status] of [[empty,'Blank on portal'],[r.conflicts,'Different'],[r.blank,'Check format or answer']]){
       for(const i of set){plan.rechecked.delete(id(page,page.fields[i]));mark(i,status);}
     }
+    if(r.rejected!==undefined){const f=page.fields[r.rejected],a=field(page,f);stop(name+' · '+(a?.label||f.key)+' was rejected by the portal validation. Review the exact field before resuming.');}
     if(r.interrupted)stop('The page changed during entry. Check the last fields manually. Some may have been saved.');
     const missingAgain=plan.phase==='recheck'?empty.filter(i=>plan.required.has(id(page,page.fields[i]))):[];
     if(r.conflicts.length||r.blank.length||missingAgain.length){
@@ -121,16 +263,18 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         const section=PR_SCHEMA.adult.concat(PR_SCHEMA.child);
         const meta=k?section.flatMap(s=>s.tables).find(t=>t.k===table)?.columns.find(c=>c.k===k):
           section.flatMap(s=>s.fields).find(c=>c.k===f.key);
-        if(meta&&['text','month','date','textarea'].includes(meta.t))
-          plan.question={input:true,f,form:page.form,label:a.section+' · '+a.label,type:meta.t,
+        if(meta&&['text','month','date','textarea','select','yesno'].includes(meta.t))
+          plan.question={input:true,f,form:page.form,label:a.section+' · '+a.label,type:meta.t,options:meta.t==='yesno'?['Yes','No']:meta.o||[],
             target:k?p.rows[table][+n]:p.data,key:k||f.key};
       }
+      if(r.limitFailures?.[i])stop(name+' · '+(a?.label||f.key)+' exceeds the portal limit of '+r.limitFailures[i]+' characters. Verify a shorter equivalent; nothing was truncated.');
+      if(f.key==='national_id_expiry'&&!a?.value)stop(name+' · National identity document expiry is not stated in the intake. IRCC requires a date. Obtain a verified answer; no date was invented.');
       stop(name+' · '+(a?a.section+' · '+a.label:'check this row')+
         (r.conflicts.length?' differs. Existing value preserved.':r.blank.length?' needs a verified answer or compatible format.':' was blank when reopened. Check whether the portal saved it.'));
     }
     if(page.fields.length)note(name+' · '+r.matched+' matched, '+r.changed+' entered'+(checking()?', '+empty.length+' blank':'')+'.');
   }
-  const visited=new Set();
+  const visited=new Set(),layoutRetries=new Map();
   const signature=p=>JSON.stringify([p.form,p.fields]);
   const routeKey=p=>p.url+'|'+signature(p);
   let expected='',growth=null,returnFrom=null,personReturn=null;
@@ -163,6 +307,20 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       const input=packet(page);
       const result=await send({...input,operation:checking()?'compare':'fill'},page.doc);
       saveResult(page,result,!checking());
+      if(result.layoutChanged){
+        const attempts=(layoutRetries.get(page.url)||0)+1;layoutRetries.set(page.url,attempts);
+        if(attempts>12||!result.changed)stop('The conditional form did not stabilize. Check the last answer before resuming.');
+        await delay(350);
+        const after=await observe(page.doc);
+        if(after.url!==page.url||after.form!==page.form)stop('The page changed beyond the current section. Review before continuing.');
+        const check=await send({...packet(after),operation:'compare'},after.doc);
+        const previous=result.verified.map(i=>id(page,page.fields[i]));
+        if(previous.some(k=>!check.verified.some(i=>id(after,after.fields[i])===k))||check.conflicts.length)
+          stop('The portal changed an already verified answer. Existing values preserved.');
+        const recovery='layout|'+page.url+'|'+attempts;
+        plan.healed.add(recovery);note('Self-healing · conditional fields re-read after a verified change.');
+        visited.delete(mark);continue;
+      }
       if(result.rescan){
         let after;
         for(let n=0;n<20;n++){
@@ -178,7 +336,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         if(!check.verified.includes(trigger))stop('The parent choice was not confirmed. Check the section.');
         const recovery='dependent|'+after.url+'|'+after.waitDependent;
         if(!plan.healed.has(recovery)){plan.healed.add(recovery);note('Self-healing · dependent menu loaded; parent choice verified.');}
-        continue;
+        visited.delete(mark);continue;
       }
       await delay(350);
       const proof=await observe(page.doc);

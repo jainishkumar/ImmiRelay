@@ -222,11 +222,11 @@
         .map((x) => '<option' + (c.marital === x ? ' selected' : '') + '>' + x + '</option>')
         .join('') +
       '</select></div>' +
-      '<div class="field"><label>Current spouse / partner profile?</label><select id="partner"><option value="no"' +
+      '<div class="field"><label>Additional spouse / partner applicant profile?</label><select id="partner"><option value="no"' +
       (!c.partner ? ' selected' : '') +
       '>No</option><option value="yes"' +
       (c.partner ? ' selected' : '') +
-      '>Yes — accompanying or not</option></select></div>' +
+      '>Yes — accompanying or not</option></select><div class="hint">For family sponsorship, collect a sponsoring spouse in Program questions → Sponsor and file details, not as a duplicate applicant.</div></div>' +
       '<div class="field"><label>Dependent children (accompanying or not)</label><input id="count" type="number" min="0" max="30" step="1" value="' +
       c.children.length +
       '"></div>' +
@@ -1104,8 +1104,10 @@
           let count = Number($('#count').value);
           if (!Number.isInteger(count) || count < 0 || count > 30) throw Error('Enter 0–30 dependants.');
           let partner = $('#partner').value === 'yes';
-          if (['Married', 'Common-law'].includes($('#marital').value) && !partner)
-            throw Error('Include a partner profile for this relationship status.');
+          if (['Married', 'Common-law'].includes($('#marital').value) && !partner) {
+            if($('#program').value!=='family')throw Error('Include a partner profile for this relationship status.');
+            if(!confirm('Confirm no additional spouse/partner applicant profile is needed. Record a sponsoring spouse separately in Sponsor and file details. Do not omit other family members who must be disclosed.'))return;
+          }
           if (
             (c.children.length > count || (c.partner && !partner)) &&
             !confirm('Removing family profiles discards their entered data from this session. Continue?')

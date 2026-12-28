@@ -25,13 +25,13 @@ client=standalone(client=True)
 (out/'ImmiRelay-v0.12.4-dev.html').write_bytes(standalone(source=client))
 files=['background.js','core.js','manifest.json','schema.js','sidepanel.html','style.css','portal-step.js','agent.js','agent-run.js','pr-setup.js','journey.js','journey.css','pr-rules.js']+[f'copilot-{n}.png' for n in (16,24,32,48,128)]
 manifest=json.loads((e/'manifest.json').read_text())
-assert manifest['version']=='0.12.4'
+assert manifest['version']=='0.12.5'
 assert set(manifest['permissions'])=={'scripting','activeTab','sidePanel'}
 assert not set(manifest).intersection({'host_permissions','optional_host_permissions','externally_connectable'})
-with ZipFile(out/'Portal-Copilot-v0.12.4-dev.zip','w',compression=ZIP_DEFLATED) as z:
+with ZipFile(out/'Portal-Copilot-v0.12.5-dev.zip','w',compression=ZIP_DEFLATED) as z:
     for name in files:
         z.writestr('Portal-Copilot/'+name,(e/name).read_bytes())
-    z.writestr('DEVELOPMENT-PREVIEW.txt','Development candidate. Not a public release. Full live four-form entry and independent security assessment are pending. Disable older unpacked Portal Copilot versions. Extract this ZIP and select the Portal-Copilot folder containing manifest.json in Chrome Load unpacked. Version 0.12.4. Never submit a test draft. No client data is included.')
-with ZipFile(out/'Portal-Copilot-v0.12.4-dev.zip') as z:
+    z.writestr('DEVELOPMENT-PREVIEW.txt','Development candidate. Not a public release. Full live four-form entry and independent security assessment are pending. Disable older unpacked Portal Copilot versions. Extract this ZIP and select the Portal-Copilot folder containing manifest.json in Chrome Load unpacked. Version 0.12.5. The v0.12.4 intake is compatible. Never submit a test draft. No client data is included.')
+with ZipFile(out/'Portal-Copilot-v0.12.5-dev.zip') as z:
     assert not z.testzip()
 print('PASS candidate archive and both self-contained CSP-hashed intake pages generated')

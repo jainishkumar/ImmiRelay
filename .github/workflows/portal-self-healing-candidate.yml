@@ -1,15 +1,11 @@
 name: Portal adapter candidate regression
 on:
   push:
-    branches:
-      - dev/live-portal-self-healing
+    branches: [dev/live-portal-self-healing]
     paths:
-      - 'extension/portal-step.js'
-      - 'tests/portal_self_healing.py'
-      - 'tests/pr_setup_candidate.py'
-      - 'extension/pr-setup.js'
-      - 'extension/journey.js'
-      - 'extension/agent-run.js'
+      - 'extension/**'
+      - 'web/**'
+      - 'tests/**'
       - '.github/workflows/portal-self-healing-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -17,7 +13,7 @@ permissions:
 jobs:
   synthetic-fixtures:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,39 +24,15 @@ jobs:
       - run: |
           python -m pip install playwright==1.56.0
           python -m playwright install chromium --no-shell
-          node --check extension/portal-step.js
-          node --check extension/pr-setup.js
-          node --check extension/journey.js
-          node --check extension/agent-run.js
+          for f in extension/{portal-step,pr-setup,journey,agent-run,schema}.js web/{app,schema,workspace,client}.js; do node --check "$f"; done
+          node tests/pr_variations.js
           python tests/portal_self_healing.py
           python tests/pr_setup_candidate.py
-      - name: Package isolated candidate (not a release)
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile,ZIP_DEFLATED
-          import json
-          files=['app.js','background.js','copilot.js','core.js','logos.js','manifest.json','schema.js','sidepanel.html','style.css','target.js','rows.js','drafts.js','assistant.js','entry.js','desk.js','desk.css','portal-step.js','agent.js','agent-run.js','pr-setup.js','journey.js','journey.css','pr-rules.js']+[f'copilot-{n}.png' for n in (16,24,32,48,128)]
-          root=Path('extension')
-          m=json.loads((root/'manifest.json').read_text())
-          m['version']='0.12.3'
-          m['version_name']='0.12.3 development candidate'
-          m['name']='ImmiRelay | Portal Copilot (development candidate)'
-          m['action']['default_title']='Portal Copilot | 0.12.3 development candidate'
-          assert set(m['permissions'])=={'scripting','activeTab','sidePanel','clipboardWrite'}
-          assert not set(m).intersection({'host_permissions','optional_host_permissions','externally_connectable'})
-          with ZipFile('Portal-Copilot-v0.12.3-dev.zip','w',compression=ZIP_DEFLATED) as z:
-              for name in files:
-                  data=json.dumps(m,indent=2).encode() if name=='manifest.json' else (root/name).read_bytes()
-                  if name in ('app.js','copilot.js','desk.js'):data=data.replace(b'0.11.1',b'0.12.3-dev')
-                  z.writestr('Portal-Copilot/'+name,data)
-              z.writestr('DEVELOPMENT-PREVIEW.txt','Offline regression candidate only. Live installed extension four-form entry and independent security assessment are pending. Do not use for filing or submit any test application. No client data is included. Disable the old unpacked extension before loading this candidate. Extract the ZIP and choose the Portal-Copilot folder containing manifest.json. Check Chrome shows 0.12.3.')
-          with ZipFile('Portal-Copilot-v0.12.3-dev.zip') as z:
-              assert not z.testzip()
-          PY
+          python tests/build_candidate.py candidate-output
+          python tests/intake_candidate.py candidate-output
       - uses: actions/upload-artifact@v4
         with:
-          name: Portal-Copilot-v0.12.3-dev
-          path: Portal-Copilot-v0.12.3-dev.zip
+          name: ImmiRelay-v0.12.4-dev
+          path: candidate-output/*
           retention-days: 7
           if-no-files-found: error

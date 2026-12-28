@@ -124,23 +124,47 @@ def run():
         # fieldset, no-type Save button, dependent city menu, province code.
         details=form('Generic application form for Canada (IMM 0008)',
             '<h2>Application details</h2>'+
-            '<label for="corr5">Correspondence</label><select id="corr5"><option value="">Select</option><option>English</option></select>'+
-            '<label for="lang5">Interview</label><select id="lang5"><option value="">Select</option><option>English</option></select>'+
-            '<label for="int5">Interpreter requested</label><select id="int5"><option value="">Select</option><option>Yes</option><option>No</option></select>'+
-            '<label for="prov5">Province/Territory</label><select id="prov5"><option value="">Select</option><option>ON</option></select>'+
-            '<label for="city5">City/Town</label><select id="city5" disabled></select>'+
+            '<label for="corr5">Correspondence</label><select id="corr5" disabled><option value="0: null">Select</option><option selected value="1: 01">English</option><option value="2: 02">French</option></select>'+
+            '<label for="lang5">Interview</label><select id="lang5"><option value="0: null">Select</option><option value="123: 001">English</option></select>'+
+            '<label for="int5">Interpreter requested</label><select id="int5"><option value="0: null">Select</option><option value="1: true">Yes</option><option value="2: false">No</option></select>'+
+            '<label for="prov5">Province/Territory</label><select id="prov5"><option value="0: null">Select</option><option value="9: 06">ON</option></select>'+
+            '<label for="city5">City/Town</label><select id="city5"></select>'+
             '<button>Save and continue</button><button>Submit application</button>'+
-            '<script>document.getElementById("prov5").addEventListener("change",()=>{const c=document.getElementById("city5");c.disabled=false;c.add(new Option("Select",""));c.add(new Option("Hamilton","Hamilton"));});</script>')
+            '<script>document.getElementById("prov5").addEventListener("change",()=>{const c=document.getElementById("city5");c.disabled=false;c.add(new Option("Select","0: null"));c.add(new Option("Hamilton","14: 448"));});</script>')
         open_fixture(details,'/en/application/case/'+DRAFT+'/imm0008/page2')
         a={'Principal applicant|correspondence_lang':'English','Principal applicant|interview_lang':'English',
            'Principal applicant|interpreter_requested':'No','Principal applicant|intended_province':'Ontario','Principal applicant|intended_city':'Hamilton'}
         scan=step();assert scan['blocked']==0 and scan['regionWaiting'] and scan['waitTrigger']=='intended_province',scan
-        res=step(packet(scan,a));assert res['changed']==1 and res['rescan'] and page.locator('#prov5').input_value()=='ON',res
+        res=step(packet(scan,a));assert res['changed']==1 and res['rescan'] and page.locator('#prov5').input_value()=='9: 06',res
         scan=step();assert not scan['regionWaiting'] and len(scan['fields'])==5,scan
-        res=step(packet(scan,a));assert res['changed']==4,res
+        res=step(packet(scan,a));assert res['changed']==3 and res['matched']==2 and res['inherited']==[0],res
         proof=step(packet(step(),a,'compare'));assert proof['matched']==5,proof
         scan=step();assert len(scan['actions'])==1 and scan['actions'][0]['kind']=='save',scan
-        print('PASS observed IMM 0008 application details, province alias, dynamic city, five verified answers, exact save only');checks+=1
+        assert page.locator('#corr5').is_disabled() and page.locator('#corr5').input_value()=='1: 01'
+        print('PASS exact live IMM 0008 select codes, inherited disabled English, dynamic city, five verified answers, exact save only');checks+=1
+        # Locked inherited fields must not be unlocked or overwritten, even if
+        # their existing answer differs or is a placeholder.
+        for value,expected in [('2: 02','conflicts'),('0: null','blank')]:
+            open_fixture(details,'/en/application/case/'+DRAFT+'/imm0008/page2')
+            page.locator('#corr5').evaluate('(el,v)=>el.value=v',value)
+            scan=step()
+            res=step(packet(scan,a));assert res[expected] and not res['changed'],res
+            assert page.locator('#corr5').input_value()==value and page.locator('#corr5').is_disabled()
+        print('PASS mismatched or blank inherited answer stops without altering locked or other fields');checks+=1
+        # Portal-owned placeholder with nonempty internal value is not an answer.
+        wait=details.replace('>ON</option>',' selected>ON</option>').replace('<select id="city5"></select>','<select id="city5"><option value="0: null">Select</option></select>')
+        open_fixture(wait,'/en/application/case/'+DRAFT+'/imm0008/page2')
+        scan=step();assert scan['regionWaiting'],scan
+        res=step(packet(scan,a));assert res.get('rescan') and res['changed']==0,res
+        assert page.locator('#prov5').input_value()=='9: 06'
+        print('PASS already selected province waits for placeholder-only city list without editing again');checks+=1
+        # Transient route/header uncertainty is read-only, never role inference.
+        open_fixture(details.replace('My applications',''),'/en/application/case/'+DRAFT+'/imm0008/page2')
+        assert 'still loading' in step({'role':'applicant'}).get('error','')
+        assert page.locator('#prov5').input_value()=='0: null'
+        open_fixture(details.replace('My applications','Representative portal'),'/en/application/case/'+DRAFT+'/imm0008/page2')
+        assert 'role changed' in step({'role':'applicant'}).get('error','')
+        print('PASS transient header recognized, real account-role mismatch rejected');checks+=1
         # Actual person roster uses default-type Edit buttons containing the
         # person's full name. Select by exact reviewed name AND birth date.
         household=[{'role':'Principal applicant','given':'Jordan','surname':'Example','dob':'1990-01-02'},

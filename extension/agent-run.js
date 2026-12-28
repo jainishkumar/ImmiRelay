@@ -46,8 +46,30 @@ function prDerivedAnswer(record,member,key,page={}){
     }
     return covered.size===end-start+1?'No':'';
   }
+  // The intake's explicit highest-completed-education field is the source,
+  // not an inferred level from age, occupation, or incomplete history rows.
+  const education=trim(d.education_level);
+  const firstLevel=education.split(/[;,]/)[0].trim().replace(/[’‘]/g,"'");
+  const educationAliases=[
+    [/^none$/i,'None'],[/^secondary or less$|^secondary school$|^high school$/i,'Secondary or less'],
+    [/^trade\/apprenticeship certificate\/diploma$/i,'Trade/Apprenticeship Certificate/Diploma'],
+    [/^non-university certificate\/diploma$/i,'Non-University Certificate/Diploma'],
+    [/^post-secondary [–-] no degree$/i,'Post-Secondary – No Degree'],
+    [/^bachelor's degree$|^bachelor of [a-z][a-z .&-]*(?:\s*\([a-z]+\))?$/i,'Bachelor’s Degree'],
+    [/^post graduate [–-] no degree$/i,'Post Graduate – No Degree'],
+    [/^master's degree$|^master of [a-z][a-z .&-]*(?:\s*\([a-z]+\))?$/i,'Master’s Degree'],
+    [/^doctorate(?: [–-] ph d)?$|^ph\.?d\.?$/i,'Doctorate - Ph D']
+  ];
+  const educationChoice=educationAliases.find(([re])=>re.test(firstLevel))?.[1]||'';
+  const totals=[...education.matchAll(/\b(\d{1,2})\s+(?:whole\s+)?years(?: of education)?\s+(?:recorded )?for portal\b/gi)].map(m=>Number(m[1]));
+  const yearsParts=['primary_years','secondary_years','college_years','other_years'].map(k=>trim(d[k]));
+  const hasBreakdown=yearsParts.every(v=>/^\d{1,2}$/.test(v));
+  const sum=hasBreakdown?yearsParts.reduce((n,v)=>n+Number(v),0):null;
+  const exactTotal=totals.length===1?totals[0]:null;
+  const educationTotal=totals.length>1||exactTotal!==null&&sum!==null&&sum!==exactTotal?'':exactTotal!==null?String(exactTotal):sum!==null&&sum<=99?String(sum):'';
   const phone=trim(d.phone).match(/^\+1[ ()-]*((?:\d[ ()-]*){10})$/);
   const values={
+    education_level_choice:educationChoice,education_total_years:educationTotal,
     passport_valid:['Yes','No'].includes(d.passport_valid)?d.passport_valid:trim(d.passport)&&date(d.passport_issue)&&date(d.passport_expiry)&&date(d.passport_expiry)>=new Date().toISOString().slice(0,10)?'Yes':'',
     other_names_answer:['none','no','n/a','not applicable'].includes(trim(d.aliases).toLowerCase())?'No':trim(d.aliases)?'Yes':'',
     birth_city:birthCity,birth_country:birthCountry,

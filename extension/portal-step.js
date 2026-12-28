@@ -287,10 +287,10 @@ function prStep(req) {
     // Observed 2026-12-28: visible IRCC roster/hub edit/start buttons omit
     // the type attribute, so their DOM type defaults to submit. Permit only
     // exact supported form actions in a verified initiated hub row.
-    const row=e.closest('tr,[role=row]'),fid=ids(title(e));
+    const row=e.closest('tr,[role=row]'),liveFid=ids(title(e));
     const cell=title(row?.querySelector('td,[role=cell]'));
     const liveFormAction=liveHub&&e.tagName==='BUTTON'&&!!row&&visible(row)&&
-      fid.length===1&&forms.includes(fid[0])&&ids(cell).length===1&&ids(cell)[0]===fid[0]&&
+      liveFid.length===1&&forms.includes(liveFid[0])&&ids(cell).length===1&&ids(cell)[0]===liveFid[0]&&
       /^(?:\*\s*)?IMM\s*\d{4}(?:\s*\(required\))?$/i.test(cell)&&
       /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(title(e))&&
       /\b(?:in progress|not started|ready to submit)\b/i.test(title(row));
@@ -308,8 +308,8 @@ function prStep(req) {
     if(hub){
       if(liveHub){
         // Do not treat the sidebar or PDF, declaration, payment or upload controls as form actions.
-        if(liveFormAction&&ids(title(row)).every(x=>x===fid[0]))
-          actions.push({kind:'form',dest:fid[0],e,owner:'',table:''});
+        if(liveFormAction&&ids(title(row)).every(x=>x===liveFid[0]))
+          actions.push({kind:'form',dest:liveFid[0],e,owner:'',table:''});
         continue;
       }
       const named=t.match(/^((?:(?:open|edit|continue|view)\s+)?IMM\s*-?\s*\d{4})\s+[-–—·:]\s+(.+)$/i);

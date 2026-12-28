@@ -342,14 +342,19 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const routeKey=p=>p.url+'|'+signature(p);
   let expected='',growth=null,returnFrom=null,personReturn=null;
   for(let step=0;step<100;step++){
-    const page=await observe();
+    let page=await observe();
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
     expected='';
     const hub=page.form==='Application forms';
     // Save and continue or Next may open another section or go back to the
     // overview. Only mark the task after the overview has actually appeared.
     if(hub&&returnFrom)plan.done.add(A.task(returnFrom));
-    if(page.rosterPage&&personReturn?.dest===page.form)plan.personDone.add(A.task(personReturn));
+    if(page.rosterPage&&personReturn?.dest===page.form){
+      plan.personDone.add(A.task(personReturn));
+      // The roster was scanned before the just-returned person was recorded.
+      // Re-observe with the updated completion evidence before selecting Finish.
+      page=await observe(page.doc);
+    }
     returnFrom=null;personReturn=null;
     if(growth){
       A.verifyGrowth(growth.before,page,growth.job);

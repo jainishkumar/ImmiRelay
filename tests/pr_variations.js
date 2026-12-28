@@ -22,6 +22,7 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  assert.equal(prFamilyAnswer(record,person,'family_partner_marital','IMM 5406').value,'Married - Not Physically Present');
  assert.equal(record.children.length,2);IR.validateCase(record);
  console.log('PASS single/couple/children, explicit national ID expiry, missing answers, phone and travel transformations');
+ const sponsorship=IR.empty(); IR.configure(sponsorship,{program:'family',marital:'Married',partner:false,count:1,label:'Synthetic sponsorship'}); sponsorship.modules.sponsor={data:{sponsor_full_surname_and_given_names_aliases:'Example Sponsor'},rows:{}}; IR.validateCase(sponsorship); assert.equal(sponsorship.adults.length,1); assert.ok(PR_SCHEMA.programs.find(p=>p.id==='family').modules.includes('sponsor_eligibility')); assert.ok(PR_SCHEMA.programs.find(p=>p.id==='pgp')); console.log('PASS family sponsorship sponsor module remains separate from applicant roster; PGP category retained');
  // Simulate signed invitations and encrypted returns with synthetic profiles only.
  const password='Synthetic-test-password-only';
  const backup=await FirmKeys.create({firm:'Example QA Firm',consultant:'Test Account',email:'test@example.invalid',licence:'',logo:''},password);

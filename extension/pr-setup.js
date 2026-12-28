@@ -2,26 +2,37 @@
 // site by chrome.scripting. No external prompts, storage, network APIs or submission.
 function prSetupStep(req){
   'use strict';
-  const fail=error=>({error}), origin='https://prson-srpel.apps.cic.gc.ca';
+  const fail=(error,retryable=false)=>({error,retryable}), origin='https://prson-srpel.apps.cic.gc.ca';
   const here=location.href, prev=globalThis.__relaySetup;
   delete globalThis.__relaySetup;
   const clean=s=>String(s??'').replace(/\s+/g,' ').trim();
-  const norm=s=>clean(s).toLowerCase().replace(/\s*\*$/,'');
+  const norm=s=>clean(s).toLowerCase().replace(/^\s*\*\s*/,'').replace(/(?:\s*(?:[:*]|\(required\)|\(mandatory\)))+\s*$/ig,'').trim();
   const visible=e=>!!e?.isConnected&&e.getClientRects().length>0&&e.checkVisibility({opacityProperty:true,visibilityProperty:true})&&!e.closest('[hidden],[inert],[aria-hidden=true]');
   const all=(s,r=document)=>[...r.querySelectorAll(s)].filter(visible);
   const text=e=>clean(e?.innerText);
   const enabled=e=>visible(e)&&!e.matches(':disabled,[readonly],[aria-readonly=true]')&&!e.closest('[aria-disabled=true]');
-  const stop=s=>{throw Error(s);};
-  const exactly=(xs,what)=>{if(xs.length!==1)stop('Expected one '+what+'. Review the current page.');return xs[0];};
+  const stop=(s,retryable=false)=>{const e=Error(s);e.retryable=retryable;throw e;};
+  const exactly=(xs,what)=>{if(xs.length!==1)stop('Profile/setup control: '+what+' — '+(xs.length?'multiple ('+xs.length+') matching controls':'not yet found')+'. No ambiguous field was changed.',true);return xs[0];};
   const buttons=(s,r)=>all('button',r).filter(b=>norm(text(b))===norm(s));
   const select=(xs,what)=>exactly(xs.filter(e=>e.tagName==='SELECT'),what);
+  // Resolve explicit accessible associations, not unstable generated IDs.
+  // Separate visible captions from instructional text and required markers.
+  // Multiple genuine meanings remain ambiguous; no generic select fallback.
+  const caption=e=>norm(e?.innerText?.trim().split('\n')[0]);
   const label=e=>{
-    const labs=[...new Set([...(e.labels||[])].filter(visible).map(text).filter(Boolean).map(norm))],aria=norm(e.getAttribute('aria-label'));
-    if(labs.length>1||aria&&labs.length&&aria!==labs[0])return '';
-    return labs[0]||aria;
+    const labs=[...new Set([...(e.labels||[])].filter(visible).map(caption).filter(Boolean))];
+    const aria=norm(e.getAttribute('aria-label'));
+    const labelledBy=(e.getAttribute('aria-labelledby')||'').split(/\s+/).filter(Boolean).map(id=>document.getElementById(id)).filter(visible).map(caption).filter(Boolean);
+    const names=[...new Set([...labs,aria,...labelledBy].filter(Boolean))];
+    // A fieldset with a single actual control may provide the field caption.
+    // Never use a broad container or proximity to select an arbitrary control.
+    if(!names.length){const f=e.closest('fieldset,[role=group]');
+      if(f&&inputs(f).length===1){const legends=all(':scope > legend',f);if(legends.length===1)return caption(legends[0]);}}
+    return names.length===1?names[0]:'';
   };
   const inputs=(r)=>all('input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea',r);
-  const control=(r,labels,type)=>exactly(inputs(r).filter(e=>labels.map(norm).includes(label(e))&&(!type||e.type===type)),labels[0]);
+  const matching=(r,labels,type,filter=()=>true)=>inputs(r).filter(e=>filter(e)&&labels.map(norm).includes(label(e))&&(!type||e.type===type));
+  const control=(r,labels,type)=>exactly(matching(r,labels,type),labels[0]);
   const empty=e=>!clean(e.value)||/^[_/\s-]+$/.test(e.value)||e.tagName==='SELECT'&&(/^select(?:\s|$)/i.test(e.selectedOptions[0]?.text||'')||e.selectedIndex<0);
   const option=(e,want,aliases=[])=>{
     const opts=[...e.options].filter(o=>[want,...aliases].includes(clean(o.text))&&!o.disabled&&o.value);
@@ -108,7 +119,7 @@ function prSetupStep(req){
         if(editors.length>1)stop('More than one dependant editor is active.');
         const editor=editors[0];
         const isEditor=e=>editor?.contains(e);
-        const principal=(ls,t)=>exactly(inputs(main).filter(e=>!isEditor(e)&&ls.map(norm).includes(label(e))&&(!t||e.type===t)),ls[0]);
+        const principal=(ls,t)=>exactly(matching(main,ls,t,e=>!isEditor(e)),ls[0]);
         const saved=all('section',main).map(e=>{
           const pairs={};for(const h of all(':scope > h5',e)){const next=h.nextElementSibling;if(next?.tagName==='P')pairs[norm(text(h))]=text(next);}
           return pairs;
@@ -140,7 +151,7 @@ function prSetupStep(req){
           for(const [k,v] of fields){
             if(action)break;
             const e=principal(labels[k],['correspondence','country','region'].includes(k)?'select-one':'text');
-            if(k==='region'&&e.disabled)stop('Wait for the province/state choices to load.');
+            if(k==='region'&&e.disabled)stop('Wait for the province/state choices to load.',true);
             const alias=k==='region'&&d.mail_country==='Canada'?(provinces[v]?[provinces[v]]:Object.entries(provinces).filter(([,code])=>code===v).map(([name])=>name)):[];
             set(e,v||'',k,alias);
           }
@@ -175,7 +186,7 @@ function prSetupStep(req){
       return {stage,draft,action:action.what,token};
     }
     if(!prev||prev.token!==req.token||prev.here!==here||prev.stage!==stage||prev.what!==action.what||prev.node!==action.e||prev.until<performance.now()||
-        !same(prev.nodes,nodes)||!same(prev.fp,fp)||!enabled(action.e))return fail('The portal changed since inspection. Review and resume; no action was repeated.');
+        !same(prev.nodes,nodes)||!same(prev.fp,fp)||!enabled(action.e))return fail('The portal changed since inspection. No action was taken.',true);
     const e=action.e;
     if(action.kind==='click'){e.click();return {stage,draft,acted:action.what};}
     if(action.kind==='radio'){e.click();if(!e.checked)return fail('The radio choice did not read back.');}
@@ -186,7 +197,7 @@ function prSetupStep(req){
       if(e.value!==action.v||!e.validity.valid)return fail('The new value did not read back. Review the portal.');
     }
     return {stage,draft,acted:action.what};
-  }catch(e){return fail(e.message);}
+  }catch(e){return fail(e.message,!!e.retryable);}
 }
 
 // Driver uses the activeTab grant only and never retries a click. Creation is
@@ -216,7 +227,7 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
     live();if(!out?.documentId||!out.result)throw Error('The document changed. Check the page manually.');
     return {...out.result,doc:out.documentId};
   }
-  let last='',same=0;
+  let last='',same=0,stale=0;
   for(let i=0;i<180;i++){
     const tab=await active();
     // Creation must transition directly from the one clicked setup page into its new profile.
@@ -233,7 +244,7 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
     }
     if(scanned.done)return pin;
     if(scanned.error){
-      if(/loading|Wait for the province|selector|unavailable/i.test(scanned.error)&&same++<20){await wait(400);continue;}
+      if((scanned.retryable||/loading|Wait for the province|selector|unavailable/i.test(scanned.error))&&same++<30){if(same===1)note('Self-healing · waiting for the profile controls to stabilize and re-matching their labels.');await wait(400);continue;}
       throw Error(scanned.error);
     }
     if(scanned.action===last){if(++same>24)throw Error('The previous action did not advance. Check the draft; the last click was not repeated.');await wait(350);continue;}
@@ -250,7 +261,16 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
       note('Self-healing · waiting for the portal transition after the last action. No click is repeated.');
       await wait(500);continue;
     }
-    if(result.error)throw Error(result.error);
+    if(result.error){
+      // This explicit response can only arise BEFORE mutation for a stale
+      // inspection token. Re-inspect; no confirmed or uncertain click repeats.
+      if(result.retryable&&result.error==='The portal changed since inspection. No action was taken.'&&stale++<12){
+        if(creating)setup.createClicked=false; // explicit pre-write rejection
+        last='';note('Self-healing · profile changed during inspection; matching again without repeating a click.');await wait(400);continue;
+      }
+      throw Error(result.error);
+    }
+    stale=0;
     if(result.acted!==scanned.action)throw Error('Setup action was not confirmed.');
     last=scanned.action;
     await wait(300);

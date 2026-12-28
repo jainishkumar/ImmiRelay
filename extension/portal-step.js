@@ -249,12 +249,16 @@ function prStep(req) {
       if(n)return {table,index:Number(n[1])-1,cols};
     }
   };
-  const layout=()=>all((profile?'fieldset > span,':'')+head+',label,'+controls+',a[href],button',area);
+  const layout=()=>all((profile||appContact?'fieldset > span,fieldset > legend,':'')+head+',label,'+controls+',a[href],button',area);
   const fingerprint=nodes=>nodes.map(e=>JSON.stringify([e.tagName,e.type,e.id,e.getAttribute('for'),e.getAttribute('href'),
     e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
   const pageControls=hub||intro||rosterPage?[]:all(controls,area);
+  // Angular can show a verified form heading before mounting its controls.
+  // Retry observation (never click or mutate) while this exact form loads.
+  if(verifiedForm&&!hub&&!intro&&!rosterPage&&!pageControls.length)
+    return fail('The digital form controls are still loading. Wait for the current section.');
   // A real portal dependant editor can repeat the principal applicant DOB ID.
   // Never resolve duplicate HTML IDs by document order or the first matching node.
   const controlIds=new Map();
@@ -315,7 +319,7 @@ function prStep(req) {
       const titles=box?all(':scope > span,:scope > legend',box):[];
       const textOf=r=>r.labels?.length===1&&visible(r.labels[0])?title(r.labels[0]):'';
       const question=title(titles[0]);
-      const plainQuestion=norm(box?.innerText.split('\n')[0]);
+      const plainQuestion=norm(box?.innerText.trim().split('\n')[0]);
       const group=fieldsetCaption(el)||plainQuestion;
       let key=profile&&question==='Residential address same as mailing address?'?'res_same':simpleQuestion(question);
       let person=profile?'Principal applicant':ownerOf(el),expected=['Yes','No'],optional=false;
@@ -360,6 +364,13 @@ function prStep(req) {
     }
     if((profile||appDetails||appPersonal||appContact||appPassport||appNational)&&!names.length&&!candidates.length)names=['Principal applicant'];
     if(familyA||scheduleA||travelOwner){names=[sectionOwner||travelOwner];ambiguous=false;row=undefined;}
+    // The observed contact section has a distinct alternate phone fieldset.
+    // Its exact caption is not another applicant, despite the generic
+    // role ambiguity check for 'alternate'. Never infer ownership for an
+    // unknown group or any explicit spouse/dependent role.
+    if(appContact&&names.length===1&&names[0]==='Principal applicant'&&['Current Mailing Address',...Object.keys(contactGroup)].includes(fieldsetCaption(el))){
+      ambiguous=false;row=undefined;
+    }
     if(names.length!==1||ambiguous||!label||!['select-one','text','textarea','date','month','email','tel','number'].includes(el.type)||
         (profile&&names[0]!=='Principal applicant')||(mailing&&names[0]!=='Principal applicant')){
       blocked.push('Unrecognized person, row or control');continue;
@@ -434,6 +445,8 @@ function prStep(req) {
     nodes.push(el);
   }
   if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
+  if(appContact&&!['mail_country','res_same','phone_region','phone_type','phone_country_code','phone_local_number','email_contact_answer'].every(k=>fields.some(f=>f.key===k)))
+    return fail('Contact information controls are still loading or the field layout has changed. Wait for the complete contact section.');
   if(!hub&&!intro&&!rosterPage&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
   const actions=[];
   // On the observed IRCC digital form, Save and continue is a submit-type

@@ -265,6 +265,49 @@ def run():
         open_fixture(education.replace('Number of years of education in total','Other unspecified years'),edpath)
         assert 'Education/occupation controls' in step().get('error','')
         print('PASS missing education mapping is identified by section and never guessed');checks+=1
+        # Live language fieldsets and nested custom radio, including a moved
+        # section, renamed IDs, and heading drift with invariant question/group content.
+        lang=form('Generic application form for Canada (IMM 0008)',
+            '<h2>Language detail</h2>'+group('Native language/mother tongue','<label for="nativeLanguage">Native language/mother tongue</label><select id="nativeLanguage" required><option value="0: null">Select</option><option value="42: lang">Gujarati</option></select>')+
+            group('Are you able to communicate in English and/or French?', '<label for="language">Language</label><select id="language" required><option value="0: null">Select</option><option value="1: en">English</option><option value="2: fr">French</option><option value="3: both">Both</option><option value="4: neither">Neither</option></select>')+
+            '<fieldset><div><span>Have you taken a test from a designated testing agency to assess your English or French skills?</span></div><input type="radio" id="testing-yes" name="testing" required><label for="testing-yes">Yes</label><input type="radio" id="testing-no" name="testing" required><label for="testing-no">No</label></fieldset><button>Save and continue</button>')
+        langanswers={'Principal applicant|mother_tongue':'Gujarati','Principal applicant|language_ability':'English','Principal applicant|language_test_answer':'Yes'}
+        for html,route in [(lang,'page8'),(lang.replace('Language detail','Language proficiency').replace('nativeLanguage','newNative').replace('testing-yes','changedYes').replace('testing-no','changedNo'),'page12')]:
+            open_fixture(html,'/en/application/case/'+DRAFT+'/imm0008/'+route)
+            sc=step();assert sc['blocked']==0 and len(sc['fields'])==3,sc
+            res=step(packet(sc,langanswers));assert res['changed']==3,res
+            assert step(packet(step(),langanswers,'compare'))['matched']==3
+        print('PASS real language fields and nested radio; moved page, renamed IDs and heading recovery');checks+=1
+        dep_path='/en/application/case/'+DRAFT+'/imm0008/dependant/'+'a'*24
+        listed=[{'role':'Principal applicant','given':'Jordan','surname':'Example','dob':'1990-01-02'},{'role':'Spouse / partner','given':'Taylor','surname':'Sample','dob':'1991-03-04','relation':'Spouse','accompanying':'Yes'}]
+        dep_roster=form('Generic application form for Canada (IMM 0008)','<h2>Dependants</h2><table><thead><tr><th>Family name(s)</th><th>Given name(s)</th><th>Date of birth</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>Sample</td><td>Taylor</td><td>1991/03/04</td><td>Complete</td><td><a href="'+dep_path+'" aria-label="Edit Taylor Sample">Edit</a></td></tr></tbody></table><button type="button">Complete and return to application</button><button type="button">Submit application</button>')
+        open_fixture(dep_roster,'/en/application/case/'+DRAFT+'/imm0008/page9')
+        sc=step({'roster':listed});assert sc.get('depRoster') and [x['kind'] for x in sc['actions']]==['person','finish'],sc
+        assert sc['actions'][0]['owner']=='Spouse / partner' and sc['actions'][0]['targetPath']==dep_path,sc
+        open_fixture(dep_roster.replace('<td>Complete</td>','<td>Incomplete</td>'),'/en/application/case/'+DRAFT+'/imm0008/page9')
+        assert [x['kind'] for x in step({'roster':listed})['actions']]==['person']
+        open_fixture(dep_roster.replace('1991/03/04','1991/03/05'),'/en/application/case/'+DRAFT+'/imm0008/page9')
+        assert step({'roster':listed}).get('error')
+        open_fixture(dep_roster.replace(dep_path,dep_path.replace(DRAFT,'999999')),'/en/application/case/'+DRAFT+'/imm0008/page9')
+        assert step({'roster':listed}).get('error')
+        print('PASS verified dependant person route and draft-only finish, rejects wrong date, incomplete row and foreign draft');checks+=1
+        personal_dep=form('Generic application form for Canada (IMM 0008)', '<h2>Dependant</h2><h3>Personal Details</h3>'+group('Will this dependant accompany the principal applicant to Canada?', '<input type="radio" name="accompany" id="dependantDetailsForm-accompanyingPA-yes" checked disabled><label for="dependantDetailsForm-accompanyingPA-yes">Yes</label><input type="radio" name="accompany" id="dependantDetailsForm-accompanyingPA-no" disabled><label for="dependantDetailsForm-accompanyingPA-no">No</label>')+group('Relationship to principal applicant','<label for="dependantDetailsForm-relationshipToPA">Relationship type</label><select id="dependantDetailsForm-relationshipToPA" disabled><option selected>Spouse</option></select>')+field('personalDetailsForm-familyName','Family name(s)').replace('type="text"','type="text" disabled value="Sample"')+field('personalDetailsForm-givenName','Given name(s)').replace('type="text"','type="text" disabled value="Taylor"')+group('Birth information',field('personalDetailsForm-dob','Date of birth (YYYY/MM/DD)').replace('type="text"','type="text" disabled value="1991/03/04" placeholder="YYYY/MM/DD"'))+'<button type="submit">Continue</button>')
+        open_fixture(personal_dep,dep_path)
+        scope={'roster':listed,'owner':'Spouse / partner','ownerPath':dep_path}
+        sc=step(scope);assert sc.get('sectionOwner')=='Spouse / partner' and sc['blocked']==0,sc
+        a={'Spouse / partner|surname':'Sample','Spouse / partner|given':'Taylor','Spouse / partner|dob':'1991-03-04'}
+        res=step({**scope,**packet(sc,a,'compare')});assert res['matched']==3 and len(res['inherited'])==3,res
+        open_fixture(personal_dep.replace('1991/03/04','1991/03/05'),dep_path);assert step(scope).get('error')
+        open_fixture(personal_dep.replace('<option selected>Spouse</option>','<option selected>Child</option>'),dep_path);assert step(scope).get('error')
+        print('PASS verified locked spouse identity, inherited answers and relationship discrepancy stops');checks+=1
+        spouse_lang=lang.replace('<h2>Language detail</h2>','<h2>Dependant</h2><h3>Language Details</h3>').replace('<button>Save and continue</button>','<button type="submit">Go back</button><button type="submit">Continue</button>')
+        open_fixture(spouse_lang,dep_path);assert step({'roster':listed}).get('error')
+        scope={'roster':listed,'owner':'Spouse / partner','ownerPath':dep_path}
+        sc=step(scope);assert sc.get('sectionOwner')=='Spouse / partner' and len(sc['actions'])==1 and sc['actions'][0]['kind']=='save',sc
+        answers={k.replace('Principal applicant','Spouse / partner'):v for k,v in langanswers.items()};answers['Spouse / partner|language_test_answer']='No'
+        res=step({**scope,**packet(sc,answers)});assert res['changed']==3,res
+        assert step({**scope,**packet(step(scope),answers,'compare')})['matched']==3
+        print('PASS same-route dependant language, no ambiguous owner, exact Continue only and correct spouse answers');checks+=1
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.
         for value,expected in [('2: 02','conflicts'),('0: null','blank')]:

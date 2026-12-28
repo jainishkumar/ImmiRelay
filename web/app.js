@@ -437,7 +437,6 @@
     if(client) return client.review(c);
     let v = R.issues(c),
       d = R.checklist(c);
-    if(office&&office.educationFindings){v={...v,items:[...v.items,...office.educationFindings(c)]};}
     let marked = d.filter((x) => ['Received', 'Not applicable'].includes(c.documents[x.key])).length;
     return (
       header(
@@ -663,7 +662,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.13.0-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.13.1-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
       (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+

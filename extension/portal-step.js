@@ -46,10 +46,26 @@ function prStep(req) {
   const unlocked=e=>!e.matches(':disabled,[readonly],[aria-readonly=true]')&&!e.closest('[aria-disabled=true]');
   const controls='input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea,[contenteditable=true],[role=combobox]:not(select):not(input)';
   const head='h1,h2,h3,h4,legend,[role=heading]';
+  const blockers=()=>all('dialog[open],[aria-modal=true],[role=alertdialog],iframe');
   const safe=()=>!!draft&&window===top&&location.href===here&&document.visibilityState==='visible'&&
-    !document.querySelector('input[type=password]')&&!all('dialog[open],[aria-modal=true],[role=alertdialog],iframe').length;
-  if(!safe())return fail('Open one supported English PR draft in the foreground. Close any dialogs.');
-  if(req.draft&&req.draft!==draft)return fail('The draft changed. Stop and check the application.');
+    !document.querySelector('input[type=password]')&&!blockers().length;
+  // Never treat a different draft, sign-in page, or protected route as a
+  // transition. No overlay is dismissed and no blocked control is touched.
+  if(req.draft&&draft&&req.draft!==draft)return fail('The draft changed. Stop and check the application.');
+  const exactPinnedHub=!!req.draft&&location.origin===host&&
+    location.pathname===(req.draft.startsWith('rep/')?'/en/rep/application/case/'+req.draft.slice(4):'/en/application/case/'+req.draft);
+  if(window!==top||location.href!==here||document.querySelector('input[type=password]'))
+    return fail('Open the same signed-in PR draft in the foreground.');
+  if(!draft){
+    if(req.transitionRead&&!req.operation&&exactPinnedHub)return {error:'The same application overview is still settling.',code:'transition-wait'};
+    return fail('This route is not a supported English PR draft. No changes made.');
+  }
+  if(document.visibilityState!=='visible'||blockers().length){
+    const message=document.visibilityState!=='visible'?'The draft is not visible in the foreground.':'The portal displays a dialog or embedded frame. No dialog was closed or clicked.';
+    if(req.draft===draft&&((req.transitionRead&&!req.operation)||req.operation==='move'))
+      return {error:message,code:'transition-wait',beforeAction:!req.operation||req.operation==='move'};
+    return fail(message);
+  }
   const roleOf=()=>{
     const b=document.body.innerText;
     const a=/\bmy applications\b/i.test(b);
@@ -582,7 +598,7 @@ function prStep(req) {
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
     const declaredLimit=label.match(/maximum (\d{1,4}) characters/i);
-    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):scheduleC&&/^education\.\d+\.institution$/.test(key)?24:key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
+    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):lengthLimit(el)|| (scheduleC&&/^education\.\d+\.institution$/.test(key)?24:key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0);
     fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))||!!((familyB||familyC)&&!key.endsWith('.email'))||!!(scheduleC||scheduleHistory)});
     nodes.push(el);
   }
@@ -850,6 +866,10 @@ function prStep(req) {
           repairs.set(i,raw);pending.push([i,v]);continue;
         }
       }
+    }
+    if(scheduleC&&/^education\.\d+\.credential_type$/.test(f.key)&&f.limit&&v.length>f.limit){
+      const shorter={'Ontario College Certificate':'ON College Certificate','Ontario College Graduate Certificate':'ON Graduate Certificate'}[v];
+      if(shorter&&shorter.length<=f.limit){v=shorter;adapted.push(i);}
     }
     if(f.key==='uci'&&/^\d{4}-\d{4}$|^\d{2}-\d{4}-\d{4}$/.test(v)){v=v.replaceAll('-','');adapted.push(i);}
     if(f.limit>0&&v.length>f.limit){blank.push(i);limitFailures[i]=f.limit;continue;}

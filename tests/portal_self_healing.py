@@ -61,6 +61,19 @@ def run():
             assert result['matched']==len(expected) and not result['conflicts'],result
             print('PASS',formid,'reordered controls, renamed IDs, label alternatives, role scope and readback:',len(expected),'fields')
             checks+=1
+        # Exact reported post-finish overlay: never interact with a dialog,
+        # and only allow read-only settling of the pinned draft.
+        fhtml=form('IMM 0008',group('Principal applicant',field('sn','Family name(s)'))+'<dialog open>Working…</dialog>')
+        open_fixture(fhtml)
+        waiting=step({'draft':DRAFT,'role':'applicant','transitionRead':True})
+        assert waiting.get('code')=='transition-wait',waiting
+        assert not step({'draft':DRAFT,'role':'applicant'}).get('code')
+        assert not step({'draft':'999999','role':'applicant','transitionRead':True}).get('code')
+        assert page.locator('dialog').is_visible()
+        assert page.locator('#sn').input_value()==''
+        page.locator('dialog').evaluate('(e)=>e.remove()')
+        assert not step({'draft':DRAFT,'role':'applicant','transitionRead':True}).get('error')
+        print('PASS transient modal: same pinned draft read-only retry, persistent/mismatched draft blocked');checks+=1
         # A live masked DOB may expose the same caption twice; only identical labels are accepted.
         dob=field('fresh_dob','Date of birth (YYYY/MM/DD)',double=True).replace('type="text"','type="text" placeholder="YYYY/MM/DD" value="____/__/__"')
         open_fixture(form('Your profile','<p>Principal applicant</p>'+dob),'/en/application/profile/'+DRAFT)

@@ -3,7 +3,7 @@
 // a signed encrypted .immivault backup preserves the case queue offline.
 globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,clearCase,onSaved}) {
   const $=s=>document.querySelector(s);
-  const templateName='intake-v0.13.0-dev.html';
+  const templateName='intake-v0.13.1-dev.html';
   let firm,pending,entries=[],self=null,epoch=0,screen='open',link='',offline='',destination='',busy=false,dirty=false;
   const btn=(a,label,primary=false,disabled=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-office="'+esc(a)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
   const nav=(a,label,primary=false)=>'<button class="btn '+(primary?'primary':'')+'" data-action="'+a+'">'+esc(label)+'</button>';
@@ -69,24 +69,9 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
     return card+'<article class="card"><h2>Receive client response</h2><p>Import the encrypted return received through your approved channel. It will be matched by the signed case reference, not the filename or current screen. Confirm the sender separately.</p><div class="returnRow">'+inp('clientFile','Encrypted return (.immirelay)','file','accept=".immirelay"')+btn('import','Decrypt & review',true)+'</div>'+note+'</article>';
   }
   function selection(next){return title(next==='review'?'Review Centre':'Portal Copilot','Select a case to continue.')+'<article class="card">'+(firm?chooseCases(next):nav('office','Open workspace',true))+'</article>';}
-  function educationFindings(record){
-    if(record.program!=='pnp')return [];
-    const missing=[];
-    for(const p of [...record.adults,...record.children.filter(IR.adultChild)]){
-      for(const [i,row] of (p.rows.education||[]).entries()){
-        const label='Education '+(i+1);
-        const credential=String(row.credential||'').trim().replace(/^(?:\d+(?:\.\d+)?%|First Class|Pass Class)\s*\/\s*/i,'');
-        const degree=/^(?:BPT\s*\()?Bachelor(?:s|'s)? of [A-Za-z ]+\)?$|^Master(?:s|'s)? of [A-Za-z ]+$/i.test(credential);
-        for(const [key,title] of [['credential_type','exact certificate or diploma issued'],['field_of_study','field of study']]){
-          if(!degree&&(!String(row[key]||'').trim()||row[key]==='Unsure'))missing.push({person:IR.personName(p),section:'Education history',message:label+': verify '+title+' from source records.'});
-        }
-      }
-    }
-    return missing;
-  }
   function approvalPanel(){
     const e=active();if(!e)return '';
-    const v=IR.issues(e.record);v.items.push(...educationFindings(e.record));
+    const v=IR.issues(e.record);
     const ready=!v.items.length&&!e.record.demo;
     return summary(e)+'<article class="card approval-card"><h2>Review decision</h2>'+
       (e.approval?'<p class="approved-text">Review approved. Any change to this case invalidates approval.</p><div class="bottom">'+btn('unapprove','Reopen review')+nav('handoff','Continue to Portal Copilot',true)+'</div>':
@@ -142,7 +127,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
       }
       if(a==='approve'){
         if(!before||!$('#approveCheck')?.checked)throw Error('Confirm the review statement first.');
-        if(IR.issues(before.record).items.length||educationFindings(before.record).length)throw Error('Resolve the outstanding core findings before approval.');
+        if(IR.issues(before.record).items.length)throw Error('Resolve the outstanding core findings before approval.');
         const frozen=JSON.stringify(before.record),digest=await FirmKeys.approvalDigest(before.record);
         if(!live()||before!==active()||frozen!==JSON.stringify(before.record)||!$('#approveCheck')?.checked)return;
         before.approval=digest;before.status='approved';if(firm)dirty=true;go('handoff');return;
@@ -152,7 +137,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
         if(!before||!before.approval||before.record.program!=='pnp')throw Error('Approve a supported case first.');
         const box=$('#copilotCode'),frozen=JSON.stringify(before.record),digest=await FirmKeys.approvalDigest(before.record);
         if(!live()||before!==active()||!box?.isConnected)return;
-        if(digest!==before.approval||IR.issues(before.record).items.length||educationFindings(before.record).length){before.status='review';before.approval='';if(firm)dirty=true;go('review');throw Error('The case changed. Review it again before export.');}
+        if(digest!==before.approval||IR.issues(before.record).items.length){before.status='review';before.approval='';if(firm)dirty=true;go('review');throw Error('The case changed. Review it again before export.');}
         const code=Relay.encode(Relay.random(18)),raw=await IR.seal(IR.handoff(before.record),code);
         if(!live()||before!==active()||!box.isConnected||frozen!==JSON.stringify(before.record)||before.approval!==digest)return;
         dl(new Blob([raw],{type:'application/octet-stream'}),'Copilot-'+before.record.id.slice(0,8)+'.immirelay');
@@ -216,5 +201,5 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
     finally{if(ticket===epoch)busy=false;}
   }
   document.addEventListener('click',e=>{const b=e.target.closest('[data-office]');if(b)act(b.dataset.office);});
-  return {view:officeView,invitations,selection,approvalPanel,educationFindings,portalView,active,adopt,markChanged,lock,hasKeys:()=>!!firm,hasPending:()=>!!pending,isDirty:()=>dirty,caseStatus:()=>active()?stage[active().status]:'',hasSelf:()=>!!self};
+  return {view:officeView,invitations,selection,approvalPanel,portalView,active,adopt,markChanged,lock,hasKeys:()=>!!firm,hasPending:()=>!!pending,isDirty:()=>dirty,caseStatus:()=>active()?stage[active().status]:'',hasSelf:()=>!!self};
 };

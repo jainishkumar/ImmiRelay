@@ -67,10 +67,6 @@ function setupJourney({source,reset,esc,dl}) {
     const passports=new Set(),ucis=new Set();
     for(const p of people()){
       const d=p.data,r=p.rows;
-      for(const [i,row] of (r.education||[]).entries()){
-        const explicit=/^(?:BPT\s*\()?Bachelor(?:s|'s)? of [A-Za-z ]+\)?$|^Master(?:s|'s)? of [A-Za-z ]+$/i.test(String(row.credential||'').trim().replace(/^(?:\d+(?:\.\d+)?%|First Class|Pass Class)\s*\/\s*/i,''));
-        if(!explicit&&(!row.credential_type||!row.field_of_study))add(p,'Education '+(i+1)+' · Verify certificate/diploma type and field of study before Schedule A.');
-      }
       for(const [value,used,name] of [[d.passport,passports,'passport number'],[d.uci,ucis,'UCI']]){
         const token=value?.replace(/[\s-]/g,'').toUpperCase();
         if(!token)continue;
@@ -116,6 +112,13 @@ function setupJourney({source,reset,esc,dl}) {
           if(f.detail&&p.data[f.k]==='Yes'&&!p.data[f.k+'_details'])add(p,'Explain · '+f.l,p.data,f.k+'_details','text');
         }
         for(const t of s.tables)for(const [ix,row] of (p.rows[t.k]||[]).entries())for(const col of t.columns){
+          if(t.k==='education'&&['credential_type','field_of_study','institution'].includes(col.k)){
+            const values={...IR.educationAnswers(row),institution:row.institution};
+            if(!values[col.k]?.trim()){
+              const context=[row.institution,row.from&&row.to?row.from+' to '+row.to:row.from,row.credential?'Intake: '+row.credential:''].filter(Boolean).join(' · ');
+              add(p,'Education '+(ix+1)+' · '+col.l+(col.k==='credential_type'?' (not years or grade)':'')+(context?' · '+context:''),row,col.k,col.t);
+            }
+          }
           if(['from','activity','address','location','status','name','departure','destination'].includes(col.k)&&!row[col.k]?.trim())
             add(p,t.title+' '+(ix+1)+' · '+col.l,row,col.k,col.t);
         }
@@ -142,13 +145,13 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.0')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.1')+' dev</small></div>';
     if(!record)body=home();
     else{
       const issues=findings(),questions=reviewQuestions();
       const blocked=!!(issues.length||record.demo),canSetup=setupReady();
       const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+issues.length+' intake checks outstanding</p>'+
-        (issues.length?'<details open><summary>Questions to resolve</summary>'+list(issues)+'</details>'+(!running&&(!pin||setup?.finished)?corrections():''):'<small>Core checks passed. Confirm all answers against the source documents.</small>')+
+        (issues.length?'<details open><summary>Questions to resolve</summary>'+list(issues)+'</details>'+(!running&&(!setup||setup.finished)?corrections():''):'<small>Core checks passed. Confirm all answers against the source documents.</small>')+
         (questions.length?'<details open><summary>'+questions.length+' cross-checks for the reviewer</summary>'+list(questions)+'<small>Confirm possible discrepancies against the records. Correct the source and reopen if needed.</small></details>':'')+
         (dirty?'<details open><summary>Save edits before closing</summary>'+password('prnew','New passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase')+button('export','Save encrypted copy')+'</details>':''));
       const runInfo=card('<h3>'+(running?'Working on the active draft':plan.completed?'Review the run':pin?'Paused · '+esc(pin.role)+' draft':'Connect this case')+'</h3>'+
@@ -260,7 +263,10 @@ function setupJourney({source,reset,esc,dl}) {
     const context='<small>'+esc(q.form+' · '+q.f.person)+'</small>';
     if(q.input){
       const input=q.options?.length?'<select id="prExtra"><option value="">Confirm the answer</option>'+q.options.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select>':'<input autocomplete="off" id="prExtra" maxlength="500" type="'+(['date','month'].includes(q.type)?q.type:'text')+'">';
-      return '<div class="learn">'+context+'<label>'+esc(q.label)+input+'</label><p>Use the applicant’s confirmed answer. This changes your local working copy.</p>'+button('confirmAnswer','Update local answer')+'</div>';
+      const row=q.context;
+      const details=row?'<p><strong>Education '+(row.index+1)+'</strong> · '+esc([row.from,row.to].filter(Boolean).join(' to '))+'<br>'+esc(row.institution||'')+'<br>Intake: '+esc(row.source||'Not recorded')+'</p>':'';
+      const hint=q.key==='credential_type'?'Enter the exact credential awarded (e.g. College Certificate). This is NOT the number of years of schooling.':q.key==='field_of_study'?'Enter the confirmed program or field of study, not the grade or number of years.':'Use the applicant’s confirmed answer.';
+      return '<div class="learn">'+context+details+'<label>'+esc(q.label)+input+'</label><p>'+esc(hint)+' This changes your local working copy.</p>'+button('confirmAnswer','Update local answer')+'</div>';
     }
     return '<div class="learn">'+context+'<h4>Which answer belongs here?</h4><p>“'+esc(q.f.caption)+'”</p><label>Intake field<select id="proposal"><option value="">Choose after checking</option>'+
       q.choices.map(c=>'<option value="'+esc(c.k)+'">'+esc(c.a.label)+(q.selected===c.k?' · suggested':'')+'</option>').join('')+
@@ -332,11 +338,12 @@ function setupJourney({source,reset,esc,dl}) {
         if(c.program!=='pnp')err('This workflow covers Non-Express Entry PNP only.');
         record=c;paint();
       }else if(action==='revise'){
-        for(const [i,q] of edits.entries()){
-          const value=by('edit'+i).value.trim();
-          if(value){q.where[q.key]=value;dirty=true;}
-        }
-        reply='';report.clear();seen.clear();paint();
+        const updates=edits.map((q,i)=>({q,value:by('edit'+i).value.trim(),old:q.where[q.key]})).filter(x=>x.value);
+        if(updates.some(({q,value})=>['credential_type','field_of_study'].includes(q.key)&&!/[\p{L}]/u.test(value)))err('Enter the credential or study field, not a number of years or grade.');
+        for(const {q,value} of updates)q.where[q.key]=value;
+        try{IR.validateCase(record);}catch{for(const {q,old} of updates){if(old===undefined)delete q.where[q.key];else q.where[q.key]=old;}err('Check the updated answer formats. No local answers were changed.');}
+        if(updates.length){dirty=true;plan.question=null;report.clear();seen.clear();}
+        reply='';paint();
       }else if(action==='export'){
         const p=by('prnew').value;
         if(p!==by('prrepeat').value)err('Passphrases must match.');
@@ -363,6 +370,7 @@ function setupJourney({source,reset,esc,dl}) {
       }else if(action==='confirmAnswer'){
         const q=plan.question,v=by('prExtra').value.trim();
         if(!q.input||!v)err('Confirm the missing answer first.');
+        if(['credential_type','field_of_study'].includes(q.key)&&!/[\p{L}]/u.test(v))err('Enter a credential or study field, not a number of years or grade.');
         const old=q.target[q.key];q.target[q.key]=v;
         try{IR.validateCase(record);}catch{if(old===undefined)delete q.target[q.key];else q.target[q.key]=old;err('Check the answer format.');}
         dirty=true;plan.question=null;note('Answer updated locally. Save a copy and resume.');paint();

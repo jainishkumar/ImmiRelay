@@ -8,8 +8,8 @@ for(const f of ['agent.js','agent-run.js','pr-setup.js'])vm.runInContext(fs.read
 const run=(code)=>vm.runInContext(code,c);
 const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});
-function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false}={}){
- let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0;
+function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0}={}){
+ let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0;
  const ready=new Set(),donePeople=new Map(),log=[],notes=[];
  const status=()=>!alwaysMissing&&(count>=2||delayedStatus&&count===1&&rosterReads>=4)?'complete':'incomplete';
  const depStages=['dep-person','dep-education','dep-language','dep-passport','dep-final'];
@@ -45,7 +45,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  function transition(a){
   log.push([state,a.kind,a.dest,a.owner]);
   if(state==='hub'){form=a.dest;state=form==='IMM 0008'?'main':form==='IMM 5562'?'travel':'roster';doc++;return;}
-  if(a.kind==='finish'){ready.add(form);if(delayedHub)hubDelay=5;state='hub';doc++;return;}
+  if(a.kind==='finish'){ready.add(form);if(delayedHub)hubDelay=5;if(form==='IMM 0008')overlay=overlayReads;state='hub';doc++;return;}
   if(state==='main'){if(a.kind==='back')throw Error('Unsafe back was called');state='depRoster';doc++;return;}
   if(state==='depRoster'){count++;state='dep-person';doc++;return;}
   if(state==='dep-person'){transient=2;return;}
@@ -58,6 +58,8 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  const mock={
  tabs:{query:async()=>[{id:1,status:'complete',url:host+urls()}]},
  scripting:{executeScript:async({args})=>{const req=args[0],p=describe(req);
+   if(state==='hub'&&overlay>0){overlay--;assert(!req.operation,'No write or click while the portal overlay is visible');
+    return [{documentId:'d'+doc,result:{error:'The portal displays a dialog or embedded frame.',code:req.transitionRead&&req.draft==='123456'?'transition-wait':''}}];}
    if(req.operation==='move'){const a=p.actions[req.index];assert(a);transition(a);
     // One actual navigation succeeds but the old source document disappears
     // before the injected function can acknowledge the click.
@@ -91,6 +93,36 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  console.log('PASS persistent missing dependant stops after one repair without marking person complete');
  const d=formsFlow({blockedContinue:true});await assert.rejects(d.task,/has not enabled a verified Save\/Continue/);assert.equal(d.log.filter(x=>x[1]==='back').length,0);console.log('PASS disabled Continue does not choose Back or discard input');
  const hub=formsFlow({delayedHub:true});assert.match(await hub.task,/All four/);assert.equal(hub.ready.size,4);assert(hub.notes.some(n=>n.includes('delayed form completion')));console.log('PASS delayed form hub readiness does not require Resume');
+ const transientOverlay=formsFlow({overlayReads:3});assert.match(await transientOverlay.task,/All four/);
+ assert.equal(transientOverlay.log.filter(x=>x[1]==='finish').length,4);
+ assert.equal(transientOverlay.log.filter(x=>x[0]==='hub'&&x[2]==='IMM 5406').length,1);
+ console.log('PASS transient portal dialog after IMM 0008 finish: observe only, then open IMM 5406 once');
+ const persistentOverlay=formsFlow({overlayReads:100});await assert.rejects(persistentOverlay.task,/dialog or embedded frame/);
+ assert.equal(persistentOverlay.log.filter(x=>x[1]==='finish').length,1);assert.equal(persistentOverlay.log.filter(x=>x[2]==='IMM 5406').length,0);
+ console.log('PASS persistent dialog safely stops without dismissal or second click');
+ async function growFlow(oldChanges){
+  let count=1,clicks=0;
+  const r=JSON.parse(JSON.stringify(record));r.adults[0].rows.education=[{institution:'Example College'},{credential:'Example program'}];
+  c.record=r;c.IR={guide:()=>[],educationAnswers:()=>({credential_type:'',field_of_study:''})};c.testPlan=run('newPRPlan()');c.testPlan.phase='entry';c.noteFn=()=>{};
+  const url=host+base+'/imm5669?pageId=page4&documentId=123&formId='+'b'.repeat(24);
+  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url}]},scripting:{executeScript:async({args})=>{
+    const q=args[0],fields=[{person:principal,key:'education.0.institution'},...(count===2?[{person:principal,key:'education.1.credential_type'}]:[])];
+    const page={form:'IMM 5669',role:'applicant',draft:'123456',fields,blocked:0,actions:count===1?[{...action('add','',principal),table:'education'}]:[action('save')],token:'fixture'};
+    if(q.operation==='move'){assert.equal(count,1);count=2;clicks++;return [{documentId:'doc',result:{moved:true}}];}
+    if(q.operation==='fill'||q.operation==='compare'){
+      const changed=oldChanges&&count===2&&q.operation==='compare';
+      return [{documentId:'doc',result:{matched:changed?0:1,changed:0,verified:changed?[]:[0],conflicts:changed?[0]:[],blank:count===2?[1]:[],empty:[],inherited:[],adapted:[],limitFailures:{}}}];
+    }
+    return [{documentId:'doc',result:page}];
+  }}};
+  const task=run("drivePR({record,plan:testPlan,pin:null,bind:()=>{},model:{},review:false,save:true,addRows:true,revisit:false,live:()=>{},note:noteFn,report:new Map(),seen:new Set()})");
+  await assert.rejects(task,oldChanges?/previously verified record changed/:/Education 2 credential type needs a verified answer/);
+  assert.equal(clicks,1);
+  assert.equal(c.testPlan.rows,oldChanges?0:1);
+ }
+ await growFlow(false);await growFlow(true);
+ console.log('PASS row growth distinguishes missing new-row credential from true previous-record change');
+ c.record=record;
  let setupState='dashboard',creates=0,profileObservations=0,staleProfile=0;
  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+({dashboard:'/en/application/dashboard',start:'/en/application/start',profile:'/en/application/profile/123456',hub:base}[setupState])}]},scripting:{executeScript:async({args})=>{
   const req=args[0],actions={dashboard:'open creation',start:'create PNP draft',profile:'save profile'};

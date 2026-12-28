@@ -36,6 +36,21 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  person.data.gov_answer='No';assert.equal(prFamilyAnswer(record,person,'gov_answer','IMM 5669').value,'No');
  console.log('PASS Schedule A history split, no guessed complex address, verified government None');
  console.log('PASS exact city/country recovery and structured education; no diploma invented from grades or program names');
+ const edu=IR.educationAnswers;
+ assert.equal(edu({credential:'82%/ Example Program'}).credential_type,'');
+ assert.equal(edu({credential:'Ontario College Graduate Certificate in Example Studies'}).credential_type,'Ontario College Graduate Certificate');
+ assert.equal(edu({credential:'Ontario College Graduate Certificate in Example Studies'}).field_of_study,'Example Studies');
+ assert.equal(edu({credential:'College Certificateholder'}).credential_type,'');
+ assert.equal(edu({credential_type:'5',field_of_study:'87%'}).credential_type,'');
+ assert.equal(edu({credential_type:'5',field_of_study:'87%'}).field_of_study,'');
+ assert.equal(edu({credential_type:'10th Standard Certificate',field_of_study:'General studies'}).credential_type,'10th Standard Certificate');
+ const multi=IR.empty();IR.configure(multi,{program:'pnp',marital:'Married',partner:true,count:1,label:'Synthetic'});
+ for(const p of multi.adults)p.rows.education=[{institution:'Example school',location:'Example City, Canada',from:'2015-01',to:'2016-01',credential:'82%/ Example Program'}];
+ multi.children[0].data.dob='2015-01-01';
+ assert.equal(IR.issues(multi).items.filter(q=>q.message.includes('exact certificate or diploma issued is missing')).length,2);
+ assert.equal(IR.issues(multi).items.filter(q=>q.message.includes('field of study is missing')).length,2);
+ console.log('PASS shared education review across household members, explicit credentials and nonnumeric answers without case-specific rules');
+
  console.log('PASS verified education levels, total-year agreement, and no guess on conflicting or ambiguous credentials');
  person.data.national_id_expiry='No expiry shown';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'');
  person.data.national_id_portal_no_expiry='3000-01-01';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'3000-01-01');

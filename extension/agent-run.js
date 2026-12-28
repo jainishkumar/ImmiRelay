@@ -155,11 +155,9 @@ function prFamilyAnswer(record,member,key,form){
   const educationRow=key.match(/^education\.(\d+)\.(from_month|to_month|institution|city_country|credential_type|field_of_study)$/);
   if(form==='IMM 5669'&&educationRow){
     const [,i,col]=educationRow,x=(rows.education||[])[Number(i)]||{};
-    // Only explicit credential evidence may be split. A grade/program name is not an issued credential type.
-    const credential=trim(x.credential).replace(/^(?:\d+(?:\.\d+)?%|First Class|Pass Class)\s*\/\s*/i,'');
-    const b=credential.match(/^(?:BPT\s*\()?Bachelor(?:s|'s)? of ([A-Za-z ]+)\)?$/i),m=credential.match(/^Master(?:s|'s)? of ([A-Za-z ]+)$/i);
+    const edu=IR.educationAnswers(x);
     const city=cityCountry(x.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(x.location))?trim(x.location):'');
-    const values={from_month:x.from,to_month:x.to,institution:x.institution,city_country:trim(x.city_country)||city,credential_type:x.credential_type||(b?'Bachelor’s degree':m?'Master’s degree':''),field_of_study:x.field_of_study||(b?trim(b[1]):m?trim(m[1]):'')};
+    const values={from_month:x.from,to_month:x.to,institution:x.institution,city_country:trim(x.city_country)||city,...edu};
     return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
   }
   if(form==='IMM 5669'&&['org_answer','gov_answer','mil_answer'].includes(key))return {section:'Schedule A · history',label:key.replaceAll('_',' '),value:trim(d[key]),key};
@@ -230,7 +228,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return adapted||raw;
   };
   const checking=()=>review||plan.phase==='recheck';
-  let tabId=pin?.id;
+  let tabId=pin?.id,settling=false;
   async function active(){
     live();
     const [t]=await chrome.tabs.query({active:true,currentWindow:true});
@@ -243,20 +241,22 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length,govAnswer:p.data.gov_answer||'',govRows:(p.rows.gov||[]).length,milAnswer:p.data.mil_answer||'',milRows:(p.rows.mil||[]).length}))};
+    const req={...arg,transitionRead:!arg.operation&&(settling||!!plan.pendingTransition),owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length,govAnswer:p.data.gov_answer||'',govRows:(p.rows.gov||[]).length,milAnswer:p.data.mil_answer||'',milRows:(p.rows.mil||[]).length}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
     const r=frame.result;
-    if(r.error)stop(r.error);
+    if(r.error){const e=Error(r.error);e.code=r.code||'';e.beforeAction=r.beforeAction===true;throw e;}
     return {...r,doc:frame.documentId,url:t.url};
   }
   async function observe(doc){
     let page,recoveredLoad=false;
-    for(let attempt=0;attempt<20;attempt++){
+    const transition=!!pin&&(settling||!!plan.pendingTransition);
+    const attempts=transition?40:20;
+    for(let attempt=0;attempt<attempts;attempt++){
       try{page=await send({},doc);if(recoveredLoad&&!plan.healed.has('load|'+page.url)){plan.healed.add('load|'+page.url);note('Self-healing · confirmed the loaded portal screen.');}break;}
       catch(e){
-        if(!(/still loading|wait for the authorized form table/i.test(e.message)||!doc&&/frame.*(?:removed|detached)|no document|document changed/i.test(e.message))||attempt===19)throw e;
+        if(!(/still loading|wait for the authorized form table/i.test(e.message)||!doc&&/frame.*(?:removed|detached)|no document|document changed/i.test(e.message)||transition&&e.code==='transition-wait')||attempt===attempts-1)throw e;
         recoveredLoad=true;
         await delay(500);
       }
@@ -349,7 +349,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
           section.flatMap(s=>s.fields).find(c=>c.k===f.key);
         if(meta&&['text','month','date','textarea','select','yesno'].includes(meta.t))
           plan.question={input:true,f,form:page.form,label:a.section+' · '+a.label,type:meta.t,options:meta.t==='yesno'?['Yes','No']:meta.o||[],
-            target:k?p.rows[table][+n]:p.data,key:k||f.key};
+            target:k?p.rows[table][+n]:p.data,key:k||f.key,context:table==='education'&&k?{index:+n,from:p.rows[table][+n].from,to:p.rows[table][+n].to,institution:p.rows[table][+n].institution,source:p.rows[table][+n].credential}:null};
       }
       if(r.limitFailures?.[i])stop(name+' · '+(a?.label||f.key)+' exceeds the portal limit of '+r.limitFailures[i]+' characters. Verify a shorter equivalent; nothing was truncated.');
       if(f.key==='national_id_expiry'&&!a?.value)stop(name+' · National identity document expiry is not stated in the intake. IRCC requires a date. Obtain a verified answer; no date was invented.');
@@ -366,6 +366,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   plan.personRetries||=new Map();
   for(let step=0;step<400;step++){
     let page=await observe();
+    settling=false;
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
     expected='';
     const hub=page.form==='Application forms';
@@ -426,8 +427,13 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(growth){
       A.verifyGrowth(growth.before,page,growth.job);
       const before=await send({...packet(page),operation:'compare'},page.doc);
-      if(before.conflicts.length||before.blank.length||growth.matched.some(k=>!before.verified.some(i=>id(page,page.fields[i])===k)))
-        stop('An existing record changed while adding a row. Check all previous entries.');
+      const oldIds=new Set(growth.before.fields.map(f=>id(growth.before,f)));
+      // Newly added controls may lack reviewed answers. That is a new-row
+      // finding, not evidence that any previously verified record changed.
+      const oldProblem=[...before.conflicts,...before.blank].some(i=>oldIds.has(id(page,page.fields[i])));
+      if(oldProblem||growth.matched.some(k=>!before.verified.some(i=>id(page,page.fields[i])===k)))
+        stop('A previously verified record changed while adding a row. Check the existing record before continuing.');
+      note('Self-healing · previous records verified after adding a new row. Checking the new row separately.');
       plan.rows++;growth=null;continue;
     }
     const mark=routeKey(page);
@@ -536,6 +542,15 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         allowAdd:!!job&&!!addRows,addTable:job?.table||'',addOwner:job?.owner||'',index:fresh.actions.indexOf(action)},page.doc);
       if(!move.moved)stop('The page changed. Check before continuing.');
     }catch(e){
+      if(e.code==='transition-wait'&&e.beforeAction){
+        // The injected guard returned before any click. Wait read-only, verify
+        // the identical screen, discard the stale capability and re-inspect.
+        const retry=(actionRetries.get(mark)||0)+1;actionRetries.set(mark,retry);
+        if(retry>3)throw e;
+        settling=true;const samePage=await observe(page.doc);settling=false;
+        if(routeKey(samePage)!==mark)stop('The screen changed while waiting for a portal dialog. No navigation was repeated.');
+        plan.pendingTransition=null;growth=null;visited.delete(mark);continue;
+      }
       // A navigation click may destroy its own source document before the
       // response returns. Re-observe only; never send the click a second time.
       if(/verified navigation control is not ready; no navigation was attempted|page changed when the save control received focus|page changed\. Check the current screen and resume/i.test(e.message)){
@@ -545,6 +560,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(!/frame.*(?:removed|detached)|no document|document changed|page still loading/i.test(e.message))throw e;
       note('Self-healing · waiting for the result of the last action; no second click.');
     }
+    settling=true;
     expected=action.dest||(action.kind==='back'?'Application forms':'');
     let advanced=false;
     const depNext=fresh.depEditor&&nextDep[fresh.depSection];

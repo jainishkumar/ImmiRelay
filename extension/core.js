@@ -96,6 +96,18 @@
       age--;
     return age >= 18;
   }
+  // Treat the level/type of a credential and the discipline as two distinct
+  // facts. Only explicit credential wording may supply a missing type.
+  function educationAnswers(row) {
+    const clean=x=>String(x??'').trim();
+    const verified=x=>{const v=clean(x);return /[\p{L}]/u.test(v)&&!/^(?:unsure|unknown|present|not sure|to be confirmed)$/i.test(v)?v:'';};
+    const source=clean(row.credential).replace(/^(?:\d+(?:\.\d+)?%|First Class|Pass Class)\s*\/\s*/i,'');
+    const degree=source.match(/^(?:[A-Z]{2,12}\s*\()?((?:Bachelor|Master)(?:s|['’]s)?)(?: degree)? (?:of|in) ([\p{L}][\p{L} .&,-]+)\)?$/iu);
+    const cert=source.match(/^(Ontario College Graduate Certificate|Ontario College Certificate|College Graduate Certificate|College Certificate|Graduate Certificate|Postgraduate Diploma|Post-graduate Diploma|Advanced Diploma|College Diploma|High School Diploma|Secondary School Certificate|Higher Secondary Certificate|No certificate issued)(?:(?:\s+(?:in|of)\s+|\s*[-–—:]\s*)(.+))?$/i);
+    const degreeLevel=degree?/^bachelor/i.test(degree[1])?'Bachelor’s degree':'Master’s degree':'';
+    return {credential_type:verified(row.credential_type)||degreeLevel||(cert&&!cert[2]?cert[1]:cert&&verified(cert[2])?cert[1]:''),
+      field_of_study:verified(row.field_of_study)||verified(degree?.[2])||verified(cert?.[2])};
+  }
   function issues(c) {
     let out = [],
       total = 0,
@@ -121,7 +133,14 @@
             if (p.rows[t.k]?.length) done++;
             else add(p, sec.title, t.title + ' needs entries or an explanation');
           }
-          for (const row of p.rows[t.k] || []) {
+          for (const [index,row] of (p.rows[t.k] || []).entries()) {
+            if(c.program==='pnp'&&t.k==='education'){
+              const edu=educationAnswers(row);
+              const label='Education '+(index+1)+(row.institution?' · '+row.institution:'');
+              if(!edu.credential_type)add(p,sec.title,label+': exact certificate or diploma issued is missing (not years or grades)');
+              if(!edu.field_of_study)add(p,sec.title,label+': field of study is missing');
+              if(!row.institution?.trim())add(p,sec.title,label+': institution is missing');
+            }
             for (const col of t.columns) {
               if (
                 [
@@ -751,6 +770,7 @@
     empty,
     configure,
     personName,
+    educationAnswers,
     historyStart,
     gaps,
     issues,

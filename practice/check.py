@@ -49,7 +49,7 @@ def run():
    p.fill('#pw',pwtext);p.click('#open');p.locator('#run').wait_for()
    capture('ready');fit()
    p.select_option('#pace','0.12');p.click('#run')
-   p.wait_for_function("document.querySelectorAll('.wrote').length>1 || !!document.querySelector('#outcome')")
+   p.locator('.wrote,#outcome').first.wait_for()
    if p.locator('#pause').count():
     p.click('#pause');capture('entry');p.click('#pause')
    rep=last();capture('results');fit()

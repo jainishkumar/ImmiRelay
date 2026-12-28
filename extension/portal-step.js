@@ -131,6 +131,8 @@ function prStep(req) {
     headings.some(h=>h.matches('h2')&&title(h)==='Passport');
   const appNational=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page6$/i.test(location.pathname)&&
     headings.some(h=>h.matches('h2')&&title(h)==='National identity document');
+  const appEducation=!!verifiedForm&&form==='IMM 0008'&&/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page7$/i.test(location.pathname)&&
+    headings.some(h=>h.matches('h2')&&title(h)==='Education/occupation detail');
   const sectionId=new URL(location.href).searchParams.get('pageId');
   const familyA=!!verifiedForm&&form==='IMM 5406'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A');
   const scheduleA=!!verifiedForm&&form==='IMM 5669'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A: Personal details');
@@ -348,7 +350,7 @@ function prStep(req) {
       fields.push({person,key,format:'radio',required:!optional,radioChoices:expected});
       nodes.push(el);continue;
     }
-    const label=appPersonal||appContact||appPassport||appNational||familyA||scheduleA||travelOwner?firstLine(el)||controlLabel(el):controlLabel(el);
+    const label=appPersonal||appContact||appPassport||appNational||appEducation||familyA||scheduleA||travelOwner?firstLine(el)||controlLabel(el):controlLabel(el);
     let names=[],row,mailing=false,ambiguous=false;
     for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
       if(!node.matches(groups))continue;
@@ -362,7 +364,7 @@ function prStep(req) {
         if(hs.length>1&&(w||r))ambiguous=true;
       }
     }
-    if((profile||appDetails||appPersonal||appContact||appPassport||appNational)&&!names.length&&!candidates.length)names=['Principal applicant'];
+    if((profile||appDetails||appPersonal||appContact||appPassport||appNational||appEducation)&&!names.length&&!candidates.length)names=['Principal applicant'];
     if(familyA||scheduleA||travelOwner){names=[sectionOwner||travelOwner];ambiguous=false;row=undefined;}
     // The observed contact section has a distinct alternate phone fieldset.
     // Its exact caption is not another applicant, despite the generic
@@ -417,14 +419,21 @@ function prStep(req) {
       const found=ids[el.id];
       if(found&&found[0]===label)key=found[1];
     }
+    else if(appEducation){
+      const group=fieldsetCaption(el);
+      const education={'Highest level of education':['education_level_choice','select-one'],'Number of years of education in total':['education_total_years','text']};
+      const occupation={'Current occupation':['occupation','text'],'Intended occupation':['intended_occupation','text']};
+      const found=(group==='Education information'?education:group==='Occupation information'?occupation:{})[label];
+      if(found&&el.type===found[1]&&person==='Principal applicant')key=found[0];
+    }
     else if(form==='IMM 0008'||profile)key=match(mailing?mail:single,label);
     else if(form==='IMM 5669'&&headings.some(h=>/years of (?:formal )?education/i.test(title(h))))key=match(years,label);
-    if(!row&&!key&&!mailing&&el.type==='select-one')key=simpleQuestion(label);
+    if(!row&&!key&&!mailing&&!appEducation&&el.type==='select-one')key=simpleQuestion(label);
     if(!row&&!key&&!mailing&&['IMM 5406','IMM 5669','IMM 5562'].includes(form)&&groupTitle(el.closest(groups)||area).some(h=>who(title(h))===person)){
       const identity=match(single,label);
       if(['given','surname','dob'].includes(identity)){key=identity;sourceForm='IMM 0008';}
     }
-    if(!key&&!appDetails&&!appPersonal&&!appContact&&!appPassport&&!appNational&&!familyA&&!scheduleA&&!travelOwner&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
+    if(!key&&!appDetails&&!appPersonal&&!appContact&&!appPassport&&!appNational&&!appEducation&&!familyA&&!scheduleA&&!travelOwner&&unlocked(el)&&generic(label)&&!el.closest('[contenteditable=true]')){
       const family=row?.table||(mailing?'mail':(profile||form==='IMM 0008')?'identity':'');
       if(req.limits?.[family]){
         extra={caption:label.toLowerCase(),family,prefix:row?row.table+'.'+row.index+'.':''};
@@ -447,7 +456,12 @@ function prStep(req) {
   if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
   if(appContact&&!['mail_country','res_same','phone_region','phone_type','phone_country_code','phone_local_number','email_contact_answer'].every(k=>fields.some(f=>f.key===k)))
     return fail('Contact information controls are still loading or the field layout has changed. Wait for the complete contact section.');
-  if(!hub&&!intro&&!rosterPage&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
+  if(appEducation&&!['education_level_choice','education_total_years','occupation','intended_occupation'].every(k=>fields.some(f=>f.key===k)))
+    return fail('Education/occupation controls are still loading or differ from the verified layout. No answers were changed.');
+  if(!hub&&!intro&&!rosterPage&&!fields.length){
+    const section=headings.find(h=>h.matches('h2'));
+    return fail('Unsupported section: '+form+' · '+(section?title(section):'unrecognized heading')+'. '+pageControls.length+' visible controls; no safe matches. No answers were changed.');
+  }
   const actions=[];
   // On the observed IRCC digital form, Save and continue is a submit-type
   // HTML button. Admit only that exact control, in a route-verified digital

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ImmiRelay | Portal Copilot (development candidate)",
-  "version": "0.12.5",
+  "version": "0.12.6",
   "description": "Local PR draft assistant for Non-Express Entry PNP. No final submission. Development preview by Flownex.",
   "minimum_chrome_version": "122",
   "permissions": [
@@ -10,7 +10,7 @@
     "scripting"
   ],
   "action": {
-    "default_title": "Portal Copilot | 0.12.5 development candidate",
+    "default_title": "Portal Copilot | 0.12.6 development candidate",
     "default_icon": {
       "16": "copilot-16.png",
       "24": "copilot-24.png",
@@ -43,5 +43,5 @@
       }
     }
   },
-  "version_name": "0.12.5 development candidate"
+  "version_name": "0.12.6 development candidate"
 }

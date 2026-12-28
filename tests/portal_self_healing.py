@@ -311,6 +311,20 @@ def run():
         open_fixture(personal_dep.replace('1991/03/04','1991/03/05'),dep_path);assert step(scope).get('error')
         open_fixture(personal_dep.replace('<option selected>Spouse</option>','<option selected>Child</option>'),dep_path);assert step(scope).get('error')
         print('PASS verified locked spouse identity, inherited answers and relationship discrepancy stops');checks+=1
+        # Model the real focus lifecycle: a field's DOM value is distinct
+        # from a form model committed on blur. Earlier fixtures only checked
+        # the immediate DOM value, which could conceal a discarded save.
+        height=group('Physical characteristics',field('personalDetailsForm-heightInCM','Height (in cm)').replace('type="text"','type="text" onfocus="this.dataset.focused=1" onblur="if(this.dataset.focused)this.dataset.committed=this.value"'))
+        lifecycle=personal_dep.replace('<button type="submit">Continue</button>',height+'''<button type="submit" onclick="document.body.dataset.saved=document.querySelector('#personalDetailsForm-heightInCM').dataset.committed||''">Continue</button><button>Save and continue</button>''')
+        open_fixture(lifecycle,dep_path)
+        sc=step(scope);assert sc['depSection']=='personal' and not sc['personTerminal'] and len(sc['actions'])==1,sc
+        answers={**locked_dep_answers,'Spouse / partner|height':'160'}
+        res=step({**scope,**packet(sc,answers)});assert res['changed']==1,res
+        assert page.locator('#personalDetailsForm-heightInCM').get_attribute('data-committed')=='160'
+        sc=step(scope)
+        res=step({**scope,**packet(sc,answers,'move'),'index':0,'allowSave':True});assert res.get('moved'),res
+        assert page.locator('body').get_attribute('data-saved')=='160'
+        print('PASS dependant input uses native focus/blur before Continue; only observed intermediate action is permitted');checks+=1
         spouse_lang=lang.replace('<h2>Language detail</h2>','<h2>Dependant</h2><h3>Language Details</h3>').replace('<button>Save and continue</button>','<button type="submit">Go back</button><button type="submit">Continue</button>')
         open_fixture(spouse_lang,dep_path);assert step({'roster':listed}).get('error')
         scope={'roster':listed,'owner':'Spouse / partner','ownerPath':dep_path}
@@ -319,6 +333,12 @@ def run():
         res=step({**scope,**packet(sc,answers)});assert res['changed']==3,res
         assert step({**scope,**packet(step(scope),answers,'compare')})['matched']==3
         print('PASS same-route dependant language, no ambiguous owner, exact Continue only and correct spouse answers');checks+=1
+        last=form('Generic application form for Canada (IMM 0008)','<h2>Dependant</h2><h3>National Identity Document</h3>'+group('Do you have a national identity document?','<input type="radio" name="nic" id="NICYes"><label for="NICYes">Yes</label><input type="radio" name="nic" id="NICNo" checked><label for="NICNo">No</label>')+'<button>Continue</button><button onclick="document.body.dataset.finalSaved=1">Save and continue</button><button>Submit application</button>')
+        open_fixture(last,dep_path)
+        sc=step(scope);assert sc['depSection']=='national' and sc['personTerminal'] and len(sc['actions'])==1 and sc['actions'][0]['kind']=='save',sc
+        res=step({**scope,**packet(sc,{'Spouse / partner|national_id':'No'},'move'),'index':0,'allowSave':True});assert res.get('moved'),res
+        assert page.locator('body').get_attribute('data-final-saved')=='1'
+        print('PASS final dependant save requires exact Save and continue; other Continue and Submit controls excluded');checks+=1
         travel_b=form('Supplementary information - Your travels','<h2>Section B: Your spouse or common-law partner</h2><input id="haveNotTravelled" type="checkbox"><label for="haveNotTravelled">Did not travel</label><button type="submit">Save and continue</button>')
         open_fixture(travel_b,'/en/application/case/'+DRAFT+'/imm5562?pageId=page3')
         roster_scope={'roster':listed};sc=step(roster_scope);assert sc.get('blocked')==0 and sc['fields'][0]['person']=='Spouse / partner',sc

@@ -55,9 +55,13 @@ function prStep(req) {
   if(mains.length>1)return fail('Multiple application areas. Choose one form.');
   const area=mains[0]||document.body;
   const headings=all(head,area);
+  const hubText=norm(area.innerText).toLowerCase();
   const liveHub= /^\/en\/(?:rep\/)?application\/case\/\d+$/i.test(location.pathname)&&
-    headings.some(h=>/^digital forms for provincial nominee program \(pnp\)$/i.test(title(h)))&&
-    /application status:\s*initiated/i.test(area.innerText)&&/category you.re applying under:\s*provincial nominee program \(pnp\)/i.test(area.innerText);
+    headings.some(h=>title(h).toLowerCase()==='digital forms for provincial nominee program (pnp)')&&
+    hubText.includes('application status: initiated')&&hubText.includes('provincial nominee program (pnp)')&&
+    all('tr,[role=row]',area).some(r=>/^(?:\*\s*)?imm\s*\d{4}(?:\s*\(required\))?$/i.test(title(r.querySelector('td,[role=cell]')))&&
+      all('button',r).some(b=>/^(?:start|edit|continue) imm\s*\d{4}$/i.test(title(b))));
+
   const critical=()=>!liveHub&&(all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*\(?Background\s*\/\s*Declaration\)?/ig,'')))||
     all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h))));
   if(critical())return fail('Protected step. Review this page yourself. No further action taken.');

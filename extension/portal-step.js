@@ -56,7 +56,10 @@ function prStep(req) {
     return a===r?'':a?'applicant':'representative';
   };
   const role=roleOf();
-  if(!role||req.role&&role!==req.role)return fail('The portal role is unclear or changed.');
+  // A transient empty header is common during Angular navigation. Observe
+  // again, but never infer the account role from a previously stored role.
+  if(!role)return fail('The portal role is still loading or unclear. Wait for the current header.');
+  if(req.role&&role!==req.role)return fail('The portal role changed. Stop and check the account.');
   const mains=all('main,[role=main]');
   if(mains.length>1)return fail('Multiple application areas. Choose one form.');
   const area=mains[0]||document.body;
@@ -88,7 +91,10 @@ function prStep(req) {
   const routeForm=urlForm?'IMM '+urlForm[1]:'';
   const verifiedForm=routeForm&&observed[routeForm]?.test(formHeading);
   const form=hub?'Application forms':profile?'Your profile':verifiedForm?routeForm:formIds.length===1&&forms.includes(formIds[0])?formIds[0]:null;
-  if(!form)return fail('No single supported IMM form or application overview. Open the relevant form.');
+  if(!form){
+    if(routeForm&&!formHeading)return fail('The digital form heading is still loading. Wait for the current section.');
+    return fail('No single supported IMM form or application overview. Open the relevant form.');
+  }
   // The live family/background overview shows one row per required person.
   // Resolve the exact visible full name + date of birth against the reviewed
   // case locally. Never select by row order or name alone.
@@ -267,8 +273,9 @@ function prStep(req) {
         key='?'+fields.length;
       }
     }
-    if((profile||appDetails)&&key===waitDependent&&el.type==='select-one'&&!el.value&&
-       (el.disabled||appDetails&&![...el.options].some(o=>!o.disabled&&o.value))&&!regionWaiting){
+    if((profile||appDetails)&&key===waitDependent&&el.type==='select-one'&&
+       (!el.value||/^select(?: an option)?$/i.test(el.selectedOptions[0]?.text.trim()||''))&&
+       (el.disabled||![...el.options].some(o=>!o.disabled&&!o.closest('optgroup')?.disabled&&o.value&&!/^select(?: an option)?$/i.test(o.text.trim())))&&!regionWaiting){
       regionWaiting=true;continue;
     }
     if(!key||!unlocked(el)&&!el.value){blocked.push('Unavailable or unfamiliar field');continue;}
@@ -374,7 +381,7 @@ function prStep(req) {
     if(resolved.has(unique))return fail('Two controls map to the same answer. Inspect this page.');
     resolved.add(unique);
   }
-  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[];
+  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[];
   const blankOf=(e,f)=>!getValue(e)||profile&&f.key==='dob'&&f.slash&&e.value==='____/__/__'||
     e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
   for(const [i,f] of fields.entries()){
@@ -391,9 +398,14 @@ function prStep(req) {
     }else if(el.type==='select-one'){
       const provinces={Alberta:'AB','British Columbia':'BC',Manitoba:'MB','New Brunswick':'NB','Newfoundland and Labrador':'NL','Nova Scotia':'NS','Northwest Territories':'NT',Nunavut:'NU',Ontario:'ON','Prince Edward Island':'PE',Quebec:'QC',Saskatchewan:'SK',Yukon:'YT'};
       const allowed=f.key==='intended_province'?[v,provinces[v],...Object.keys(provinces).filter(k=>provinces[k]===v)].filter(Boolean):[v];
-      const opts=[...el.options].filter(o=>!o.disabled&&!o.parentElement.disabled&&allowed.includes(o.text.trim())&&o.value);
+      const opts=[...el.options].filter(o=>allowed.includes(o.text.trim())&&o.value);
       if(opts.length!==1||[...el.options].filter(o=>o.value===opts[0].value).length!==1){blank.push(i);continue;}
-      v=opts[0].value;
+      // A disabled SELECT inherits its saved answer from an earlier profile.
+      // Read back a unique exact choice, without trying to unlock or change it.
+      // Disabled options/groups are acceptable for verification only, never entry.
+      const target=opts[0];
+      if(empty&&(target.disabled||target.closest('optgroup')?.disabled||!unlocked(el))){blank.push(i);continue;}
+      v=target.value;
     }else if(/(?:^|\.)(?:dob|departure|return|from|to|passport_expiry|passport_issue)$/.test(f.key)){
       const month=/\.(?:from|to)$/.test(f.key),fmt=month?'YYYY-MM':'YYYY-MM-DD';
       if(!(month?/^\d{4}-(0[1-9]|1[0-2])$/:/^\d{4}-\d{2}-\d{2}$/).test(v)||
@@ -404,19 +416,24 @@ function prStep(req) {
       if(f.slash)v=v.replaceAll('-','/');
     }else if(el.type==='month'||el.type==='date'||el.type==='number'&&!/^\d+$/.test(v)){blank.push(i);continue;}
     if(!empty){
-      if(getValue(el)!==v)conflicts.push(i);else{matched++;verified.push(i);}
+      if(getValue(el)!==v)conflicts.push(i);else{matched++;verified.push(i);if(!unlocked(el))inherited.push(i);}
     }else if(!unlocked(el)||el.maxLength>=0&&v.length>el.maxLength||/[\x00-\x1f]/.test(v)){
       blank.push(i);
     }else pending.push([i,v]);
   }
-  const result=()=>({matched,changed,conflicts,blank,verified,skipped,empty:pending.map(x=>x[0])});
+  const result=()=>({matched,changed,conflicts,blank,verified,inherited,skipped,empty:pending.map(x=>x[0])});
   if(conflicts.length||blank.length||req.operation==='compare')return result();
   if(req.operation==='fill'){
     if(blocked.length)return fail('A field is unclear. Review this section manually.');
     // A dependent region menu can appear only after its country is set.
     // Make that single change and require another scan of the new layout.
     const batch=regionWaiting?pending.filter(([i])=>fields[i].key===waitTrigger):pending;
-    if(regionWaiting&&!batch.length)return fail('Wait for the dependent region or city menu before continuing.');
+    if(regionWaiting&&!batch.length){
+      // The province/country may already be saved while its dependent menu
+      // is still loading. No second click or premature fill: re-observe it.
+      if(fields.some((f,i)=>f.key===waitTrigger&&verified.includes(i)))return {...result(),rescan:true};
+      return fail('Wait for the dependent region or city menu before continuing.');
+    }
     for(const [i,v] of batch){
       const e=nodes[i];
       if(!valid()||!unlocked(e)||!blankOf(e,fields[i]))return {...result(),interrupted:true};

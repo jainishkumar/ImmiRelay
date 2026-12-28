@@ -193,6 +193,9 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(page.blocked)stop(page.form+' has '+page.blocked+' unrecognized or locked controls. Review this section manually. No uncertain control will be filled.');
     if(plan.goal?.owner&&page.form!=='Application forms'&&page.fields.some(f=>f.person!==plan.goal.owner))
       stop('The displayed person differs from the selected form link. Check the household.');
+    const emailChoice=page.fields.find(f=>f.key==='email_contact_answer');
+    if(emailChoice&&field(page,emailChoice)?.value==='Yes'&&page.contactEmailMatch!==true)
+      stop('The selected account email could not be verified against the reviewed applicant email. Check the contact choice before continuing.');
     const distinct=new Set();
     for(const f of page.fields){
       if(f.caption){

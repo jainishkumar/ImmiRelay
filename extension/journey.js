@@ -154,7 +154,7 @@ function setupJourney({source,reset,esc,dl}) {
         agentSummary()+(running?'':askForMatch())+
         (running?button('pause','Pause run','primary'):record.demo?'<p>Demonstration files stay offline.</p>':
           '<p>Review compares without editing. Run PR agent enters matching answers and follows supported steps. Keep the draft active. Edits can autosave immediately.</p>'+
-          check('confirmCase','I have authority and checked the person, program, draft, answers and flagged discrepancies. This is an unsubmitted application.')+
+          check('confirmCase','I have authority and checked the person, program, draft, answers and flagged discrepancies. For entry I approve the selected draft save and row-add settings below. No final submission.')+
           (!blocked?check('allowRows','Add missing numbered rows for this household.',priorRows)+
             check('verifyPages','Reopen linked forms for a read-only check after entry.',priorVerify):'')+
           ((!blocked||canSetup)?check('allowSave','Allow recognized “Save and continue” buttons.',priorSave):'')+
@@ -203,7 +203,7 @@ function setupJourney({source,reset,esc,dl}) {
     ++epoch;running=false;busy=false;note(s);paint();window.scrollTo(0,0);
   }
   const model=PRAgent.create();
-  let plan=newPRPlan(),reply='',priorSave=false,priorRows=true,priorVerify=true;
+  let plan=newPRPlan(),reply='',priorSave=true,priorRows=true,priorVerify=true;
   const okay=s=>['Matched','Entered','Rechecked'].includes(s);
   function agentSummary(){
     const stat=[...report.values()];
@@ -260,7 +260,7 @@ function setupJourney({source,reset,esc,dl}) {
       '</select></label><div id="candidate"></div><small>Check the exact page wording and value. Approval applies only to this question, person and row during this case.</small>'+button('map','Confirm match')+'</div>';
   }
   function resetPlan(){
-    model.reset();plan=newPRPlan();priorSave=false;priorRows=priorVerify=true;reply='';
+    model.reset();plan=newPRPlan();priorSave=true;priorRows=priorVerify=true;reply='';
   }
   async function run(readOnly,starting=false){
     if(!record||record.demo||!by('confirmCase')?.checked||(!readOnly&&!starting&&findings().length)||(starting&&!setupReady()))return;

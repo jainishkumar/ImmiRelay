@@ -2,7 +2,7 @@
 'use strict';
 function newPRPlan(){
   return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),
-    goal:null,personDone:new Set(),phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
+    goal:null,personDone:new Set(),personRetries:new Map(),pendingTransition:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
 // Local transformations for portal split fields. Stop on ambiguous formats.
 // No case-specific constants or inferred personal details.
@@ -256,7 +256,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     for(let attempt=0;attempt<20;attempt++){
       try{page=await send({},doc);if(recoveredLoad&&!plan.healed.has('load|'+page.url)){plan.healed.add('load|'+page.url);note('Self-healing · confirmed the loaded portal screen.');}break;}
       catch(e){
-        if(!/still loading|wait for the authorized form table/i.test(e.message)||attempt===19)throw e;
+        if(!(/still loading|wait for the authorized form table/i.test(e.message)||!doc&&/frame.*(?:removed|detached)|no document|document changed/i.test(e.message))||attempt===19)throw e;
         recoveredLoad=true;
         await delay(500);
       }
@@ -361,22 +361,53 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const visited=new Set(),layoutRetries=new Map();
   const signature=p=>JSON.stringify([p.form,p.fields]);
   const routeKey=p=>p.url+'|'+signature(p);
-  let expected='',growth=null,returnFrom=null,personReturn=null;
-  for(let step=0;step<100;step++){
+  let expected='',growth=null;
+  plan.personRetries||=new Map();
+  for(let step=0;step<140;step++){
     let page=await observe();
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
     expected='';
     const hub=page.form==='Application forms';
-    // Save and continue or Next may open another section or go back to the
-    // overview. Only mark the task after the overview has actually appeared.
-    if(hub&&returnFrom)plan.done.add(A.task(returnFrom));
-    if(page.rosterPage&&personReturn?.dest===page.form){
-      plan.personDone.add(A.task(personReturn));
-      // The roster was scanned before the just-returned person was recorded.
-      // Re-observe with the updated completion evidence before selecting Finish.
-      page=await observe(page.doc);
+    // A transition is evidence, never a click alone. Keep the pending
+    // transition through Pause/Resume, but do not repeat an uncertain click.
+    const transition=plan.pendingTransition;
+    if(transition){
+      if(hub&&transition.form!=='Application forms'){
+        if(transition.kind!=='finish'&&page.liveHub)stop('The portal returned before the recognized form completion action. No form was marked complete.');
+        if(page.liveHub&&!page.hubReady.includes(transition.form))stop(transition.form+' did not reach Ready to submit. Review the saved form before continuing.');
+        plan.done.add(A.task({dest:transition.form}));
+      }else if(page.rosterPage&&transition.person&&transition.form===page.form){
+        const k=A.task({dest:page.form,owner:transition.person});
+        const entry=page.rosterPeople.find(r=>r.role===transition.person);
+        if(!entry)stop('The returning person is not in the verified roster.');
+        if(!transition.terminal||page.depRoster&&entry.status!=='complete'){
+          plan.personDone.delete(k);
+          if(!page.depRoster)stop('The person form returned before its final verified section. No person was marked complete.');
+          const retries=(plan.personRetries.get(k)||0)+1;plan.personRetries.set(k,retries);
+          if(retries>1)stop('IRCC still shows Missing Information after rechecking '+transition.person+'. Check the last save, and cancel any Leave-page warning. No person was marked complete.');
+          note('Self-healing · IRCC did not confirm completion for '+transition.person+'. Reopening that person once to verify saved answers.');
+          // Recheck the actual controls from the beginning, not the previous
+          // in-memory visited-state or assumed saved answers.
+          visited.clear();
+        }else{
+          plan.personDone.add(k);plan.personRetries.delete(k);
+        }
+        plan.goal=null;
+        page=await observe(page.doc);
+      }
+      plan.pendingTransition=null;
     }
-    returnFrom=null;personReturn=null;
+    if(page.depRoster){
+      // Old or interrupted runs may retain stale personDone flags; live
+      // Missing Information always takes precedence over in-memory state.
+      let changed=false;
+      for(const p of page.rosterPeople){
+        if(p.status!=='complete'&&plan.personDone.delete(A.task({dest:page.form,owner:p.role}))){
+          changed=true;note('Self-healing · cleared stale completion for '+p.role+' because IRCC reports missing information.');
+        }
+      }
+      if(changed){visited.clear();page=await observe(page.doc);}
+    }
     if(growth){
       A.verifyGrowth(growth.before,page,growth.job);
       const before=await send({...packet(page),operation:'compare'},page.doc);
@@ -392,7 +423,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       const candidates=page.actions.filter(a=>a.kind==='person'&&!plan.personDone.has(A.task(a)));
       if(!candidates.length){
         const finish=page.actions.filter(a=>a.kind==='finish');
-        if(finish.length!==1)stop('The household roster has no unchecked person entries. Review the form completion before returning to the application.');
+        if(finish.length!==1)stop('IRCC has not enabled form completion. No application was submitted. Check the roster status and the final saved section.');
         action=finish[0];plan.goal=null;
       }else{action=candidates[0];plan.goal=action;}
     }else if(!hub){
@@ -451,9 +482,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         plan.screenCount++;seen.add(page.form);
         const forward=fresh.actions.filter(a=>!['add','back'].includes(a.kind));
         const back=fresh.actions.filter(a=>a.kind==='back');
-        if(forward.length>1||!forward.length&&back.length>1)stop('More than one next action. Choose the correct page and resume.');
-        action=forward[0]||back[0];
-        if(!action)stop('No safe next action. Check remaining answers and move to the next form manually.');
+        if(forward.length>1||checking()&&!forward.length&&back.length>1)stop('More than one next action. Choose the correct page and resume.');
+        // Never leave a writable section by a Back link just because its
+        // Continue button is disabled. That may discard unsaved entries.
+        action=forward[0]||(checking()?back[0]:null);
+        if(!action)stop(page.form+' · The portal has not enabled a verified Save/Continue action. Current entries are preserved. Check validation messages; do not choose Leave.');
       }
     }else{
       plan.goal=null;
@@ -465,11 +498,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         action=A.next(links(),plan.done,roster);
       }
       if(!action){
-        const left=A.forms.filter(f=>!seen.has(f));
+        const left=A.forms.filter(f=>!plan.done.has(A.task({dest:f}))||page.liveHub&&!page.hubReady.includes(f));
         const audit=plan.phase==='recheck'?' Rechecked '+plan.rechecked.size+' of '+plan.required.size+' previously matched fields.':'';
         if(left.length)stop('The form navigation is incomplete. Not visited: '+left.join(', ')+'. No form has been marked complete by Copilot. Check available Start/Edit buttons before resuming.');
         plan.completed=true;
-        return 'Reached the end of the recognized form links.'+audit+' Check all remaining answers below.';
+        return 'All four recognized digital forms completed and returned to the application overview.'+audit+' Review the draft. Nothing was submitted.';
       }
       plan.goal=action;
     }
@@ -477,12 +510,19 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(['save','finish'].includes(action.kind)&&!save)stop('Save requires your approval. Review the page and save it yourself or grant permission on resume.');
     if(!job)note('Opening '+(action.dest||({back:'application forms',save:'the next saved section',next:'the next section',link:'the next page'})[action.kind])+(action.owner?' · '+action.owner:'')+'…');
     await delay(175);
-    const move=await send({...packet(fresh),operation:'move',readOnly:checking(),allowSave:!!save,
-      allowAdd:!!job&&!!addRows,addTable:job?.table||'',addOwner:job?.owner||'',index:fresh.actions.indexOf(action)},page.doc);
+    if(!hub&&!job)plan.pendingTransition={form:page.form,kind:action.kind,person:!page.rosterPage&&plan.goal?.kind==='person'?plan.goal.owner:'',terminal:!!page.personTerminal&&['save','next'].includes(action.kind)};
+    let move;
+    try{
+      move=await send({...packet(fresh),operation:'move',readOnly:checking(),allowSave:!!save,
+        allowAdd:!!job&&!!addRows,addTable:job?.table||'',addOwner:job?.owner||'',index:fresh.actions.indexOf(action)},page.doc);
+      if(!move.moved)stop('The page changed. Check before continuing.');
+    }catch(e){
+      // A navigation click may destroy its own source document before the
+      // response returns. Re-observe only; never send the click a second time.
+      if(!/frame.*(?:removed|detached)|no document|document changed|page still loading/i.test(e.message))throw e;
+      note('Self-healing · waiting for the result of the last action; no second click.');
+    }
     expected=action.dest||(action.kind==='back'?'Application forms':'');
-    if(!move.moved)stop('The page changed. Check before continuing.');
-    if(!hub&&!job)returnFrom=plan.goal||{dest:page.form};
-    if(!hub&&!page.rosterPage&&['save','next'].includes(action.kind)&&plan.goal?.kind==='person')personReturn=plan.goal;
     let advanced=false;
     for(let n=0;n<52;n++){
       await delay(240);
@@ -494,7 +534,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         if(next.doc!==fresh.doc||signature(next)!==signature(fresh)){advanced=true;break;}
       }
     }
-    if(!advanced)stop('The page did not advance. Check for errors. The last click will not be repeated.');
+    if(!advanced)stop('The portal did not advance. If Chrome asks Leave or Cancel, choose Cancel to preserve unsaved answers. The last click was not repeated.');
     await delay(185);
   }
   stop('Run limit reached. Check the application before resuming.');

@@ -400,6 +400,16 @@ def run():
         page.locator('#nameOfInstitution0').fill(long['Spouse / partner|education.0.institution'])
         res=step({**fam_scope,**packet(step(fam_scope),long)});assert res['changed']==1,res
         assert page.locator('#nameOfInstitution0').input_value()=='Example College'
+        # Match the screenshot's visible custom max-length validation.
+        page.locator('#nameOfInstitution0').fill(long['Spouse / partner|education.0.institution'])
+        page.evaluate("""() => {
+          const e=document.querySelector('#nameOfInstitution0');
+          e.setAttribute('aria-invalid','true');
+          const warning=document.createElement('span');warning.setAttribute('role','alert');warning.textContent='The maximum character length is 24 characters.';e.parentElement.append(warning);
+          e.addEventListener('input',()=>{if(e.value.length<=24){e.removeAttribute('aria-invalid');warning.remove();}});
+        }""")
+        res=step({**fam_scope,**packet(step(fam_scope),long)});assert res['changed']==1,res
+        assert page.locator('#nameOfInstitution0').input_value()=='Example College'
         page.locator('#nameOfInstitution0').fill('Different College')
         res=step({**fam_scope,**packet(step(fam_scope),long)});assert res['conflicts'] and not res['changed'],res
         print('PASS 24-character institution constraint, exact prior-value repair and unrelated conflict preservation');checks+=1

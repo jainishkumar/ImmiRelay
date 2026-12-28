@@ -8,8 +8,8 @@ for(const f of ['agent.js','agent-run.js','pr-setup.js'])vm.runInContext(fs.read
 const run=(code)=>vm.runInContext(code,c);
 const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});
-function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false}={}){
- let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0;
+function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false}={}){
+ let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0;
  const ready=new Set(),donePeople=new Map(),log=[],notes=[];
  const status=()=>!alwaysMissing&&(count>=2||delayedStatus&&count===1&&rosterReads>=4)?'complete':'incomplete';
  const depStages=['dep-person','dep-education','dep-language','dep-passport','dep-final'];
@@ -18,6 +18,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  const urls=()=>state==='hub'?base:state==='depRoster'?base+'/imm0008/page9':depStages.includes(state)?base+'/imm0008/dependant/'+'a'.repeat(24):base+'/'+form.replace('IMM ','imm')+(state==='person-final'?'?pageId=page9&documentId=123&formId='+(person===principal?'b':'c').repeat(24):'/page'+(state==='main'?7:2));
  const describe=(req)=>{
   const p={role:'applicant',form:state==='hub'?'Application forms':form,draft:'123456',fields:[],blocked:0,rosterPage:false,depRoster:false,depEditor:false,rosterPeople:[],hubReady:[...ready],liveHub:state==='hub',personTerminal:false,personFormRef:'',sectionOwner:'',sectionPath:'',actions:[],token:'test'};
+  if(state==='hub'&&hubDelay>0){hubDelay--;p.hubReady=p.hubReady.filter(x=>x!==form);}
   if(state==='hub')p.actions=c.PRAgent.forms.map(f=>action('form',f));
   if(state==='main')p.actions=blockedContinue?[action('back','', '',false)]:[action('save')];
   if(state==='depRoster'){
@@ -44,7 +45,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  function transition(a){
   log.push([state,a.kind,a.dest,a.owner]);
   if(state==='hub'){form=a.dest;state=form==='IMM 0008'?'main':form==='IMM 5562'?'travel':'roster';doc++;return;}
-  if(a.kind==='finish'){ready.add(form);state='hub';doc++;return;}
+  if(a.kind==='finish'){ready.add(form);if(delayedHub)hubDelay=5;state='hub';doc++;return;}
   if(state==='main'){if(a.kind==='back')throw Error('Unsafe back was called');state='depRoster';doc++;return;}
   if(state==='depRoster'){count++;state='dep-person';doc++;return;}
   if(state==='dep-person'){transient=2;return;}
@@ -89,6 +90,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  const b=formsFlow({alwaysMissing:true});await assert.rejects(b.task,/still shows Missing Information/);assert.equal(b.log.filter(x=>x[0]==='depRoster'&&x[1]==='person').length,2);assert.equal(b.plan.completed,false);
  console.log('PASS persistent missing dependant stops after one repair without marking person complete');
  const d=formsFlow({blockedContinue:true});await assert.rejects(d.task,/has not enabled a verified Save\/Continue/);assert.equal(d.log.filter(x=>x[1]==='back').length,0);console.log('PASS disabled Continue does not choose Back or discard input');
+ const hub=formsFlow({delayedHub:true});assert.match(await hub.task,/All four/);assert.equal(hub.ready.size,4);assert(hub.notes.some(n=>n.includes('delayed form completion')));console.log('PASS delayed form hub readiness does not require Resume');
  let setupState='dashboard',creates=0,profileObservations=0,staleProfile=0;
  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+({dashboard:'/en/application/dashboard',start:'/en/application/start',profile:'/en/application/profile/123456',hub:base}[setupState])}]},scripting:{executeScript:async({args})=>{
   const req=args[0],actions={dashboard:'open creation',start:'create PNP draft',profile:'save profile'};

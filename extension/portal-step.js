@@ -613,7 +613,9 @@ function prStep(req) {
       if(!(f.radioChoices||['Yes','No']).includes(v)){blank.push(i);continue;}
     }else if(el.type==='select-one'){
       const provinces={Alberta:'AB','British Columbia':'BC',Manitoba:'MB','New Brunswick':'NB','Newfoundland and Labrador':'NL','Nova Scotia':'NS','Northwest Territories':'NT',Nunavut:'NU',Ontario:'ON','Prince Edward Island':'PE',Quebec:'QC',Saskatchewan:'SK',Yukon:'YT'};
-      const canonical=x=>String(x||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+      const canonical=x=>{let t=String(x||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+        if(f.key==='education_level_choice')t=t.replace(/[’‘]/g,"'").replace(/\s*[–—-]\s*/g,'-');
+        return t;};
       let allowed=[v];
       if(['intended_province','mail_region'].includes(f.key))allowed.push(provinces[v],...Object.keys(provinces).filter(k=>provinces[k]===v));
       if(f.key==='intended_city'){

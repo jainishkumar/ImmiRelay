@@ -162,6 +162,14 @@ function prFamilyAnswer(record,member,key,form){
     const values={from_month:x.from,to_month:x.to,institution:x.institution,city_country:trim(x.city_country)||city,credential_type:x.credential_type||(b?'Bachelor’s degree':m?'Master’s degree':''),field_of_study:x.field_of_study||(b?trim(b[1]):m?trim(m[1]):'')};
     return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
   }
+  if(form==='IMM 5669'&&key==='org_answer')return {section:'Organization membership',label:'Any memberships?',value:trim(d.org_answer),key};
+  const history=key.match(/^(personal|org)\.(\d+)\.(from_month|to_month|activity|city_country|status|organization|name|organization_type|role)$/);
+  if(form==='IMM 5669'&&history){
+    const [,table,i,col]=history,x=(rows[table]||[])[Number(i)]||{};
+    const city=cityCountry(x.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(x.location))?trim(x.location):'');
+    const values={from_month:x.from,to_month:x.to,activity:x.activity,city_country:x.city_country||city,status:x.status,organization:x.organization,name:x.organization_name,organization_type:x.organization_type,role:x.role};
+    return {section:table==='personal'?'Personal history':'Organization membership',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
+  }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
   if(form==='IMM 5669'&&schedule){
     const [,rel,col]=schedule,found=parent(rel),x=found.length===1?found[0]:{};
@@ -222,7 +230,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length}))};
+    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');

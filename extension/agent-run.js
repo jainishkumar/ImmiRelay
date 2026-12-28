@@ -102,8 +102,12 @@ function prFamilyAnswer(record,member,key,form){
   const parent=relation=>(rows.parents||[]).filter(r=>trim(r.relationship).toLowerCase()===relation);
   const splitCountry=x=>{const p=trim(x).split(',').map(trim).filter(Boolean);return p.length?p.at(-1):'';};
   const splitCity=x=>{const p=trim(x).split(',').map(trim).filter(Boolean);return p.length>=2?p[0]:'';};
-  function cityCountry(value){
-    const a=trim(value).split(',').map(trim).filter(Boolean),c=a.at(-1);
+  function cityCountry(value,verifiedResidence=''){
+    const a=trim(value).split(',').map(trim).filter(Boolean);
+    // A missing country can be recovered only when independent residence data agrees with a recognizable Canadian province/postcode suffix.
+    const canadaRegion=/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Northwest Territories|Nunavut|Ontario|Prince Edward Island|Quebec|Saskatchewan|Yukon)(?:\s+[A-Z]\d[A-Z] ?\d[A-Z]\d)?$/i;
+    if(/^Canada\s*[/;]/i.test(verifiedResidence)&&(canadaRegion.test(a.at(-1)||'')||/^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i.test(a.at(-1)||'')&&canadaRegion.test(a.at(-2)||'')))a.push('Canada');
+    const c=a.at(-1);
     if(a.length<3||!c||/deceased|died/i.test(value))return '';
     let city='';
     if(c.toLowerCase()==='canada'){
@@ -134,7 +138,7 @@ function prFamilyAnswer(record,member,key,form){
       if(adult&&value==='Married')value=x.marriage_presence==='Yes'?'Married - Physically Present':x.marriage_presence==='No'?'Married - Not Physically Present':'';
       if(value==='Separated')value='Legally Separated';
     }else if(col==='email')value=trim(x.email);
-    else if(col==='address')value=cityCountry(x.address);
+    else if(col==='address')value=cityCountry(x.address,adult?x.residence_status:'');
     return {section:'Family information',label:rel+' '+col.replaceAll('_',' '),value,key};
   }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);

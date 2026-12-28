@@ -103,6 +103,7 @@ function prStep(req) {
     /^\/en\/(?:rep\/)?application\/case\/\d+\/imm(?:5406|5669)$/i.test(location.pathname);
   const rosterButtons=new Map();
   let rosterPage=false,rosterFormComplete=false;
+  const rosterPeople=[],hubReady=[];
   if(rosterShell){
     const tables=all('table',area).filter(t=>JSON.stringify(all('th',t).map(title))===JSON.stringify(['Full name','Date of birth','Actions']));
     if(tables.length!==1)return fail('Household form roster is still loading. Wait for the person table.');
@@ -118,7 +119,7 @@ function prStep(req) {
       if(match.length!==1||roles.has(match[0].role)||!['Principal applicant','Spouse / partner'].includes(match[0].role)&&!/^Dependent [1-9]\d?$/.test(match[0].role)||
          title(b).toLowerCase()!==norm('Edit '+name).toLowerCase()||b.form||!unlocked(b))
         return fail('A roster name, birth date or edit control differs from the reviewed household. No person was selected.');
-      roles.add(match[0].role);rosterButtons.set(b,match[0].role);
+      roles.add(match[0].role);rosterButtons.set(b,match[0].role);rosterPeople.push({role:match[0].role,status:'unreported'});
     }
     rosterPage=true;rosterFormComplete=roles.size>0&&[...roles].every(r=>(req.completedPeople||[]).includes(form+'|'+r));
   }
@@ -149,9 +150,9 @@ function prStep(req) {
       const link=links[0],name=norm(title(cells[0])).toLowerCase(),given=norm(title(cells[1])).toLowerCase(),birth=title(cells[2]).replaceAll('/','-'),status=title(cells[3]);
       const found=expected.filter(p=>norm(p.surname).toLowerCase()===name&&norm(p.given).toLowerCase()===given&&p.dob===birth);
       if(found.length!==1||used.has(found[0].role)||route(link.href)!==draft||!/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/dependant\/[a-f0-9]{24}$/i.test(new URL(link.href).pathname)||title(link)!=='Edit')return fail('Dependant identity, birth date or edit link differs from the verified intake.');
-      used.add(found[0].role);rosterButtons.set(link,found[0].role);if(status==='Complete')completed++;
+      used.add(found[0].role);rosterButtons.set(link,found[0].role);rosterPeople.push({role:found[0].role,status:status==='Complete'?'complete':'incomplete'});if(status==='Complete')completed++;
     }
-    depAllComplete=completed===expected.length;rosterPage=true;
+    depAllComplete=completed===expected.length&&expected.every(p=>(req.completedPeople||[]).includes(form+'|'+p.role));rosterPage=true;
   }
   const sectionId=new URL(location.href).searchParams.get('pageId');
   const familyA=!!verifiedForm&&form==='IMM 5406'&&sectionId==='page2'&&headings.some(h=>h.matches('h2')&&title(h)==='Section A');
@@ -603,7 +604,7 @@ function prStep(req) {
       /^(?:\*\s*)?IMM\s*\d{4}(?:\s*\(required\))?$/i.test(cell)&&
       /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(title(e))&&
       /\b(?:in progress|not started|ready to submit)\b/i.test(title(row));
-    if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||!['Save and continue',...((travelChildEmpty||rosterFormComplete)?['Complete and return to application']:[]),...((intro||depEditor&&(appPersonal||appEducation||appLanguage||appPassport||appNational))?['Continue']:[])].includes(title(e))))continue;
+    if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||!['Save and continue',...((travelChildEmpty||rosterFormComplete||depAllComplete)?['Complete and return to application']:[]),...((intro||depEditor&&(appPersonal||appEducation||appLanguage||appPassport||appNational))?['Continue']:[])].includes(title(e))))continue;
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
     const anchor=e.tagName==='A';
     if(anchor&&(route(e.href)!==draft||e.href===here))continue;
@@ -618,8 +619,11 @@ function prStep(req) {
     if(hub){
       if(liveHub){
         // Do not treat the sidebar or PDF, declaration, payment or upload controls as form actions.
-        if(liveFormAction&&ids(title(row)).every(x=>x===liveFid[0]))
+        if(liveFormAction&&ids(title(row)).every(x=>x===liveFid[0])){
+          const cells=all(':scope > td,:scope > [role=cell]',row);
+          if(cells.length===4&&title(cells[2])==='Ready to submit')hubReady.push(liveFid[0]);
           actions.push({kind:'form',dest:liveFid[0],e,owner:'',table:''});
+        }
         continue;
       }
       const named=t.match(/^((?:(?:open|edit|continue|view)\s+)?IMM\s*-?\s*\d{4})\s+[-–—·:]\s+(.+)$/i);
@@ -663,7 +667,7 @@ function prStep(req) {
   }
   const contactEmailMatch=appContact&&req.contactEmail?all('header, [role=banner]').flatMap(h=>h.innerText.match(/Signed in as\s+[^\s]+/ig)||[]).some(x=>x.replace(/^Signed in as\s+/i,'').trim().toLowerCase()===req.contactEmail.trim().toLowerCase()):null;
   const accountEmailVisible=appContact&&all('header, [role=banner]').some(h=>/Signed in as\s+[^\s@]+@[^\s]+/i.test(h.innerText));
-  const description={role,form,draft,fields,rosterPage,depRoster,depEditor,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
@@ -861,11 +865,13 @@ function prStep(req) {
   if(!action||!valid()||regionWaiting||blocked.length||!unlocked(action.e)||!visible(action.e)||
      (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&['save','finish'].includes(action.kind))||
      (action.kind==='add'&&(!req.allowAdd||req.addTable!==action.table||req.addOwner!==action.owner))||
-     (!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some((e,i)=>!blankOf(e,fields[i])&&invalidField(e))))
+     (!req.readOnly&&action.kind==='back')||(!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some((e,i)=>!blankOf(e,fields[i])&&invalidField(e))))
     return fail('Review the next action manually.');
   if(action.e.tagName==='A'){
     if(route(action.e.href)!==draft)return fail('Link leaves this draft.');
-    location.assign(action.e.href);
+    // Preserve Angular/router event handling and its own save lifecycle.
+    // Forced location.assign performs a document unload and can discard the unsaved draft.
+    action.e.click();
   }else action.e.click();
   return {moved:true};
 }

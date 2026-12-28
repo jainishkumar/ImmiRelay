@@ -11,7 +11,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     def page():
         q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.on('dialog',lambda d:d.accept());return q
     office=page()
-    office.goto((out/'ImmiRelay-v0.12.4-dev.html').as_uri())
+    office.goto((out/'ImmiRelay-v0.12.8-dev.html').as_uri())
     office.locator('[data-action="office"]').first.click()
     office.locator('[data-office="new"]').click()
     office.locator('#firmName').fill('Synthetic Test Firm')

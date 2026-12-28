@@ -53,6 +53,9 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert invite.startswith(base+'intake.html#ir8=') and 'Synthetic case' not in invite
         client.goto(base+'intake.html')
         assert client.get_by_text('Invitation unavailable',exact=True).is_visible()
+        # Opening the full signed link in a fresh tab is intentional: a live
+        # intake rejects fragment changes instead of switching case identity.
+        client.close();client=page()
         client.goto(invite)
     else:
         with office.expect_download() as d: office.locator('[data-office="portable"]').click()

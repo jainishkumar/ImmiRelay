@@ -833,15 +833,18 @@ function prStep(req) {
   // focus/input/change/blur sequence. A DOM value alone is not proof that its
   // form model has committed the control. Complete the visible control's
   // normal focus lifecycle (including date masks) before checking readback.
-  const focusField=e=>{e.focus({preventScroll:true});return e.isConnected&&visible(e)&&unlocked(e)&&safe();};
-  const finishField=e=>{
-    if(!e.isConnected)return;
-    e.blur();
-    // The side panel may own browser focus. Angular's untouched state is
-    // observable in the DOM; invoke the ordinary blur event only if native
-    // blur did not reach that still-untouched control.
-    if(e.classList.contains('ng-untouched'))e.dispatchEvent(new FocusEvent('blur',{bubbles:false}));
+  const fieldFocusEvent=(e,type,move)=>{
+    let seen=false;
+    const heard=()=>{seen=true;};
+    e.addEventListener(type,heard,{once:true});
+    try{move();}finally{e.removeEventListener(type,heard);}
+    // The side panel can own window focus, so a native focus/blur call may
+    // not deliver the corresponding event to the input. Forward that
+    // standard DOM event once in this case, never twice.
+    if(!seen&&e.isConnected)e.dispatchEvent(new FocusEvent(type,{bubbles:false}));
   };
+  const focusField=e=>{fieldFocusEvent(e,'focus',()=>e.focus({preventScroll:true}));return e.isConnected&&visible(e)&&unlocked(e)&&safe();};
+  const finishField=e=>{if(e.isConnected)fieldFocusEvent(e,'blur',()=>e.blur());};
   if(req.operation==='fill'){
     if(blocked.length)return fail('A field is unclear. Review this section manually.');
     // A dependent region menu can appear only after its country is set.

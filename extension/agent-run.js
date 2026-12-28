@@ -68,12 +68,16 @@ function prDerivedAnswer(record,member,key,page={}){
   const exactTotal=totals.length===1?totals[0]:null;
   const educationTotal=totals.length>1||exactTotal!==null&&sum!==null&&sum!==exactTotal?'':exactTotal!==null?String(exactTotal):sum!==null&&sum<=99?String(sum):'';
   const phone=trim(d.phone).match(/^\+1[ ()-]*((?:\d[ ()-]*){10})$/);
+  const language=trim(d.languages),test=trim(d.test);
+  const languageAbility=/^(?:both|english and french|french and english|english\s*\/\s*french)$/i.test(language)?'Both':/^(?:english|french|neither)$/i.test(language)?language[0].toUpperCase()+language.slice(1).toLowerCase():'';
+  const languageTest=/^(?:no|none|not taken|not applicable|n\/a)$/i.test(test)?'No':/^yes(?:[ ,;:.]|$)/i.test(test)||/^(?:IELTS|CELPIP|PTE Core|TEF Canada|TCF Canada)\b/i.test(test)&&/\d/.test(test)?'Yes':'';
   const values={
+    language_ability:languageAbility,language_test_answer:languageTest,language_ease:languageAbility==='Both'?trim(d.official_language_ease):'',
     education_level_choice:educationChoice,education_total_years:educationTotal,
     passport_valid:['Yes','No'].includes(d.passport_valid)?d.passport_valid:trim(d.passport)&&date(d.passport_issue)&&date(d.passport_expiry)&&date(d.passport_expiry)>=new Date().toISOString().slice(0,10)?'Yes':'',
     other_names_answer:['none','no','n/a','not applicable'].includes(trim(d.aliases).toLowerCase())?'No':trim(d.aliases)?'Yes':'',
     birth_city:birthCity,birth_country:birthCountry,
-    citizenship:/\/imm0008\/page3(?:[?#]|$)/.test(page.url||'')?(citizens.length<=2?citizens[0]:''):trim(d.citizenship),
+    citizenship:/\/imm0008\/(?:page[1-9]\d?|dependant\/[a-f0-9]{24})(?:[?#]|$)/i.test(page.url||'')?(citizens.length<=2?citizens[0]:''):trim(d.citizenship),
     citizenship_second:citizens.length===2?citizens[1]:'',
     residence_country:country,residence_category:status,
     residence_from_date:date(interval?.[1]),residence_to_date:date(interval?.[2]),
@@ -193,7 +197,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,owner:plan.goal?.owner||'',contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||''}))};
+    const req={...arg,owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||''}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
@@ -212,6 +216,10 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       }
     }
     if(!pin){pin={id:tabId,role:page.role,draft:page.draft};bind(pin);}
+    if(page.depEditor&&page.sectionOwner){
+      if(plan.goal?.owner&&plan.goal.owner!==page.sectionOwner)stop('The dependant identity changed.');
+      plan.goal={kind:'person',dest:'IMM 0008',owner:page.sectionOwner,targetPath:page.sectionPath};
+    }
     if(page.blocked)stop(page.form+' has '+page.blocked+' unrecognized or locked controls. Review this section manually. No uncertain control will be filled.');
     if(plan.goal?.owner&&page.form!=='Application forms'&&page.fields.some(f=>f.person!==plan.goal.owner))
       stop('The displayed person differs from the selected form link. Check the household.');
@@ -326,14 +334,17 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     let fresh=page,job=null,action;
     if(page.rosterPage){
       const candidates=page.actions.filter(a=>a.kind==='person'&&!plan.personDone.has(A.task(a)));
-      if(!candidates.length)stop('The household roster has no unchecked person entries. Review the form completion yourself before returning to the application.');
-      action=candidates[0];plan.goal=action;
+      if(!candidates.length){
+        const finish=page.actions.filter(a=>a.kind==='finish');
+        if(finish.length!==1)stop('The household roster has no unchecked person entries. Review the form completion before returning to the application.');
+        action=finish[0];plan.goal=null;
+      }else{action=candidates[0];plan.goal=action;}
     }else if(!hub){
       const input=packet(page);
       const result=await send({...input,operation:checking()?'compare':'fill'},page.doc);
       saveResult(page,result,!checking());
       if(result.layoutChanged){
-        const attempts=(layoutRetries.get(page.url)||0)+1;layoutRetries.set(page.url,attempts);
+        const retryKey=routeKey(page);const attempts=(layoutRetries.get(retryKey)||0)+1;layoutRetries.set(retryKey,attempts);
         if(attempts>12||!result.changed)stop('The conditional form did not stabilize. Check the last answer before resuming.');
         await delay(350);
         const after=await observe(page.doc);
@@ -407,7 +418,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       plan.goal=action;
     }
     if(checking()&&action.button)stop('Review stops before buttons. Open the next page manually and resume.');
-    if(action.kind==='save'&&!save)stop('Save requires your approval. Review the page and save it yourself or grant permission on resume.');
+    if(['save','finish'].includes(action.kind)&&!save)stop('Save requires your approval. Review the page and save it yourself or grant permission on resume.');
     if(!job)note('Opening '+(action.dest||({back:'application forms',save:'the next saved section',next:'the next section',link:'the next page'})[action.kind])+(action.owner?' · '+action.owner:'')+'…');
     await delay(175);
     const move=await send({...packet(fresh),operation:'move',readOnly:checking(),allowSave:!!save,
@@ -415,7 +426,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     expected=action.dest||(action.kind==='back'?'Application forms':'');
     if(!move.moved)stop('The page changed. Check before continuing.');
     if(!hub&&!job)returnFrom=plan.goal||{dest:page.form};
-    if(!hub&&!page.rosterPage&&action.kind==='save'&&plan.goal?.kind==='person')personReturn=plan.goal;
+    if(!hub&&!page.rosterPage&&['save','next'].includes(action.kind)&&plan.goal?.kind==='person')personReturn=plan.goal;
     let advanced=false;
     for(let n=0;n<52;n++){
       await delay(240);

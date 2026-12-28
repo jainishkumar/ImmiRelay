@@ -2,7 +2,7 @@
 'use strict';
 function newPRPlan(){
   return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),
-    goal:null,personDone:new Set(),personRetries:new Map(),pendingTransition:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
+    goal:null,lengthLimits:new Map(),personDone:new Set(),personRetries:new Map(),pendingTransition:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
 // Local transformations for portal split fields. Stop on ambiguous formats.
 // No case-specific constants or inferred personal details.
@@ -204,6 +204,9 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
   const formFor=(page,f)=>f.sourceForm||(page.form==='Your profile'?A.forms[0]:page.form);
   const id=(page,f)=>[page.form,f.person,f.key].join('|');
+  const lengthKey=(page,f)=>page.form+'|'+f.key.replace(/\.\d+\./g,'.#.');
+  plan.lengthLimits||=new Map();
+  const learnLength=(page,f,max)=>{if(!Number.isInteger(max)||max<1||max>5000)return;const k=lengthKey(page,f);plan.lengthLimits.set(k,Math.min(plan.lengthLimits.get(k)||max,max));};
   const known=new Map();
   const field=(page,f)=>{
     const key=[formFor(page,f),f.person].join('|');
@@ -260,7 +263,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,transitionRead:!arg.operation&&(settling||!!plan.pendingTransition),owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length,govAnswer:p.data.gov_answer||'',govRows:(p.rows.gov||[]).length,milAnswer:p.data.mil_answer||'',milRows:(p.rows.mil||[]).length}))};
+    const req={...arg,transitionRead:!arg.operation&&(settling||!!plan.pendingTransition),owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,lengthRules:Object.fromEntries(plan.lengthLimits),vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length,govAnswer:p.data.gov_answer||'',govRows:(p.rows.gov||[]).length,milAnswer:p.data.mil_answer||'',milRows:(p.rows.mil||[]).length}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
@@ -329,6 +332,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
           note('Local match · '+page.form+' · '+f.person+' · '+(field(page,f)?.label||f.key));
         }
       }
+      if(f.detectedLimit)learnLength(page,f,f.detectedLimit);
       if(distinct.has(id(page,f)))stop('Two controls map to one answer. Check the page.');
       distinct.add(id(page,f));
     }
@@ -358,7 +362,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         note('Self-healing · inherited read-only answer verified: '+(field(page,f)?.label||f.key)+'.');
       }
     }
-    for(const i of r.adapted||[]){
+    for(const i of r.lengthAdapted||[]){
+      const f=page.fields[i],key='length|'+id(page,f);
+      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified character-limit recovery for '+(field(page,f)?.label||f.key)+(f.limit?' ('+f.limit+' characters)':'')+'.');}
+    }
+    for(const i of (r.adapted||[]).filter(i=>!(r.lengthAdapted||[]).includes(i))){
       const f=page.fields[i],key='format|'+id(page,f);
       if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified compatible portal format: '+(field(page,f)?.label||f.key)+'.');}
     }
@@ -394,8 +402,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     }
     if(page.fields.length)note(name+' · '+r.matched+' matched, '+r.changed+' entered'+(checking()?', '+empty.length+' blank':'')+'.');
   }
-  const visited=new Set(),layoutRetries=new Map(),actionRetries=new Map();
-  const signature=p=>JSON.stringify([p.form,p.depSection||'',p.fields]);
+  const visited=new Set(),layoutRetries=new Map(),actionRetries=new Map(),lengthRetries=new Set();
+  const signature=p=>JSON.stringify([p.form,p.depSection||'',p.fields.map(({limit,detectedLimit,...f})=>f)]);
   const nextDep={personal:'education',education:'language',language:'passport',passport:'national',national:'roster'};
   const routeKey=p=>p.url+'|'+signature(p);
   let expected='',growth=null;
@@ -487,6 +495,25 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     }else if(!hub){
       const input=packet(page);
       const result=await send({...input,operation:checking()?'compare':'fill'},page.doc);
+      // If the portal exposes an Angular-only maximum after the first
+      // write, learn it for this form/field family and re-inspect. A new
+      // write is allowed only for the same rejected source/equivalent and
+      // only once for that exact limit. Never repeat the previous Save.
+      if(result.lengthRecovery&&!checking()){
+        const {index,limit}=result.lengthRecovery,f=page.fields[index];
+        if(!f||!Number.isInteger(limit)||limit<1||limit>5000)stop('The portal length warning could not be attributed to one field.');
+        const key=id(page,f)+'|'+limit;
+        if(lengthRetries.has(key))stop(page.form+' · '+(field(page,f)?.label||f.key)+' still exceeds the verified '+limit+'-character limit. Review a shorter equivalent.');
+        lengthRetries.add(key);learnLength(page,f,limit);
+        note('A field-specific '+limit+'-character limit was detected. Rechecking the exact field before a safe recovery…');
+        await delay(300);
+        const after=await observe(page.doc);
+        if(routeKey(after)!==mark||after.role!==page.role||after.draft!==page.draft)stop('The application changed during length recovery. No second write was attempted.');
+        const check=await send({...packet(after),operation:'compare'},after.doc);
+        const prior=result.verified.map(i=>id(page,page.fields[i]));
+        if(prior.some(k=>!check.verified.some(i=>id(after,after.fields[i])===k))||check.conflicts.length)stop('An existing answer differs during length recovery. No unrelated fields were changed.');
+        visited.delete(mark);continue;
+      }
       saveResult(page,result,!checking());
       if(result.layoutChanged){
         const retryKey=routeKey(page);const attempts=(layoutRetries.get(retryKey)||0)+1;layoutRetries.set(retryKey,attempts);

@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import os, sys, json
 out=Path(sys.argv[1]).resolve()
 hosted="--hosted" in sys.argv
-base="https://jainishkumar.github.io/ImmiRelay/preview/v0.13.3/"
+base="https://jainishkumar.github.io/ImmiRelay/preview/v0.13.4/"
 with TemporaryDirectory() as tmp, sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or pw.chromium.executable_path,args=['--no-sandbox'])
     ctx=browser.new_context(offline=not hosted,accept_downloads=True)
@@ -22,7 +22,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     def page():
         q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.on('dialog',lambda d:d.accept());return q
     office=page()
-    office.goto(base+'ImmiRelay.html' if hosted else (out/'ImmiRelay-v0.13.3-dev.html').as_uri())
+    office.goto(base+'ImmiRelay.html' if hosted else (out/'ImmiRelay-v0.13.4-dev.html').as_uri())
     office.locator('[data-action="office"]').first.click()
     office.locator('[data-office="new"]').click()
     office.locator('#firmName').fill('Synthetic Test Firm')

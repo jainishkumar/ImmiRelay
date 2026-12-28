@@ -3,7 +3,7 @@
 // a signed encrypted .immivault backup preserves the case queue offline.
 globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,clearCase,onSaved}) {
   const $=s=>document.querySelector(s);
-  const templateName='intake-v0.13.3-dev.html';
+  const templateName='intake-v0.13.4-dev.html';
   const hosted=globalThis.IMMIRELAY_HOSTED?.intake||'';
   let firm,pending,entries=[],self=null,epoch=0,screen='open',link='',offline='',destination='',busy=false,dirty=false;
   const btn=(a,label,primary=false,disabled=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-office="'+esc(a)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';

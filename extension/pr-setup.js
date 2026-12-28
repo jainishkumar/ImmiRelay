@@ -169,12 +169,32 @@ function prSetupStep(req){
     }else if(/^\/en\/application\/case\/\d+$/.test(path)){
       stage='forms';draft=path.split('/').at(-1);
       if(req.draft!==draft)stop('The resulting case differs from the authorized draft. No form entry.');
-      // During navigation the verified case URL may precede its data table.
-      // The driver may re-observe this read-only state; never repeat creation.
-      if(!text(main).includes('Digital Forms for Provincial Nominee Program (PNP)'))
-        stop('The application forms are still loading. Wait for the authorized case.');
-      if(!text(main).includes(title)||!text(main).includes('Initiated'))
-        stop('The resulting case title or status could not be verified. No form entry.');
+      // Angular renders the URL, heading, metadata and form table in
+      // separate passes. A missing/placeholder value is not a mismatch.
+      const lines=main.innerText.split(/\n+/).map(clean).filter(Boolean);
+      const labelled=caption=>{
+        const values=[];
+        for(let i=0;i<lines.length;i++){
+          if(!lines[i].toLowerCase().startsWith(caption.toLowerCase()))continue;
+          const raw=clean(lines[i].slice(caption.length))||lines[i+1]||'';
+          const value=clean(raw.split(/(?:Application status:|Custom application title:|Category you.re applying under:|Digital Forms for Provincial Nominee Program)/i)[0]);
+          if(value&&!/^(?:loading(?:\.{1,3})?|please wait|[-–—]+|n\/a|pending|undefined|null)$/i.test(value))values.push(value);
+        }
+        return [...new Set(values)];
+      };
+      const titles=[...new Set([...labelled('Custom application title:'),...labelled('Application title:')])],statuses=labelled('Application status:');
+      if(titles.length>1||titles.length===1&&titles[0]!==title)
+        stop('The resulting case title differs from the authorized title. No form entry.');
+      if(statuses.length>1||statuses.length===1&&statuses[0].toLowerCase()!=='initiated')
+        stop('The resulting case status is not Initiated. No form entry.');
+      if(titles.length!==1||statuses.length!==1||!text(main).includes('Digital Forms for Provincial Nominee Program (PNP)'))
+        stop('The same application overview is still loading its title or status. Waiting for the verified case.',true);
+      const expected=['0008','5406','5669','5562'];
+      for(const n of expected){
+        const rows=all('tr,[role=row]',main).filter(r=>new RegExp('^(?:\\*\\s*)?IMM\\s*'+n+'(?:\\s*\\(required\\))?$','i').test(text(r.querySelector('td,[role=cell]'))));
+        if(rows.length!==1||all('button',rows[0]).filter(b=>new RegExp('^(?:Start|Edit|Continue) IMM\\s*'+n+'$','i').test(text(b))&&enabled(b)).length!==1)
+          stop('The digital form table is still loading. Waiting for all four enabled form controls.',true);
+      }
       return {stage,draft,done:true};
     }else if(/^\/en\/application\/(?:start|profile\/\d+)$/.test(path)){
       // URL can change before Angular replaces the preceding heading.
@@ -206,7 +226,7 @@ function prSetupStep(req){
 
 // Driver uses the activeTab grant only and never retries a click. Creation is
 // explicitly opted into once per in-memory run. No values/identifiers in reports.
-async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,save,setup}){
+async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,save,setup,heal=()=>{}}){
   if(record.program!=='pnp'||record.demo||!save)throw Error('Review the PNP case and approve saving first.');
   const roster=[...record.adults,...record.children].map(p=>{
     const d=p.data, principal=p.role==='Principal applicant',spouse=p.role==='Spouse / partner';
@@ -231,7 +251,7 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
     live();if(!out?.documentId||!out.result)throw Error('The document changed. Check the page manually.');
     return {...out.result,doc:out.documentId};
   }
-  let last='',same=0,stale=0;
+  let last='',same=0,stale=0,hubWaits=0,hubWaited=false;
   for(let i=0;i<180;i++){
     const tab=await active();
     // Creation must transition directly from the one clicked setup page into its new profile.
@@ -240,14 +260,17 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
       if(m){setup.draft=m[1];pin={id:tab.id,role:'applicant',draft:m[1]};bind(pin);}
       else {if(++same>100)throw Error('Creation did not reach a new profile. Check the dashboard; do not create another draft.');await wait(350);continue;}
     }
+    const pinnedHub=!!setup.draft&&new URL(tab.url).pathname==='/en/application/case/'+setup.draft;
     let scanned;
     try{scanned=await send();}
     catch(e){
-      if(!/frame.*(?:removed|detached)|no document|document changed/i.test(e.message)||same++>=30)throw e;
-      await wait(400);continue; // Read-only observation can be retried.
+      if(!/frame.*(?:removed|detached)|no document|document changed/i.test(e.message))throw e;
+      if(pinnedHub){if(++hubWaits>80)throw Error('The same case overview has not loaded after 40 seconds. Resume this draft; do not recreate it.');hubWaited=true;await wait(500);continue;}
+      if(same++>=30)throw e;await wait(400);continue; // Read-only observation can be retried.
     }
-    if(scanned.done)return pin;
+    if(scanned.done){if(!pinnedHub||!pin||pin.draft!==setup.draft)throw Error('The verified overview does not match the authorized draft.');if(hubWaited){heal('setup-hub|'+setup.draft);note('Self-healing · verified the case title, Initiated status and all four form controls after the overview loaded.');}return pin;}
     if(scanned.error){
+      if(pinnedHub&&(scanned.retryable||/loading/i.test(scanned.error))){if(++hubWaits>80)throw Error('The same case overview has not loaded after 40 seconds. Resume this draft; do not recreate it.');if(!hubWaited)note('Waiting for the same application overview to load its title, status and all four forms…');hubWaited=true;await wait(500);continue;}
       if((scanned.retryable||/loading|Wait for the province|selector|unavailable/i.test(scanned.error))&&same++<30){if(same===1)note('Self-healing · waiting for the profile controls to stabilize and re-matching their labels.');await wait(400);continue;}
       throw Error(scanned.error);
     }

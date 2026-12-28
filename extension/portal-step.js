@@ -115,29 +115,41 @@ function prStep(req) {
   const hubShell= /^\/en\/(?:rep\/)?application\/case\/\d+$/i.test(location.pathname)&&
     headings.some(h=>title(h).toLowerCase()==='digital forms for provincial nominee program (pnp)')&&
     hubText.includes('application status: initiated')&&hubText.includes('provincial nominee program (pnp)');
-  const liveHub=hubShell&&all('tr,[role=row]',area).some(r=>/^(?:\*\s*)?imm\s*\d{4}(?:\s*\(required\))?$/i.test(title(r.querySelector('td,[role=cell]')))&&
-    all('button',r).some(b=>/^(?:start|edit|continue) imm\s*\d{4}$/i.test(title(b))));
+  const liveHub=hubShell&&['0008','5406','5669','5562'].every(n=>{
+    const rs=all('tr,[role=row]',area).filter(r=>new RegExp('^(?:\\*\\s*)?IMM\\s*'+n+'(?:\\s*\\(required\\))?$','i').test(title(r.querySelector('td,[role=cell]'))));
+    return rs.length===1&&all('button',rs[0]).filter(b=>unlocked(b)&&new RegExp('^(?:start|edit|continue) IMM\\s*'+n+'$','i').test(title(b))).length===1;
+  });
   if(hubShell&&!liveHub)return fail('Digital form links are still loading. Wait for the authorized form table.');
 
   const critical=()=>!liveHub&&(all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*\(?Background\s*\/\s*Declaration\)?/ig,'')))||
     all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h))));
   if(critical())return fail('Protected step. Review this page yourself. No further action taken.');
-  // A field-specific length validation is repairable, unlike global warnings.
+  // A length-only error can be inspected and repaired only when the
+  // notice is tied to one exact input. Other warnings remain blocking.
   const lengthText=t=>norm(t).match(/^(?:The )?maximum character length is (\d{1,4}) characters?\.?$/i);
-  const lengthLimit=e=>{
+  function lengthEvidence(e){
     const hints=(e.getAttribute('aria-describedby')||'').split(/\s+/).map(id=>document.getElementById(id)).filter(Boolean);
     let box=e.parentElement;
-    for(let n=0;n<3&&box&&box!==area;n++,box=box.parentElement){
+    for(let n=0;n<4&&box&&box!==area;n++,box=box.parentElement){
       if(box.querySelectorAll('input,select,textarea').length!==1)break;
       hints.push(...box.querySelectorAll('[role=alert],.invalid-feedback,.error-message,small,span,p,div'));
     }
-    const limits=[...new Set(hints.filter(visible).map(h=>lengthText(title(h))?.[1]).filter(Boolean))];
-    return limits.length===1?Number(limits[0]):0;
+    const matched=[...new Set(hints.filter(visible).filter(h=>lengthText(title(h))))];
+    const limits=[...new Set(matched.map(h=>Number(lengthText(title(h))[1])))];
+    return limits.length===1&&limits[0]>0?{limit:limits[0],hints:matched}:{limit:0,hints:[]};
+  }
+  const lengthLimit=e=>lengthEvidence(e).limit;
+  const validation=()=>{
+    const warnings=all('[aria-invalid=true],[role=alert],.invalid-feedback,.error-message',area).filter(e=>!inNotice(e)&&(e.getAttribute('aria-invalid')==='true'||!!title(e)));
+    if(!warnings.length)return false;
+    const issues=all('input[type=text],textarea',area).map(e=>({e,...lengthEvidence(e)})).filter(x=>x.limit&&x.e.value.length>x.limit);
+    return warnings.some(e=>{
+      if(issues.some(x=>x.e===e))return false;
+      // Do not suppress a global or ambiguous warning, even if it contains
+      // a number. It must be the exact length notice of one input.
+      return !(lengthText(title(e))&&issues.filter(x=>x.hints.includes(e)).length===1);
+    });
   };
-  const knownInstitution=e=>e.matches('input[type=text]')&&Array.from(e.labels||[]).some(l=>title(l)==='Name of institution')&&e.value.length>24&&lengthLimit(e)===24;
-  const validation=()=>all('[aria-invalid=true],[role=alert],.invalid-feedback,.error-message',area)
-    .some(e=>!inNotice(e)&&(e.getAttribute('aria-invalid')==='true'||!!title(e))&&!knownInstitution(e)&&
-      !(lengthText(title(e))?.[1]==='24'&&all('input[type=text]',area).some(i=>knownInstitution(i)&&i.parentElement?.parentElement?.contains(e))));
   if(validation())return fail('The portal displays a warning. Check it before continuing.');
   const ids=s=>(s.match(/\bIMM\s*[- ]?\d{4}\b/ig)||[]).map(t=>'IMM '+t.slice(-4));
   const forms=['IMM 0008','IMM 5406','IMM 5669','IMM 5562'];
@@ -628,8 +640,17 @@ function prStep(req) {
     if(fields.some(f=>f.person===person&&f.key===key))return fail('Duplicate field for one person. Check this page manually.');
     const slash=/^YYYY\/MM(?:\/DD)?$/i.test(el.placeholder||'');
     const declaredLimit=label.match(/maximum (\d{1,4}) characters/i);
-    const limit=el.maxLength>=0?el.maxLength:declaredLimit?Number(declaredLimit[1]):lengthLimit(el)|| (scheduleC&&/^education\.\d+\.institution$/.test(key)?24:key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0);
-    fields.push({person,key,slash,limit,...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))||!!((familyB||familyC)&&!key.endsWith('.email'))||!!(scheduleC||scheduleHistory)});
+    // Observed portal validators can be absent from HTML attributes.
+    // Keep conservative live-verified defaults, and learn stricter limits
+    // only from an exact field-associated warning in the current draft.
+    const limitKey=form+'|'+key.replace(/\.\d+\./g,'.#.');
+    const learned=req.lengthRules?.[limitKey];
+    const observedLimit=scheduleC&&/^education\.\d+\.institution$/.test(key)?24:
+      scheduleC&&/^education\.\d+\.credential_type$/.test(key)?17:
+      key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
+    const explicit=[el.maxLength>=0?el.maxLength:null,declaredLimit?Number(declaredLimit[1]):null,lengthLimit(el)||null,Number.isInteger(learned)&&learned>0&&learned<=5000?learned:null].filter(x=>x!==null);
+    const limit=explicit.length?Math.min(...explicit,observedLimit||Infinity):observedLimit;
+    fields.push({person,key,slash,limit,detectedLimit:lengthLimit(el),...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))||!!((familyB||familyC)&&!key.endsWith('.email'))||!!(scheduleC||scheduleHistory)});
     nodes.push(el);
   }
   if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
@@ -772,7 +793,7 @@ function prStep(req) {
     if(resolved.has(unique))return fail('Two controls map to the same answer. Inspect this page.');
     resolved.add(unique);
   }
-  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],limitFailures={},repairs=new Map();
+  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],lengthAdapted=[],limitFailures={},repairs=new Map();
   // The portal can add display punctuation after an input event. Compare
   // only documented field-specific equivalents, not arbitrary strings or
   // IDs. No acceptance if a digit, date component or selected region differs.
@@ -808,6 +829,39 @@ function prStep(req) {
   const invalidField=e=>!e.validity.valid||e.getAttribute('aria-invalid')==='true'||e.classList.contains('ng-invalid');
   const blankOf=(e,f)=>!getValue(e)||f.slash&&/^[_/\s-]+$/.test(e.value)||
     e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
+  function descriptiveVariants(key,value){
+    const variants=[value];
+    const add=v=>{if(v&&v!==value&&!variants.includes(v))variants.push(v);};
+    const educationType=/^education\.\d+\.credential_type$/.test(key);
+    const educationStudy=/^education\.\d+\.field_of_study$/.test(key);
+    // The aliases are reversible, conventional abbreviations of the exact
+    // reviewed credential, never a substitution of degree/award type.
+    if(educationType){
+      const types={
+        'ontario college certificate':['ON College Certificate','Ontario Coll Cert','ON College Cert.','ON Coll Cert'],
+        'ontario college graduate certificate':['ON Graduate Certificate','ON College Grad Cert','ON Coll Grad Cert'],
+        'college graduate certificate':['College Grad Cert','Coll Grad Cert.'],
+        'college certificate':['College Cert.'],
+        'secondary school certificate':['Secondary Sch Cert','Sec School Cert.'],
+        'higher secondary certificate':['Higher Sec Cert.','Higher Sec Cert'],
+        'higher secondary school certificate':['Higher Sec Sch Cert','Higher Sec Sch Crt'],
+        'high school diploma':['High Sch Diploma'],
+        'postgraduate diploma':['Postgrad Diploma'],
+        'post-graduate diploma':['Postgrad Diploma'],
+        'graduate certificate':['Graduate Cert.'],
+        'certificate of completion':['Completion Cert.']
+      };
+      for(const short of types[value.trim().toLowerCase()]||[])add(short);
+    }
+    // Named study/program titles may use common word abbreviations. Preserve
+    // each concept and number, but never guess an acronym for an unknown name.
+    if(educationStudy){
+      const words={personal:'Pers',support:'Supp',worker:'Wkr',human:'Hum',ergonomics:'Ergo',education:'Educ',engineering:'Eng',management:'Mgmt',administration:'Admin',technology:'Tech',information:'Info',science:'Sci',studies:'Stud',international:'Intl',business:'Bus',development:'Dev',communication:'Comm',communications:'Comms'};
+      const amp=value.replace(/\band\b/gi,'&');add(amp);
+      const short=amp.replace(/\b[A-Za-z]+\b/g,w=>words[w.toLowerCase()]||w);add(short);add(short.replace(/\s*&\s*/g,'&'));
+    }
+    return variants;
+  }
   for(const [i,f] of fields.entries()){
     const el=nodes[i],raw=req.answers[i];
     let empty=blankOf(el,f);
@@ -879,18 +933,18 @@ function prStep(req) {
     // and units. No generic substring truncation.
     if(travelOwner&&/\.duration$/.test(f.key)&&f.limit&&v.length>f.limit){
       const short=v.replace(/^approximately\s+/i,'Approx. ').replace(/\bhours\b/gi,'hrs').replace(/\bminutes\b/gi,'mins');
-      if(short.length<=f.limit&&short!==v){v=short;adapted.push(i);}
+      if(short.length<=f.limit&&short!==v){v=short;adapted.push(i);lengthAdapted.push(i);}
     }
     if(travelOwner&&/\.purpose$/.test(f.key)&&f.limit&&v.length>f.limit){
       const m=v.match(/^Family visit\s*[-–;:]\s*((?:grandfather|grandmother|father|mother|brother|sister|aunt|uncle|cousin)[’']s\s+.+)$/i);
       const short=m?'Visit for '+m[1].toLowerCase().replace(/[’‘]/g,"'"):'';
-      if(short&&short.length<=f.limit){v=short;adapted.push(i);}
+      if(short&&short.length<=f.limit){v=short;adapted.push(i);lengthAdapted.push(i);}
     }
     // Explicit, reversible equivalents for an observed 30-character portal
     // constraint. No freeform truncation or guessed abbreviations.
     if(f.key==='last_entry_place'&&v.length>30){
       const airports={'Toronto Pearson International Airport':'Toronto Pearson Airport','Vancouver International Airport':'Vancouver Airport','Montréal-Trudeau International Airport':'Montréal-Trudeau Airport'};
-      if(!airports[v]){blank.push(i);limitFailures[i]=30;continue;}v=airports[v];adapted.push(i);
+      if(!airports[v]){blank.push(i);limitFailures[i]=30;continue;}v=airports[v];adapted.push(i);lengthAdapted.push(i);
     }
     // The school and city/country belong in separate fields. Strip only
     // an exact, independently supplied geographic suffix; never truncate.
@@ -903,15 +957,26 @@ function prStep(req) {
       if(j>=0&&loc.length===2&&parts.length>=3&&parts.length<=4&&loc.every(Boolean)&&
         sameText(parts[1],loc[0])&&sameText(parts.at(-1),loc[1])&&
         (parts.length===3||loc[1]==='Canada'&&region.test(parts[2]))&&parts[0]&&parts[0].length<=f.limit){
-        v=parts[0];adapted.push(i);
+        v=parts[0];adapted.push(i);lengthAdapted.push(i);
         if(!empty&&getValue(el)===raw&&raw.length>f.limit&&unlocked(el)){
           repairs.set(i,raw);pending.push([i,v]);continue;
         }
       }
     }
-    if(scheduleC&&/^education\.\d+\.credential_type$/.test(f.key)&&f.limit&&v.length>f.limit){
-      const shorter={'Ontario College Certificate':'ON College Certificate','Ontario College Graduate Certificate':'ON Graduate Certificate'}[v];
-      if(shorter&&shorter.length<=f.limit){v=shorter;adapted.push(i);}
+    // Shorten only a descriptive value with an explicitly equivalent
+    // representation. When resuming, repair an already rejected full value
+    // (or one of the same approved equivalents) but never a different value.
+    if(scheduleC&&/^education\.\d+\.(?:credential_type|field_of_study)$/.test(f.key)&&f.limit>0){
+      const variants=descriptiveVariants(f.key,v);
+      const acceptable=variants.filter(x=>x.length<=f.limit);
+      const prior=getValue(el);
+      if(!empty&&acceptable.includes(prior)&&!invalidField(el)){v=prior;if(v!==raw){adapted.push(i);lengthAdapted.push(i);}}
+      else if(v.length>f.limit&&acceptable.length){
+        v=acceptable[0];adapted.push(i);lengthAdapted.push(i);
+        if(!empty&&variants.includes(prior)&&prior.length>f.limit&&unlocked(el)){
+          repairs.set(i,prior);pending.push([i,v]);continue;
+        }
+      }
     }
     if(f.key==='uci'&&/^\d{4}-\d{4}$|^\d{2}-\d{4}-\d{4}$/.test(v)){v=v.replaceAll('-','');adapted.push(i);}
     if(f.limit>0&&v.length>f.limit){blank.push(i);limitFailures[i]=f.limit;continue;}
@@ -921,7 +986,7 @@ function prStep(req) {
       blank.push(i);if(f.limit>0&&v.length>f.limit)limitFailures[i]=f.limit;
     }else pending.push([i,v]);
   }
-  const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
+  const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
   if(conflicts.length||blank.length||req.operation==='compare')return result();
   // The live dependant wizard persisted values entered with an ordinary
   // focus/input/change/blur sequence. A DOM value alone is not proof that its
@@ -973,7 +1038,10 @@ function prStep(req) {
       e.dispatchEvent(new Event('change',{bubbles:true}));
       finishField(e);
       if(!sameAnswer(i,e.value,v)){return {...result(),interrupted:true,rejected:i,rejection:'readback'};}
-      if(invalidField(e)){return {...result(),interrupted:true,rejected:i,rejection:'validation'};}
+      const learned=lengthLimit(e);
+      if(learned&&e.value===v&&v.length>learned)
+        return {...result(),lengthRecovery:{index:i,limit:learned},interrupted:true};
+      if(invalidField(e))return {...result(),interrupted:true,rejected:i,rejection:'validation'};
       if(e.value!==v)adapted.push(i);
       verified.push(i);changed++;
       if(!regionWaiting&&!valid())return {...result(),layoutChanged:true};

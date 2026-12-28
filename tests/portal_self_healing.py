@@ -451,6 +451,66 @@ def run():
         res=step({**fam_scope,**packet(step(fam_scope),long)});assert res['conflicts'] and not res['changed'],res
         print('PASS 24-character institution constraint, exact prior-value repair and unrelated conflict preservation');checks+=1
 
+        # Reported live 17-character diploma validator is hidden in the HTML.
+        # Test both a new entry and repairing the exact previously rejected
+        # value. Other answers and ordinary warnings must not be overwritten.
+        cert=dict(ed2);cert['Spouse / partner|education.0.credential_type']='Ontario College Certificate'
+        open_fixture(ec,spath);sc=step(fam_scope)
+        ci=next(i for i,f in enumerate(sc['fields']) if f['key']=='education.0.credential_type')
+        assert sc['fields'][ci]['limit']==17,sc
+        res=step({**fam_scope,**packet(sc,cert)});assert res['changed']==len(cert) and ci in res['lengthAdapted'],res
+        val=page.locator('#typeOfDiploma0').input_value();assert val=='Ontario Coll Cert' and len(val)<=17,val
+        assert step({**fam_scope,**packet(step(fam_scope),cert,'compare')})['matched']==len(cert)
+        page.locator('#typeOfDiploma0').fill(cert['Spouse / partner|education.0.credential_type'])
+        page.evaluate("""() => {
+          const e=document.querySelector('#typeOfDiploma0');
+          e.setAttribute('aria-invalid','true');
+          const warning=document.createElement('span');warning.setAttribute('role','alert');warning.textContent='The maximum character length is 17 characters.';e.parentElement.append(warning);
+          e.addEventListener('input',()=>{if(e.value.length<=17){e.removeAttribute('aria-invalid');warning.remove();}});
+        }""")
+        sc=step(fam_scope);assert not sc.get('error'),sc
+        res=step({**fam_scope,**packet(sc,cert)});assert res['changed']==1 and ci in res['lengthAdapted'],res
+        assert page.locator('#typeOfDiploma0').input_value()==val
+        assert step({**fam_scope,**packet(step(fam_scope),cert,'compare')})['matched']==len(cert)
+        print('PASS hidden 17-character credential constraint, new entry and exact invalid prior-value repair');checks+=1
+        for full,short in [('Ontario College Graduate Certificate','ON Coll Grad Cert'),('Secondary School Certificate','Sec School Cert.'),('Higher Secondary Certificate','Higher Sec Cert.')]:
+            open_fixture(ec,spath);alt=dict(ed2);alt['Spouse / partner|education.0.credential_type']=full
+            sc=step(fam_scope);result=step({**fam_scope,**packet(sc,alt)})
+            assert result['changed']==len(alt) and page.locator('#typeOfDiploma0').input_value()==short,result
+            assert step({**fam_scope,**packet(step(fam_scope),alt,'compare')})['matched']==len(alt)
+        # An unidentified credential cannot be truncated to an apparent award.
+        open_fixture(ec,spath);alt=dict(ed2);alt['Spouse / partner|education.0.credential_type']='Unrecognized Academic Award With Ambiguous Meaning'
+        sc=step(fam_scope);result=step({**fam_scope,**packet(sc,alt)})
+        assert result['limitFailures'] and not result['changed'] and page.locator('#typeOfDiploma0').input_value()=='',result
+        # A different existing answer stays unchanged, even if also overlong.
+        open_fixture(ec,spath);page.locator('#typeOfDiploma0').fill('Unrelated Existing Certificate')
+        result=step({**fam_scope,**packet(step(fam_scope),cert)})
+        assert result['conflicts'] and not result['changed'] and page.locator('#typeOfDiploma0').input_value()=='Unrelated Existing Certificate',result
+        print('PASS distinct college and high-school award abbreviations; unknown credential and existing discrepancies protected');checks+=1
+        # A new portal-only limit surfaces AFTER the first field write. The
+        # controller must observe it, retain it after the warning disappears,
+        # and re-read the same shortened answer without a second save.
+        open_fixture(ec,spath)
+        study=dict(ed2);study['Spouse / partner|education.0.field_of_study']='Human Factors and Ergonomics'
+        page.evaluate("""() => {
+          const e=document.querySelector('#fieldOfStudy0');
+          e.addEventListener('input',()=>{
+            e.parentElement.querySelector('[role=alert]')?.remove();
+            if(e.value.length>17){e.setAttribute('aria-invalid','true');const w=document.createElement('span');w.setAttribute('role','alert');w.textContent='The maximum character length is 17 characters.';e.parentElement.append(w);}
+            else e.removeAttribute('aria-invalid');
+          });
+        }""")
+        sc=step(fam_scope);res=step({**fam_scope,**packet(sc,study)})
+        assert res.get('lengthRecovery',{}).get('limit')==17 and res.get('interrupted'),res
+        learned={**fam_scope,'lengthRules':{'IMM 5669|education.#.field_of_study':17}}
+        sc=step(learned);assert not sc.get('error'),sc
+        res=step({**learned,**packet(sc,study)})
+        assert res['changed']==1 and res['lengthAdapted'] and len(page.locator('#fieldOfStudy0').input_value())<=17,res
+        assert step({**learned,**packet(step(learned),study,'compare')})['matched']==len(study)
+        page.evaluate("()=>{const w=document.createElement('div');w.setAttribute('role','alert');w.textContent='Review the other answers';document.querySelector('main').append(w)}")
+        assert step(learned).get('error')
+        print('PASS field-specific late length warning re-scan, learned limit retained, same-answer repair and unrelated warning block');checks+=1
+
         dh=form('Schedule A (Background/Declaration)','<h2>Section D: Personal history</h2>'+group('Personal history 1',field('from0','From (YYYY/MM)')+field('to0','To (YYYY/MM)')+field('activity0','Activity')+field('cityAndCountry0','City/town and country/territory')+field('status0','Status in country or territory')+field('nameOfEmployerOrSchool0','Name of company, employer, school, facility (as applicable)'))+'<button type="button">Add another</button><button type="submit">Save and continue</button>')
         dp=spath.replace('page3','page5')
         open_fixture(dh,dp);sc=step(fam_scope);assert sc.get('blocked')==0 and len(sc['fields'])==6,sc

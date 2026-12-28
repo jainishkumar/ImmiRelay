@@ -83,6 +83,22 @@ def run():
   s=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
   assert s.get('done'),s
   print('PASS partially rendered authorized hub waits; another draft is refused; completed hub resumes')
+  # Heading may render before metadata, or before some buttons. Retry the
+  # same pinned case, but reject an explicitly different title or status.
+  for partial in [HUB.replace(TITLE,'Loading...'),HUB.replace('Application status: Initiated','Application status: '),HUB.replace('Edit<br>IMM 5669','Loading...'),HUB.replace('<button>Edit<br>IMM 5562','<button disabled>Edit<br>IMM 5562')]:
+   paths['/en/application/case/'+DRAFT]=partial;page.goto(HOST+'/en/application/case/'+DRAFT)
+   scan=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+   assert scan.get('retryable') and 'loading' in scan.get('error',''),scan
+  for different in [HUB.replace(TITLE,'PR-Different-Case'),HUB.replace('Application status: Initiated','Application status: Submitted')]:
+   paths['/en/application/case/'+DRAFT]=different;page.goto(HOST+'/en/application/case/'+DRAFT)
+   scan=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+   assert scan.get('error') and not scan.get('retryable') and not scan.get('done'),scan
+  paths['/en/application/case/'+DRAFT]=HUB
+  page.goto(HOST+'/en/application/case/'+DRAFT)
+  scan=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+  assert scan.get('done'),scan
+  print('PASS delayed title/status and individual disabled/missing form buttons recover; mismatched title or submitted status refused')
+
   # Profile captions may be rendered as required labels, accessible names or
   # a single-control fieldset. A new portal render can expose the caption late.
   original=PROFILE

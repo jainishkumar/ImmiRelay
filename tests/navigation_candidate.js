@@ -132,10 +132,10 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  await growFlow(false);await growFlow(true);
  console.log('PASS row growth distinguishes missing new-row credential from true previous-record change');
  c.record=record;
- let setupState='dashboard',creates=0,profileObservations=0,staleProfile=0;
+ let setupState='dashboard',creates=0,profileObservations=0,staleProfile=0,hubObservations=0;const setupHeals=[];
  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+({dashboard:'/en/application/dashboard',start:'/en/application/start',profile:'/en/application/profile/123456',hub:base}[setupState])}]},scripting:{executeScript:async({args})=>{
   const req=args[0],actions={dashboard:'open creation',start:'create PNP draft',profile:'save profile'};
-  if(setupState==='hub')return [{documentId:'hub',result:{done:true}}];
+  if(setupState==='hub'){assert(!req.token,'Never repeat the profile save or creation');assert.equal(req.draft,'123456');hubObservations++;return [{documentId:'hub',result:hubObservations<5?{error:'The same application overview is still loading its title or status.',retryable:true}:{done:true}}];}
   const what=actions[setupState];
   if(!req.token){
    if(setupState==='profile'&&profileObservations++<3)return [{documentId:setupState,result:{error:'Profile/setup control: Preferred language of correspondence — not yet found. No ambiguous field was changed.',retryable:true}}];
@@ -147,8 +147,31 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
   setupState='hub';return [{documentId:'profile',result:{acted:what}}];
  }}};
  c.setup={title:'PR-Synthetic-001',tab:null,draft:'',createClicked:false,finished:false};
- c.bound=null;
- const pin=await run("drivePRSetup({record,title:setup.title,spouseAccompanying:'Yes',pin:null,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup})");
- assert.equal(creates,1);assert.equal(pin.draft,'123456');assert.equal(c.setup.draft,'123456');assert.equal(profileObservations,5);assert.equal(staleProfile,2);
- console.log('PASS creation response lost, delayed language caption and stale inspection: one creation, recovered profile and verified hub');
+ c.bound=null;c.setupHeals=setupHeals;
+ const pin=await run("drivePRSetup({record,title:setup.title,spouseAccompanying:'Yes',pin:null,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup,heal:k=>setupHeals.push(k)})");
+ assert.equal(creates,1);assert.equal(pin.draft,'123456');assert.equal(c.setup.draft,'123456');assert.equal(profileObservations,5);assert.equal(staleProfile,2);assert.equal(hubObservations,5);assert.equal(setupHeals.length,1);assert.match(setupHeals[0],/^setup-hub/);
+ console.log('PASS creation response lost, delayed language caption, and partially loaded hub: one creation, one verified self-healing recovery');
+ // Controller test: unknown DOM-only maximum appears after first field
+ // write. The core controller learns it, observes, compares, re-enters
+ // only the same field with its safe equivalent, and logs one recovery.
+ const lr=JSON.parse(JSON.stringify(record));lr.adults[0].rows.education=[{field_of_study:'Human Factors and Ergonomics'}];
+ c.record=lr;c.IR={guide:()=>[],educationAnswers:r=>({field_of_study:r.field_of_study}),issues:()=>({items:[]})};
+ c.testPlan=run('newPRPlan()');c.testPlan.phase='entry';const lnotes=[];c.noteFn=m=>lnotes.push(m);
+ let state='education',written=false,accepted=false,writes=0,moves=0;
+ const fieldKey='education.0.field_of_study',learnKey='IMM 5669|education.#.field_of_study';
+ c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+base+(state==='education'?'/imm5669?pageId=page4&documentId=123&formId='+'b'.repeat(24):'')}]},scripting:{executeScript:async({args})=>{
+  const q=args[0];
+  if(state==='hub')return [{documentId:'hub',result:{form:'Application forms',role:'applicant',draft:'123456',fields:[],liveHub:true,hubReady:c.PRAgent.forms,actions:c.PRAgent.forms.map(f=>action('form',f)),token:'hub'}}];
+  const page={form:'IMM 5669',role:'applicant',draft:'123456',fields:[{key:fieldKey,person:principal,limit:q.lengthRules?.[learnKey]||0,detectedLimit:written&&!accepted?17:0}],blocked:0,actions:[action('finish','Application forms')],token:'education'};
+  if(q.operation==='move'){assert(accepted);moves++;state='hub';return [{documentId:'doc',result:{moved:true}}];}
+  const response={matched:accepted?1:0,changed:0,verified:accepted?[0]:[],conflicts:[],blank:[],empty:accepted?[]:[0],adapted:[],lengthAdapted:accepted?[0]:[],inherited:[],limitFailures:{}};
+  if(q.operation==='fill'){writes++;if(!written){written=true;return [{documentId:'doc',result:{...response,interrupted:true,lengthRecovery:{index:0,limit:17}}}];}assert.equal(q.lengthRules[learnKey],17);accepted=true;return [{documentId:'doc',result:{...response,changed:1,verified:[0],lengthAdapted:[0]}}];}
+  if(q.operation==='compare')return [{documentId:'doc',result:response}];
+  return [{documentId:'doc',result:page}];
+ }}};
+ const msg=await run("drivePR({record,plan:testPlan,pin:null,bind:()=>{},model:{},review:false,save:true,addRows:true,revisit:false,live:()=>{},note:noteFn,report:new Map(),seen:new Set()})");
+ assert.match(msg,/All four/);assert.equal(writes,2);assert.equal(moves,1);assert.equal(c.testPlan.lengthLimits.get(learnKey),17);
+ assert.equal([...c.testPlan.healed].filter(k=>k.startsWith('length|')).length,1);
+ assert(lnotes.some(m=>m.includes('verified character-limit recovery')));
+ console.log('PASS controller learns late field limit, re-inspects same draft, verifies recovery once, then saves once');
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

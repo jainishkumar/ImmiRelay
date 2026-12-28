@@ -74,6 +74,30 @@ def run():
         page.locator('dialog').evaluate('(e)=>e.remove()')
         assert not step({'draft':DRAFT,'role':'applicant','transitionRead':True}).get('error')
         print('PASS transient modal: same pinned draft read-only retry, persistent/mismatched draft blocked');checks+=1
+        # Screenshot regression: persistent green success announcement
+        # inside the main area, with a uniquely labeled X control.
+        hub='<h1>Application forms</h1><p>Category: Provincial Nominee Program (PNP)</p><p>Application status: Initiated</p><h3>Digital Forms for Provincial Nominee Program (PNP)</h3><table>'+''.join(f'<tr><td>IMM {n}</td><td>Required</td><td>{"Ready to submit" if n=="0008" else "Not started"}</td><td><button id="start{n}" type="button" onclick="window.navigated=true">{"Edit" if n=="0008" else "Start"} IMM {n}</button></td></tr>' for n in ['0008','5406','5669','5562'])+'</table><button id="finalSubmit" onclick="window.submitted=true">Submit application</button>'
+        success='<div id="notice" role="alert"><strong>Success</strong><button aria-label="Close" type="button" onclick="this.parentElement.remove()">×</button><p>The application was successfully updated.</p></div>'
+        open_fixture(BASE+'<main>'+success+hub+'</main>')
+        scan=step({'draft':DRAFT,'role':'applicant'});assert scan.get('successNotice') and scan.get('liveHub'),scan
+        assert scan['hubReady']==['IMM 0008'],scan
+        assert step({'draft':DRAFT,'role':'applicant','operation':'move','token':scan['token'],'index':1}).get('code')=='transition-wait'
+        assert page.locator('#notice').is_visible()
+        scan=step({'draft':DRAFT,'role':'applicant'})
+        got=step({'draft':DRAFT,'role':'applicant','operation':'dismissSuccess','token':scan['token']});assert got.get('dismissed'),got
+        assert not page.locator('#notice').count() and not page.evaluate('!!window.navigated || !!window.submitted')
+        scan=step({'draft':DRAFT,'role':'applicant'});assert not scan.get('successNotice') and scan['hubReady']==['IMM 0008'],scan
+        assert [a['dest'] for a in scan['actions']]==['IMM 0008','IMM 5406','IMM 5669','IMM 5562']
+        print('PASS persistent success alert: close exact toast only, verify unchanged hub and all four form links');checks+=1
+        # A warning, confirmation, altered message or foreign draft remains protected.
+        for markup in [success.replace('was successfully updated.','could not be updated.'),success+'<div role="alert">Check your answers before continuing.</div>',success+'<dialog open>Leave page? Unsaved changes.</dialog>']:
+            open_fixture(BASE+'<main>'+markup+hub+'</main>')
+            scan=step({'draft':DRAFT,'role':'applicant'});assert scan.get('error'),scan
+            assert page.locator('#notice').is_visible() and not page.evaluate('!!window.navigated || !!window.submitted')
+        open_fixture(BASE+'<main>'+success+hub+'</main>')
+        assert step({'draft':'999999','role':'applicant','transitionRead':True}).get('error')
+        assert page.locator('#notice').is_visible()
+        print('PASS unknown warning, Leave dialog and different draft never dismissed');checks+=1
         # A live masked DOB may expose the same caption twice; only identical labels are accepted.
         dob=field('fresh_dob','Date of birth (YYYY/MM/DD)',double=True).replace('type="text"','type="text" placeholder="YYYY/MM/DD" value="____/__/__"')
         open_fixture(form('Your profile','<p>Principal applicant</p>'+dob),'/en/application/profile/'+DRAFT)

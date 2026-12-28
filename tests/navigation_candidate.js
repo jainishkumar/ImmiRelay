@@ -8,9 +8,9 @@ for(const f of ['agent.js','agent-run.js','pr-setup.js'])vm.runInContext(fs.read
 const run=(code)=>vm.runInContext(code,c);
 const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});
-function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm=''}={}){
- let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0;
- const ready=new Set(),donePeople=new Map(),log=[],notes=[];
+function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm='',successToasts=false,initialReady=[]}={}){
+ let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0,toast=false;
+ const ready=new Set(initialReady),donePeople=new Map(),log=[],notes=[];
  const status=()=>!alwaysMissing&&(count>=2||delayedStatus&&count===1&&rosterReads>=4)?'complete':'incomplete';
  const depStages=['dep-person','dep-education','dep-language','dep-passport','dep-final'];
  const depNames=['personal','education','language','passport','national'];
@@ -19,7 +19,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  const describe=(req)=>{
   const p={role:'applicant',form:state==='hub'?'Application forms':form,draft:'123456',fields:[],blocked:0,rosterPage:false,depRoster:false,depEditor:false,rosterPeople:[],hubReady:[...ready],liveHub:state==='hub',personTerminal:false,personFormRef:'',sectionOwner:'',sectionPath:'',actions:[],token:'test'};
   if(state==='hub'&&hubDelay>0){hubDelay--;p.hubReady=p.hubReady.filter(x=>x!==form);}
-  if(state==='hub')p.actions=c.PRAgent.forms.map(f=>action('form',f));
+  if(state==='hub'){p.actions=c.PRAgent.forms.map(f=>action('form',f));p.successNotice=toast;}
   if(state==='main')p.actions=blockedContinue?[action('back','', '',false)]:[action('save')];
   if(state==='depRoster'){
    if(!req.operation)rosterReads++;
@@ -38,14 +38,14 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
    p.rosterPage=true;p.rosterPeople=roster();p.actions=[principal,spouse].map(role=>action('person',form,role));
    if([principal,spouse].every(x=>req.completedPeople.includes(form+'|'+x)))p.actions.push(action('finish','Application forms'));
   }
-  if(state==='person-final'){p.personTerminal=true;p.sectionOwner=person;p.personFormRef='123|'+(person===principal?'b':'c').repeat(24);p.actions=[action('save')];}
+  if(state==='person-final'){if(deferredForm===form&&person===principal)p.fields=[{key:'education.0.credential_type',person:principal}];p.personTerminal=true;p.sectionOwner=person;p.personFormRef='123|'+(person===principal?'b':'c').repeat(24);p.actions=[action('save')];}
   if(state==='travel')p.actions=[action('finish','Application forms')];
   return p;
  };
  function transition(a){
   log.push([state,a.kind,a.dest,a.owner]);
   if(state==='hub'){form=a.dest;state=form==='IMM 0008'?'main':form==='IMM 5562'?'travel':'roster';doc++;return;}
-  if(a.kind==='finish'){ready.add(form);if(delayedHub)hubDelay=5;if(form==='IMM 0008')overlay=overlayReads;state='hub';doc++;return;}
+  if(a.kind==='finish'){ready.add(form);if(delayedHub)hubDelay=5;if(form==='IMM 0008')overlay=overlayReads;if(successToasts)toast=true;state='hub';doc++;return;}
   if(state==='main'){if(a.kind==='back')throw Error('Unsafe back was called');state='depRoster';doc++;return;}
   if(state==='depRoster'){count++;state='dep-person';doc++;return;}
   if(state==='dep-person'){transient=2;return;}
@@ -60,7 +60,8 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  scripting:{executeScript:async({args})=>{const req=args[0],p=describe(req);
    if(state==='hub'&&overlay>0){overlay--;assert(!req.operation,'No write or click while the portal overlay is visible');
     return [{documentId:'d'+doc,result:{error:'The portal displays a dialog or embedded frame.',code:req.transitionRead&&req.draft==='123456'?'transition-wait':''}}];}
-   if(req.operation==='move'){const a=p.actions[req.index];assert(a);transition(a);
+   if(req.operation==='dismissSuccess'){assert.equal(state,'hub');assert(toast);assert.equal(req.draft,'123456');toast=false;log.push(['hub','dismissSuccess']);return [{documentId:'d'+doc,result:{dismissed:true}}];}
+   if(req.operation==='move'){assert(!toast,'Next form may not open behind a success toast');const a=p.actions[req.index];assert(a);transition(a);
     // One actual navigation succeeds but the old source document disappears
     // before the injected function can acknowledge the click.
     if(!loss&&state==='dep-person'){loss=true;throw Error('No document with ID');}
@@ -69,7 +70,8 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
    return [{documentId:'d'+doc,result:p}];
  }}
  };
- c.chrome=mock;c.record=record;c.notes=notes;c.IR={guide:(r,f,id)=>[{key:'surname',value:'Sample'},{key:'given',value:'Taylor'}],issues:()=>({items:deferredForm?[{form:deferredForm,message:'Missing later form answer'}]:[]})};
+ c.chrome=mock;c.record=record;c.notes=notes;c.IR={guide:(r,f,id)=>[{key:'surname',value:'Sample'},{key:'given',value:'Taylor'}],issues:()=>({items:deferredForm?[{form:deferredForm,personId:'p',sectionId:'education',section:'Education history',message:'Missing later form answer'}]:[]})};
+ c.PR_SCHEMA={adult:[{id:'education',form:'IMM 5669',fields:[],tables:[{k:'education',columns:[{k:'credential_type',t:'text',l:'Type'}]}]}],child:{fields:[],tables:[]}};
  const plan=run('newPRPlan()');plan.phase='entry';
  if(startMissing)plan.personDone.add('IMM 0008|'+spouse); // stale flag from older run
  c.testPlan=plan;c.noteFn=(m)=>notes.push(m);
@@ -100,10 +102,13 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  const persistentOverlay=formsFlow({overlayReads:100});await assert.rejects(persistentOverlay.task,/dialog or embedded frame/);
  assert.equal(persistentOverlay.log.filter(x=>x[1]==='finish').length,1);assert.equal(persistentOverlay.log.filter(x=>x[2]==='IMM 5406').length,0);
  console.log('PASS persistent dialog safely stops without dismissal or second click');
- const scoped=formsFlow({deferredForm:'IMM 5669'});await assert.rejects(scoped.task,/IMM 5669 · 1 intake findings/);
+ const scoped=formsFlow({deferredForm:'IMM 5669'});await assert.rejects(scoped.task,/IMM 5669 · Education history · 1 verified answers/);
  assert(scoped.ready.has('IMM 0008')&&scoped.ready.has('IMM 5406'));
- assert(!scoped.log.some(x=>x[0]==='hub'&&x[2]==='IMM 5669'));
- console.log('PASS unresolved Schedule A findings do not block IMM 0008 or IMM 5406');
+ assert(scoped.log.some(x=>x[0]==='hub'&&x[2]==='IMM 5669'));
+ assert(!scoped.log.some(x=>x[0]==='person-final'&&x[1]==='save'&&x[2]==='IMM 5669'));
+ console.log('PASS unresolved Schedule A findings allow opening the form, then pause at affected education section');
+ const toastFlow=formsFlow({successToasts:true});assert.match(await toastFlow.task,/All four/);assert.equal(toastFlow.log.filter(x=>x[1]==='dismissSuccess').length,4);assert.equal(toastFlow.log.filter(x=>x[1]==='finish').length,4);console.log('PASS persistent exact success notifications are dismissed once after every form');
+ const resume=formsFlow({initialReady:['IMM 0008','IMM 5406']});assert.match(await resume.task,/All four/);assert(!resume.log.some(x=>x[0]==='hub'&&['IMM 0008','IMM 5406'].includes(x[2])));console.log('PASS restart adopts two live Ready to submit forms without reopening them');
  async function growFlow(oldChanges){
   let count=1,clicks=0;
   const r=JSON.parse(JSON.stringify(record));r.adults[0].rows.education=[{institution:'Example College'},{credential:'Example program'}];

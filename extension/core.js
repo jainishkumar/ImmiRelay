@@ -101,12 +101,24 @@
   function educationAnswers(row) {
     const clean=x=>String(x??'').trim();
     const verified=x=>{const v=clean(x);return /[\p{L}]/u.test(v)&&!/^(?:unsure|unknown|present|not sure|to be confirmed)$/i.test(v)?v:'';};
-    const source=clean(row.credential).replace(/^(?:\d+(?:\.\d+)?%|First Class|Pass Class)\s*\/\s*/i,'');
+    const original=clean(row.credential);
+    const resultPrefix=/^(?:\d+(?:\.\d+)?%|First Class|Pass Class|Distinction|Second Class)\s*\/\s*/i;
+    const source=original.replace(resultPrefix,'');
+    // Legacy "score / program" values have a recorded course name, not
+    // proof of the award type. Preserve the named discipline verbatim.
+    // Do not reinterpret school levels, grade ranges, or attendance as a
+    // discipline or as a certificate award.
+    const course=source.match(/^[A-Z]{2,12}\s*\(([\p{L}][\p{L} .&-]+)\)$/u)?.[1]||source;
+    const explicitCourse=resultPrefix.test(original)&&
+      /^[\p{L}][\p{L} .&'’()-]{2,100}$/u.test(course)&&
+      !/\b(?:grade|grades|standard|standards|elementary|primary|secondary|high school|school|board|certificate|diploma|degree|bachelor|master|unknown|unsure|none|passed|class)\b/i.test(course)
+      ?course:'';
+
     const degree=source.match(/^(?:[A-Z]{2,12}\s*\()?((?:Bachelor|Master)(?:s|['’]s)?)(?: degree)? (?:of|in) ([\p{L}][\p{L} .&,-]+)\)?$/iu);
     const cert=source.match(/^(Ontario College Graduate Certificate|Ontario College Certificate|College Graduate Certificate|College Certificate|Graduate Certificate|Postgraduate Diploma|Post-graduate Diploma|Advanced Diploma|College Diploma|High School Diploma|Secondary School Certificate|Higher Secondary Certificate|No certificate issued)(?:(?:\s+(?:in|of)\s+|\s*[-–—:]\s*)(.+))?$/i);
     const degreeLevel=degree?/^bachelor/i.test(degree[1])?'Bachelor’s degree':'Master’s degree':'';
     return {credential_type:verified(row.credential_type)||degreeLevel||(cert&&!cert[2]?cert[1]:cert&&verified(cert[2])?cert[1]:''),
-      field_of_study:verified(row.field_of_study)||verified(degree?.[2])||verified(cert?.[2])};
+      field_of_study:verified(row.field_of_study)||verified(degree?.[2])||verified(cert?.[2])||explicitCourse};
   }
   function issues(c) {
     let out = [],
@@ -114,7 +126,7 @@
       done = 0;
     const validate = (p, sections) => {
       for (const sec of sections) {
-        const add = (person,section,message) => out.push({person:personName(person),section,message,form:sec.form||''});
+        const add = (person,section,message) => out.push({person:personName(person),personId:person.id,section,sectionId:sec.id,message,form:sec.form||''});
         for (const f of sec.fields) {
           if (!f.r) continue;
           if (f.k === 'dob' && p.data.dob > new Date().toISOString().slice(0, 10))

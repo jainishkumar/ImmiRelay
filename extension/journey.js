@@ -126,7 +126,7 @@ function setupJourney({source,reset,esc,dl}) {
         }
       }
     }
-    return prompts.length?'<details><summary>Answer '+prompts.length+' open prompts here</summary><p>Only use information confirmed by the applicant. Fix other findings in the original intake.</p>'+prompts.join('')+button('revise','Recheck answers','primary')+'</details>':'';
+    return prompts.length?'<details id="caseCorrections" '+(pin&&!running?'open':'')+'><summary>Answer '+prompts.length+' open prompts here</summary><p>Use the original record or confirmed supporting documents. Earlier completed forms stay saved; the agent resumes the same draft.</p>'+prompts.join('')+button('revise','Recheck answers','primary')+'</details>':'';
   }
   function ledger(){
     return forms.map(form=>{
@@ -147,33 +147,33 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.2')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.3')+' dev</small></div>';
     if(!record)body=home();
     else{
       const issues=findings(),later=laterFindings(),questions=reviewQuestions();
       const blocked=!!(issues.length||record.demo),canSetup=setupReady();
       const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+(issues.length+later.length)+' intake checks outstanding</p>'+
         (issues.length?'<details open><summary>Resolve before IMM 0008</summary>'+list(issues)+'</details>':'')+
-        (later.length?'<details open><summary>Resolve before later forms</summary><p>These findings do not prevent entry into earlier verified forms.</p>'+list(later.map(q=>q.form+' · '+findingText(q)))+'</details>':'')+
+        (later.length?'<details open><summary>Resolve before later forms</summary><p>These findings do not prevent earlier sections from running. Copilot pauses only at the affected section or before form completion.</p>'+list(later.map(q=>q.form+' · '+findingText(q)))+'</details>':'')+
         (!running&&(!setup||setup.finished)&&(issues.length||later.length)?corrections():'')+
         (!issues.length&&!later.length?'<small>Core checks passed. Confirm all answers against the source documents.</small>':'')+
         (questions.length?'<details open><summary>'+questions.length+' cross-checks for the reviewer</summary>'+list(questions)+'<small>Confirm possible discrepancies against the records. Correct the source and reopen if needed.</small></details>':'')+
         (dirty?'<details open><summary>Save edits before closing</summary>'+password('prnew','New passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase')+button('export','Save encrypted copy')+'</details>':''));
       const runInfo=card('<h3>'+(running?'Working on the active draft':plan.completed?'Review the run':pin?'Paused · '+esc(pin.role)+' draft':'Connect this case')+'</h3>'+
         '<div role="status" aria-live="polite" id="prstatus">'+esc(message||'Local review only. No portal access yet.')+'</div>'+
-        agentSummary()+(running?'':askForMatch())+
+        agentSummary()+(running?'':askForMatch())+(!running&&later.length&&pin?button('showCorrections','Review remaining answers'):'' )+
         (running?button('pause','Pause run','primary'):record.demo?'<p>Demonstration files stay offline.</p>':
           '<p>Review compares without editing. Run PR agent enters matching answers and follows supported steps. Keep the draft active. Edits can autosave immediately.</p>'+
           check('confirmCase','I have authority and checked the person, program, draft, answers and flagged discrepancies. For entry I approve the selected draft save and row-add settings below. No final submission.')+
           (!blocked?check('allowRows','Add missing numbered rows for this household.',priorRows)+
             check('verifyPages','Reopen linked forms for a read-only check after entry.',priorVerify):'')+
           ((!blocked||canSetup)?check('allowSave','Allow recognized “Save and continue” buttons.',priorSave):'')+
-          (!pin&&canSetup&&!setup?'<details><summary>Start a new applicant PNP draft</summary><p>This creates one real, unsubmitted application. Confirm you are authorized to create the draft. Use a non-personal unique title beginning PR-. If intake findings remain, this run stops after profile setup and never fills the forms until they are resolved.</p><label>Application title<input id="setupTitle" type="text" maxlength="73" autocomplete="off" placeholder="PR-Case-001"></label>'+
+          (!pin&&canSetup&&!setup?'<details><summary>Start a new applicant PNP draft</summary><p>This creates one real, unsubmitted application. Confirm you are authorized to create the draft. Use a non-personal unique title beginning PR-. IMM 0008 findings may stop entry after setup. Later findings stop at the affected section.</p><label>Application title<input id="setupTitle" type="text" maxlength="73" autocomplete="off" placeholder="PR-Case-001"></label>'+
             (people().some(p=>p.role==='Spouse / partner')?'<label>Is the spouse accompanying?<select id="setupSpouse"><option value="">Confirm from intake</option><option>Yes</option><option>No</option></select></label>':'')+
             check('confirmCreate','Create one unsubmitted Applicant Portal PNP draft for this reviewed case.')+
             button('newPR',blocked?'Start profile setup only':'Start PR application','primary',true)+'</details>':'')+
           (setup&&!setup.finished&&canSetup?'<p>Setup paused. Resume the same draft only; a creation attempt is never repeated.</p>'+button('newPR','Resume application setup','primary',true):'')+
-          '<div class="row">'+button('compare',pin&&!plan.completed?'Resume review':'Review portal','',true)+button('fill',pin&&!plan.completed?(plan.phase==='recheck'?'Resume read-back':'Resume agent'):'Run PR agent','primary',true)+'</div>'+
+          '<div class="row">'+button('compare',pin&&!plan.completed?'Resume review':'Review portal','',true)+button('fill',pin&&!plan.completed?(plan.phase==='recheck'?'Resume read-back':'Resume PR agent'):'Run PR agent','primary',true)+'</div>'+
           (blocked?'<small>Resolve the IMM 0008 intake findings before starting entry. Later-form findings do not block earlier forms.</small>':'')+
           (pin?button('detach','Disconnect draft'):'')+
           '<small>Activate the extension on the intended tab. No automatic declarations, signatures, payments or final submission.</small>')+
@@ -342,6 +342,8 @@ function setupJourney({source,reset,esc,dl}) {
         if(current!==epoch)return;
         if(c.program!=='pnp')err('This workflow covers Non-Express Entry PNP only.');
         record=c;paint();
+      }else if(action==='showCorrections'){
+        const panel=by('caseCorrections');if(panel){panel.open=true;panel.scrollIntoView({block:'start'});}else err('Review the outstanding findings in the case review.');
       }else if(action==='revise'){
         const updates=edits.map((q,i)=>({q,value:by('edit'+i).value.trim(),old:q.where[q.key]})).filter(x=>x.value);
         if(updates.some(({q,value})=>['credential_type','field_of_study'].includes(q.key)&&!/[\p{L}]/u.test(value)))err('Enter the credential or study field, not a number of years or grade.');

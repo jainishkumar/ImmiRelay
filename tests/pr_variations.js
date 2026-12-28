@@ -38,6 +38,10 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  console.log('PASS exact city/country recovery and structured education; no diploma invented from grades or program names');
  const edu=IR.educationAnswers;
  assert.equal(edu({credential:'82%/ Example Program'}).credential_type,'');
+ assert.equal(edu({credential:'82%/ Example Program'}).field_of_study,'Example Program');
+ assert.equal(edu({credential:'79%/ ABC (Applied Biology Course)'}).field_of_study,'Applied Biology Course');
+ assert.deepEqual(edu({credential:'85%/ 10th Standard (Exam Board)'}),{credential_type:'',field_of_study:''});
+ assert.deepEqual(edu({credential:'Grades 1–5'}),{credential_type:'',field_of_study:''});
  assert.equal(edu({credential:'Ontario College Graduate Certificate in Example Studies'}).credential_type,'Ontario College Graduate Certificate');
  assert.equal(edu({credential:'Ontario College Graduate Certificate in Example Studies'}).field_of_study,'Example Studies');
  assert.equal(edu({credential:'College Certificateholder'}).credential_type,'');
@@ -48,7 +52,8 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  for(const p of multi.adults)p.rows.education=[{institution:'Example school',location:'Example City, Canada',from:'2015-01',to:'2016-01',credential:'82%/ Example Program'}];
  multi.children[0].data.dob='2015-01-01';
  assert.equal(IR.issues(multi).items.filter(q=>q.message.includes('exact certificate or diploma issued is missing')).length,2);
- assert.equal(IR.issues(multi).items.filter(q=>q.message.includes('field of study is missing')).length,2);
+ assert.equal(IR.issues(multi).items.filter(q=>q.message.includes('field of study is missing')).length,0);
+ assert(IR.issues(multi).items.filter(q=>q.message.includes('exact certificate or diploma issued is missing')).every(q=>q.sectionId==='education'&&q.personId));
  console.log('PASS shared education review across household members, explicit credentials and nonnumeric answers without case-specific rules');
 
  console.log('PASS verified education levels, total-year agreement, and no guess on conflicting or ambiguous credentials');

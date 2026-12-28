@@ -46,7 +46,34 @@ function prStep(req) {
   const unlocked=e=>!e.matches(':disabled,[readonly],[aria-readonly=true]')&&!e.closest('[aria-disabled=true]');
   const controls='input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea,[contenteditable=true],[role=combobox]:not(select):not(input)';
   const head='h1,h2,h3,h4,legend,[role=heading]';
-  const blockers=()=>all('dialog[open],[aria-modal=true],[role=alertdialog],iframe');
+  // IRCC's persistent positive completion toast is not a validation error.
+  // Recognize its exact text and one explicit close control only on the
+  // application overview. Do not let this exception cover an arbitrary modal.
+  const hubPath=/^\/en\/(?:rep\/)?application\/case\/\d+$/i.test(location.pathname)&&!location.search;
+  function positiveNotice(){
+    if(!hubPath||!all(head).some(h=>/^digital forms for provincial nominee program \(pnp\)$/i.test(title(h)))||!norm(document.body.innerText).toLowerCase().includes('application status: initiated'))return null;
+    const bodyText='Success The application was successfully updated.';
+    const message='The application was successfully updated.';
+    const hits=all('p,span,div,[role=alert],[role=status]').filter(e=>title(e)===message);
+    const matches=new Map();
+    for(const hit of hits){
+      for(let box=hit.parentElement,n=0;box&&box!==document.body&&n<6;box=box.parentElement,n++){
+        const buttons=all('button',box);
+        if(buttons.length!==1||all('a[href],input,select,textarea,iframe,form',box).length)continue;
+        const close=buttons[0],label=norm(close.getAttribute('aria-label')||close.getAttribute('title')||title(close));
+        const iconOnly=close.type==='button'&&!label&&close.querySelector('svg')&&/\b(?:btn-close|toast-close-button|close-button|close)\b/i.test(close.className);
+        if(close.form||!unlocked(close)||!(/^(?:close|dismiss)(?: (?:notification|alert|message|success))?$/i.test(label)||/^[×✕✖xX]$/.test(label)||iconOnly))continue;
+        const text=title(box),bt=title(close);
+        if(![bodyText,'Success '+bt+' '+message,bodyText+' '+bt,bt+' '+bodyText].some(v=>norm(v)===text))continue;
+        matches.set(close,box);
+      }
+    }
+    return matches.size===1?{close:[...matches.keys()][0],box:[...matches.values()][0]}:null;
+  }
+  const notice=positiveNotice();
+  const inNotice=e=>notice&&notice.box.contains(e);
+  const blockers=()=>all('dialog[open],[aria-modal=true],[role=alertdialog],iframe').filter(e=>!inNotice(e));
+
   const safe=()=>!!draft&&window===top&&location.href===here&&document.visibilityState==='visible'&&
     !document.querySelector('input[type=password]')&&!blockers().length;
   // Never treat a different draft, sign-in page, or protected route as a
@@ -106,7 +133,7 @@ function prStep(req) {
   };
   const knownInstitution=e=>e.matches('input[type=text]')&&Array.from(e.labels||[]).some(l=>title(l)==='Name of institution')&&e.value.length>24&&lengthLimit(e)===24;
   const validation=()=>all('[aria-invalid=true],[role=alert],.invalid-feedback,.error-message',area)
-    .some(e=>(e.getAttribute('aria-invalid')==='true'||!!title(e))&&!knownInstitution(e)&&
+    .some(e=>!inNotice(e)&&(e.getAttribute('aria-invalid')==='true'||!!title(e))&&!knownInstitution(e)&&
       !(lengthText(title(e))?.[1]==='24'&&all('input[type=text]',area).some(i=>knownInstitution(i)&&i.parentElement?.parentElement?.contains(e))));
   if(validation())return fail('The portal displays a warning. Check it before continuing.');
   const ids=s=>(s.match(/\bIMM\s*[- ]?\d{4}\b/ig)||[]).map(t=>'IMM '+t.slice(-4));
@@ -706,11 +733,23 @@ function prStep(req) {
   }
   const contactEmailMatch=appContact&&req.contactEmail?all('header, [role=banner]').flatMap(h=>h.innerText.match(/Signed in as\s+[^\s]+/ig)||[]).some(x=>x.replace(/^Signed in as\s+/i,'').trim().toLowerCase()===req.contactEmail.trim().toLowerCase()):null;
   const accountEmailVisible=appContact&&all('header, [role=banner]').some(h=>/Signed in as\s+[^\s@]+@[^\s]+/i.test(h.innerText));
-  const description={role,form,draft,fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,depSection,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,successNotice:!!(liveHub&&notice),fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,depSection,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
   const valid=()=>safe()&&roleOf()===role&&!critical()&&!validation()&&same(elements,layout())&&same(attrs,fingerprint(elements));
+  if(req.operation==='dismissSuccess'){
+    // A click on a toast is permitted only after a fresh inspection of the
+    // exact authorized hub with the same pinned role/draft and no warning.
+    if(!liveHub||!notice||req.draft!==draft||req.role!==role||!req.token||
+       !previous||previous.token!==req.token||previous.here!==here||
+       previous.structure!==structure||previous.until<performance.now()||
+       !same(previous.elements,elements)||!same(previous.attrs,attrs)||!same(previous.values,values())||!valid()||
+       !visible(notice.close)||!unlocked(notice.close))return fail('Success notification changed. Re-read the same overview; nothing was clicked.');
+    notice.close.click();
+    return {dismissed:true};
+  }
+  if(liveHub&&notice&&req.operation)return {error:'The successful update notification needs a fresh read.',code:'transition-wait',beforeAction:true};
   if(!req.token){
     const token=crypto.randomUUID();
     globalThis.__relayStep={token,here,structure,elements,attrs,values:values(),until:performance.now()+15000};

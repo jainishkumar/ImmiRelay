@@ -228,10 +228,24 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return adapted||raw;
   };
   const checking=()=>review||plan.phase==='recheck';
-  function verifyFormReady(form){
-    if(checking()||!A.forms.slice(1).includes(form)||typeof IR.issues!=='function')return;
-    const unresolved=IR.issues(record).items.filter(q=>q.form===form);
-    if(unresolved.length)stop(form+' · '+unresolved.length+' intake findings need reviewed answers. Resolve them together in the case review, then resume this draft. Earlier verified forms are preserved.');
+  function verifyReviewFindings(page,finish=false){
+    if(checking()||!A.forms.slice(1).includes(page.form)||typeof IR.issues!=='function')return;
+    const unresolved=IR.issues(record).items.filter(q=>q.form===page.form);
+    // Do not block an entire form because another person or a later section
+    // has a missing answer. Stop at the actual section before writing.
+    const scope=new Set();
+    const sections=[...PR_SCHEMA.adult,PR_SCHEMA.child];
+    for(const f of page.fields||[]){
+      const member=roster.find(p=>p.role===f.person),key=f.key.split('.')[0];
+      for(const sec of sections.filter(s=>s.form===page.form))
+        if(sec.fields.some(x=>x.k===key)||sec.tables.some(t=>t.k===key))
+          scope.add((member?.id||'')+'|'+sec.id);
+    }
+    const relevant=finish?unresolved:unresolved.filter(q=>scope.has(q.personId+'|'+q.sectionId));
+    if(relevant.length){
+      const where=finish?'Form completion':relevant[0].section;
+      stop(page.form+' · '+where+' · '+relevant.length+' verified answers or intake corrections still needed. Review the listed items together, then resume this draft. Earlier sections are preserved.');
+    }
   }
   let tabId=pin?.id,settling=false;
   async function active(){
@@ -255,13 +269,30 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return {...r,doc:frame.documentId,url:t.url};
   }
   async function observe(doc){
-    let page,recoveredLoad=false;
+    let page,recoveredLoad=false,dismissed=false;
     const transition=!!pin&&(settling||!!plan.pendingTransition);
     const attempts=transition?40:20;
     for(let attempt=0;attempt<attempts;attempt++){
-      try{page=await send({},doc);if(recoveredLoad&&!plan.healed.has('load|'+page.url)){plan.healed.add('load|'+page.url);note('Self-healing · confirmed the loaded portal screen.');}break;}
+      try{
+        page=await send({},doc);
+        if(!pin){pin={id:tabId,role:page.role,draft:page.draft};bind(pin);}
+        if(page.successNotice){
+          if(!dismissed){
+            const close=await send({operation:'dismissSuccess',token:page.token},page.doc);
+            if(!close.dismissed)stop('The success notification was not closed. Check the current overview.');
+            dismissed=true;
+          }
+          if(attempt===attempts-1)stop('The success notification is still visible after one close attempt. Verify the current overview.');
+          await delay(350);continue;
+        }
+        if(dismissed){
+          plan.healed.add('success|'+page.url+'|'+plan.done.size+'|'+plan.screenCount);
+          note('Self-healing · closed the verified success notification; continuing on the same draft.');
+        }
+        if(recoveredLoad&&!plan.healed.has('load|'+page.url)){plan.healed.add('load|'+page.url);note('Self-healing · confirmed the loaded portal screen.');}break;
+      }
       catch(e){
-        if(!(/still loading|wait for the authorized form table/i.test(e.message)||!doc&&/frame.*(?:removed|detached)|no document|document changed/i.test(e.message)||transition&&e.code==='transition-wait')||attempt===attempts-1)throw e;
+        if(!(/still loading|wait for the authorized form table|Success notification changed/i.test(e.message)||!doc&&/frame.*(?:removed|detached)|no document|document changed/i.test(e.message)||transition&&e.code==='transition-wait')||attempt===attempts-1)throw e;
         recoveredLoad=true;
         await delay(500);
       }
@@ -375,7 +406,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
     expected='';
     const hub=page.form==='Application forms';
-    if(!hub)verifyFormReady(page.form);
+    if(!hub&&!page.rosterPage)verifyReviewFindings(page);
     // A transition is evidence, never a click alone. Keep the pending
     // transition through Pause/Resume, but do not repeat an uncertain click.
     const transition=plan.pendingTransition;
@@ -521,6 +552,13 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       }
     }else{
       plan.goal=null;
+      if(!checking()&&fresh.liveHub){
+        for(const f of A.forms){
+          const k=A.task({dest:f});
+          if(fresh.hubReady.includes(f))plan.done.add(k);
+          else plan.done.delete(k);
+        }
+      }
       const links=()=>fresh.actions.filter(a=>plan.phase!=='recheck'||!a.button);
       action=A.next(links(),plan.done,roster);
       if(!action&&!review&&revisit&&plan.phase==='entry'&&plan.required.size&&links().some(a=>!a.button)){
@@ -535,9 +573,9 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         plan.completed=true;
         return 'All four recognized digital forms completed and returned to the application overview.'+audit+' Review the draft. Nothing was submitted.';
       }
-      verifyFormReady(action.dest);
       plan.goal=action;
     }
+    if(!hub&&action.kind==='finish')verifyReviewFindings(page,true);
     if(checking()&&action.button)stop('Review stops before buttons. Open the next page manually and resume.');
     if(['save','finish'].includes(action.kind)&&!save)stop('Save requires your approval. Review the page and save it yourself or grant permission on resume.');
     if(!job)note('Opening '+(action.dest||({back:'application forms',save:'the next saved section',next:'the next section',link:'the next page'})[action.kind])+(action.owner?' · '+action.owner:'')+'…');

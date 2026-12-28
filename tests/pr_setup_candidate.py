@@ -67,6 +67,7 @@ def run():
   # No protected button exposed by the form adapter on the live-shaped hub.
   for filename in ['agent.js','pr-rules.js','portal-step.js']:page.add_script_tag(content=(ROOT/'extension'/filename).read_text())
   s=page.evaluate('()=>prStep({rules:PR_ROW_RULES,limits:PRAgent.limits,vocabulary:PRAgent.vocabulary})')
+  if s.get('error'): print('Synthetic hub diagnostic',page.url,page.locator('main').inner_text(),flush=True)
   assert s.get('form')=='Application forms' and sorted(a['dest'] for a in s['actions'])==['IMM 0008','IMM 5406','IMM 5562','IMM 5669'],s
   print('PASS four digital forms independently detected; no upload, payment, declaration or submit actions')
   # Existing title prevents another creation.

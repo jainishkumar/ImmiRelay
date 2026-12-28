@@ -120,6 +120,40 @@ def run():
         for suffix in ['&submit=true','&pageId=page3','&documentId=123','&formId=123']:
             open_fixture(travel,path+suffix);assert step().get('error'),suffix
         print('PASS verified travel route, exact save control, rejected unexpected query and submission');checks+=1
+        # Actual IMM 0008 page2: application-level fields without a role
+        # fieldset, no-type Save button, dependent city menu, province code.
+        details=form('Generic application form for Canada (IMM 0008)',
+            '<h2>Application details</h2>'+
+            '<label for="corr5">Correspondence</label><select id="corr5"><option value="">Select</option><option>English</option></select>'+
+            '<label for="lang5">Interview</label><select id="lang5"><option value="">Select</option><option>English</option></select>'+
+            '<label for="int5">Interpreter requested</label><select id="int5"><option value="">Select</option><option>Yes</option><option>No</option></select>'+
+            '<label for="prov5">Province/Territory</label><select id="prov5"><option value="">Select</option><option>ON</option></select>'+
+            '<label for="city5">City/Town</label><select id="city5" disabled></select>'+
+            '<button>Save and continue</button><button>Submit application</button>'+
+            '<script>document.getElementById("prov5").addEventListener("change",()=>{const c=document.getElementById("city5");c.disabled=false;c.add(new Option("Select",""));c.add(new Option("Hamilton","Hamilton"));});</script>')
+        open_fixture(details,'/en/application/case/'+DRAFT+'/imm0008/page2')
+        a={'Principal applicant|correspondence_lang':'English','Principal applicant|interview_lang':'English',
+           'Principal applicant|interpreter_requested':'No','Principal applicant|intended_province':'Ontario','Principal applicant|intended_city':'Hamilton'}
+        scan=step();assert scan['blocked']==0 and scan['regionWaiting'] and scan['waitTrigger']=='intended_province',scan
+        res=step(packet(scan,a));assert res['changed']==1 and res['rescan'] and page.locator('#prov5').input_value()=='ON',res
+        scan=step();assert not scan['regionWaiting'] and len(scan['fields'])==5,scan
+        res=step(packet(scan,a));assert res['changed']==4,res
+        proof=step(packet(step(),a,'compare'));assert proof['matched']==5,proof
+        scan=step();assert len(scan['actions'])==1 and scan['actions'][0]['kind']=='save',scan
+        print('PASS observed IMM 0008 application details, province alias, dynamic city, five verified answers, exact save only');checks+=1
+        # Actual person roster uses default-type Edit buttons containing the
+        # person's full name. Select by exact reviewed name AND birth date.
+        household=[{'role':'Principal applicant','given':'Jordan','surname':'Example','dob':'1990-01-02'},
+                   {'role':'Spouse / partner','given':'Taylor','surname':'Sample','dob':'1991-03-04'}]
+        table='<h2>Before you get started</h2><table><thead><tr><th>Full name</th><th>Date of birth</th><th>Actions</th></tr></thead><tbody><tr><td>Taylor Sample</td><td>1991/03/04</td><td><button>Edit<br>Taylor Sample</button></td></tr><tr><td>Jordan Example</td><td>1990/01/02</td><td><button>Edit<br>Jordan Example</button></td></tr></tbody></table><button>Complete and return to application</button>'
+        for fid,title in [('5406','Additional family information'),('5669','Schedule A (Background/Declaration)')]:
+            open_fixture(form(title,table),'/en/application/case/'+DRAFT+'/imm'+fid)
+            scan=step({'roster':household});assert scan['rosterPage'] and len(scan['actions'])==2,scan
+            assert [a['owner'] for a in scan['actions']]==['Spouse / partner','Principal applicant'],scan
+            assert all(a['kind']=='person' for a in scan['actions']),scan
+            wrong=[dict(household[0],dob='1990-01-03'),household[1]]
+            assert step({'roster':wrong}).get('error')
+        print('PASS both live person rosters matched exact names and birth dates despite reordered rows; no completion action');checks+=1
         assert not unexpected,unexpected
         ctx.close();browser.close()
         print('PASS',checks,'offline fixture scenarios; no external requests, no real applicant data.')

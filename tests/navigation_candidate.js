@@ -81,12 +81,16 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false}
  const b=formsFlow({alwaysMissing:true});await assert.rejects(b.task,/still shows Missing Information/);assert.equal(b.log.filter(x=>x[0]==='depRoster'&&x[1]==='person').length,2);assert.equal(b.plan.completed,false);
  console.log('PASS persistent missing dependant stops after one repair without marking person complete');
  const d=formsFlow({blockedContinue:true});await assert.rejects(d.task,/has not enabled a verified Save\/Continue/);assert.equal(d.log.filter(x=>x[1]==='back').length,0);console.log('PASS disabled Continue does not choose Back or discard input');
- let setupState='dashboard',creates=0;
+ let setupState='dashboard',creates=0,profileObservations=0,staleProfile=0;
  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+({dashboard:'/en/application/dashboard',start:'/en/application/start',profile:'/en/application/profile/123456',hub:base}[setupState])}]},scripting:{executeScript:async({args})=>{
   const req=args[0],actions={dashboard:'open creation',start:'create PNP draft',profile:'save profile'};
   if(setupState==='hub')return [{documentId:'hub',result:{done:true}}];
   const what=actions[setupState];
-  if(!req.token)return [{documentId:setupState,result:{action:what,token:'fixture'}}];
+  if(!req.token){
+   if(setupState==='profile'&&profileObservations++<3)return [{documentId:setupState,result:{error:'Profile/setup control: Preferred language of correspondence — not yet found. No ambiguous field was changed.',retryable:true}}];
+   return [{documentId:setupState,result:{action:what,token:'fixture'}}];
+  }
+  if(setupState==='profile'&&staleProfile++===0)return [{documentId:setupState,result:{error:'The portal changed since inspection. No action was taken.',retryable:true}}];
   if(setupState==='dashboard'){setupState='start';return [{documentId:'dashboard',result:{acted:what}}];}
   if(setupState==='start'){creates++;setupState='profile';throw Error('Frame was removed');}
   setupState='hub';return [{documentId:'profile',result:{acted:what}}];
@@ -94,6 +98,6 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false}
  c.setup={title:'PR-Synthetic-001',tab:null,draft:'',createClicked:false,finished:false};
  c.bound=null;
  const pin=await run("drivePRSetup({record,title:setup.title,spouseAccompanying:'Yes',pin:null,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup})");
- assert.equal(creates,1);assert.equal(pin.draft,'123456');assert.equal(c.setup.draft,'123456');
- console.log('PASS creation navigation response lost: one creation, recovered new profile and verified hub');
+ assert.equal(creates,1);assert.equal(pin.draft,'123456');assert.equal(c.setup.draft,'123456');assert.equal(profileObservations,5);assert.equal(staleProfile,2);
+ console.log('PASS creation response lost, delayed language caption and stale inspection: one creation, recovered profile and verified hub');
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

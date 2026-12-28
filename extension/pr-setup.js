@@ -33,8 +33,13 @@ function prSetupStep(req){
       !Array.isArray(roster)||!roster.length||!req.confirmed||!/^PR-[A-Za-z0-9 -]{3,70}$/.test(title||''))
     return fail('Open the authorized English applicant portal and confirm a unique non-personal PR- title.');
   const mains=all('main,[role=main]');
-  if(mains.length!==1||!all('a').some(a=>norm(text(a))==='my applications')||location.pathname.startsWith('/en/rep/')||document.querySelector('input[type=password]'))
+  if(location.pathname.startsWith('/en/rep/')||document.querySelector('input[type=password]'))
     return fail('Applicant portal only. Open your own authorized applicant session.');
+  if(mains.length!==1||!all('a').some(a=>norm(text(a))==='my applications')){
+    if(/^\/en\/application\/(?:start|dashboard|(?:profile|case)\/\d+)$/.test(location.pathname))
+      return fail('The applicant portal header is still loading. Wait for the current screen.');
+    return fail('Applicant portal only. Open your own authorized applicant session.');
+  }
   const main=mains[0], heading=norm(text(all('h1',main)[0])), path=location.pathname;
   const rosterKeys=new Set(roster.map(p=>clean(p.given+' '+p.surname).toLowerCase()+'|'+p.dob));
   if(rosterKeys.size!==roster.length||roster[0].role!=='Principal applicant'||
@@ -152,8 +157,13 @@ function prSetupStep(req){
       }
     }else if(/^\/en\/application\/case\/\d+$/.test(path)){
       stage='forms';draft=path.split('/').at(-1);
-      if(req.draft!==draft||!text(main).includes('Digital Forms for Provincial Nominee Program (PNP)')||!text(main).includes(title)||!text(main).includes('Initiated'))
-        stop('The resulting case, title, category or status could not be verified. No form entry.');
+      if(req.draft!==draft)stop('The resulting case differs from the authorized draft. No form entry.');
+      // During navigation the verified case URL may precede its data table.
+      // The driver may re-observe this read-only state; never repeat creation.
+      if(!text(main).includes('Digital Forms for Provincial Nominee Program (PNP)'))
+        stop('The application forms are still loading. Wait for the authorized case.');
+      if(!text(main).includes(title)||!text(main).includes('Initiated'))
+        stop('The resulting case title or status could not be verified. No form entry.');
       return {stage,draft,done:true};
     }else stop('This screen is outside the authorized applicant setup workflow.');
     if(!action)stop('No unique safe next action.');

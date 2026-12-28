@@ -13,10 +13,10 @@ function setupJourney({source,reset,esc,dl}) {
   const password=(id,title)=>'<label>'+title+'<input type="password" id="'+id+'" maxlength="256" autocomplete="off"></label>';
   const list=a=>'<ul>'+a.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>';
   const err=s=>{throw new Error(s);};
-  let record,edits=[],pin,epoch=0,running=false,busy=false,dirty=false,mode='',log=[],report=new Map(),seen=new Set(),message='',touched=0;
+  let record,edits=[],pin,setup,epoch=0,running=false,busy=false,dirty=false,mode='',log=[],report=new Map(),seen=new Set(),message='',touched=0;
   function wipe(){
     resetPlan();
-    ++epoch;running=busy=dirty=false;record=pin=null;mode=message='';log=[];edits=[];report.clear();seen.clear();touched=0;
+    ++epoch;running=busy=dirty=false;record=pin=setup=null;mode=message='';log=[];edits=[];report.clear();seen.clear();touched=0;
     root.replaceChildren();root.hidden=true;start.hidden=false;launch.hidden=app.hidden=false;
   }
   function people(){return [...record.adults,...record.children];}
@@ -29,8 +29,8 @@ function setupJourney({source,reset,esc,dl}) {
     return '<div class="row">'+button('rep','Representative portal')+button('own','Applicant portal')+'</div>';
   }
   function home(){
-    return card('<h3>1 &nbsp; Open your portal</h3><p>Open a separate Chrome window for your own role. Sign in, open the intended English Non-Express Entry PNP draft and click the Copilot icon there. You can skip this if the draft is already open.</p>'+navigation()+
-      '<small>The new window shares your Chrome profile. It does not transfer the case. Sign-in, creation and client invitations stay with you.</small>')+
+    return card('<h3>1 &nbsp; Open your portal</h3><p>Open a separate Chrome window for your own role. Sign in and click the Copilot icon on the applicant dashboard to start a new English PNP draft, or on an existing draft to resume. You can skip this if the draft is already open.</p>'+navigation()+
+      '<small>The new window shares your Chrome profile. It does not transfer the case. Sign-in and representative client invitations stay with you. Applicant draft creation requires a separate confirmation.</small>')+
       card('<h3>2 &nbsp; Open the case once</h3><p>Choose an encrypted case or reviewed answers file without attachments. Review on this device before connecting to the portal.</p>'+
         '<label>ImmiRelay file<input id="prfile" type="file" accept=".immirelay"></label>'+password('prpass','Case passphrase')+
         button('open','Open and review','primary')+'<small>Have a client return? Decrypt it in ImmiRelay.html first. For a case with attachments, export answers only.</small>')+
@@ -143,6 +143,11 @@ function setupJourney({source,reset,esc,dl}) {
           (!blocked?check('allowRows','Add missing numbered rows for this household.',priorRows)+
             check('verifyPages','Reopen linked forms for a read-only check after entry.',priorVerify)+
             check('allowSave','Allow recognized “Save and continue” buttons.',priorSave):'')+
+          (!pin&&!blocked&&!setup?'<details><summary>Start a new applicant PNP draft</summary><p>This creates a real, unsubmitted application. Confirm you are authorized to file this case. Use a non-personal unique title beginning PR-.</p><label>Application title<input id="setupTitle" type="text" maxlength="73" autocomplete="off" placeholder="PR-Case-001"></label>'+
+            (people().some(p=>p.role==='Spouse / partner')?'<label>Is the spouse accompanying?<select id="setupSpouse"><option value="">Confirm from intake</option><option>Yes</option><option>No</option></select></label>':'')+
+            check('confirmCreate','Create one unsubmitted Applicant Portal PNP draft for this reviewed case.')+
+            button('newPR','Start PR application','primary',true)+'</details>':'')+
+          (setup&&!setup.finished&&!blocked?'<p>Setup paused. Resume the same draft only; a creation attempt is never repeated.</p>'+button('newPR','Resume application setup','primary',true):'')+
           '<div class="row">'+button('compare',pin&&!plan.completed?'Resume review':'Review portal','',true)+button('fill',pin&&!plan.completed?(plan.phase==='recheck'?'Resume read-back':'Resume agent'):'Run PR agent','primary',true)+'</div>'+
           (blocked?'<small>Resolve local findings before enabling entry.</small>':'')+
           (pin?button('detach','Disconnect draft'):'')+
@@ -160,10 +165,19 @@ function setupJourney({source,reset,esc,dl}) {
     if(by('prAsk'))by('prAsk').onkeydown=event=>{
       if(event.key==='Enter'){event.preventDefault();root.querySelector('[data-run=ask]').click();}
     };
+    function updateStart(){
+      const next=root.querySelector('[data-run=newPR]');
+      if(!next)return;
+      next.disabled=!by('confirmCase')?.checked||!by('allowSave')?.checked||!!findings().length||
+        (!setup&&(!by('confirmCreate')?.checked||!/^PR-[A-Za-z0-9 -]{3,70}$/.test(by('setupTitle')?.value.trim()||'')||
+          (by('setupSpouse')&&!['Yes','No'].includes(by('setupSpouse').value))));
+    }
     if(by('confirmCase'))by('confirmCase').onchange=e=>{
       root.querySelector('[data-run=compare]').disabled=!e.target.checked;
       root.querySelector('[data-run=fill]').disabled=!e.target.checked||!!findings().length;
+      updateStart();
     };
+    for(const id of ['confirmCreate','setupTitle','setupSpouse','allowSave'])if(by(id)){by(id).oninput=updateStart;by(id).onchange=updateStart;}
   }
   function note(s){
     message=s;log.push(s);
@@ -233,13 +247,19 @@ function setupJourney({source,reset,esc,dl}) {
   function resetPlan(){
     model.reset();plan=newPRPlan();priorSave=false;priorRows=priorVerify=true;reply='';
   }
-  async function run(readOnly){
+  async function run(readOnly,starting=false){
     if(!record||record.demo||!by('confirmCase')?.checked||(!readOnly&&findings().length))return;
     const serial=++epoch,deadline=Date.now()+8*60*1000;
     const target=readOnly?'review':'entry';
     if(mode!==target||plan.completed){
       plan=newPRPlan();report.clear();seen.clear();log=[];touched=0;
     }
+    if(starting&&!setup){
+      const title=by('setupTitle')?.value.trim(),spouseAccompanying=by('setupSpouse')?.value||'';
+      if(!by('confirmCreate')?.checked||!/^PR-[A-Za-z0-9 -]{3,70}$/.test(title||'')||!by('allowSave')?.checked)return;
+      setup={title,spouseAccompanying,tab:null,draft:'',createClicked:false,finished:false};
+    }
+    if(!starting&&setup&&!setup.finished){message='Resume the application setup first, or disconnect after checking the existing draft.';paint();return;}
     plan.question=null;
     mode=target;plan.phase||=target;reply='';
     priorSave=!!by('allowSave')?.checked&&!readOnly;
@@ -250,6 +270,10 @@ function setupJourney({source,reset,esc,dl}) {
       if(serial!==epoch||!running||Date.now()>deadline)err('Time limit reached. Check the draft and resume.');
     }
     try{
+      if(starting&&!setup.finished){
+        pin=await drivePRSetup({record,title:setup.title,spouseAccompanying:setup.spouseAccompanying,pin,bind:v=>{pin=v;},live,note,save:priorSave,setup});
+        setup.finished=true;note('Applicant profile verified; four-form navigation is starting.');
+      }
       const result=await drivePR({record,plan,pin,bind:v=>{pin=v;},model,review:readOnly,save:priorSave,addRows:priorRows,revisit:priorVerify,
         live,note,report,seen});
       live();pause(result);
@@ -296,7 +320,7 @@ function setupJourney({source,reset,esc,dl}) {
         dl(new Blob([data],{type:'application/octet-stream'}),'Reviewed-'+crypto.randomUUID().slice(0,8)+'.immirelay');
         dirty=false;paint();
       }else if(action==='detach'){
-        resetPlan();pin=null;mode='';report.clear();seen.clear();log=[];message='';touched=0;paint();
+        resetPlan();pin=setup=null;mode='';report.clear();seen.clear();log=[];message='';touched=0;paint();
       }else if(action==='enable'){
         busy=true;
         const status=by('modelStatus');status.textContent='Checking Chrome…';
@@ -326,7 +350,8 @@ function setupJourney({source,reset,esc,dl}) {
             needsReview:states.filter(s=>!okay(s)).length,uncheckedIntake:available.filter(k=>!okay(report.get(k))).length};
         }),scope:'Visible fields only. Save status, completeness and eligibility unverified.'};
         dl(new Blob([JSON.stringify(summary,null,2)],{type:'application/json'}),'PR-review.json');
-      }else if(action==='fill'||action==='compare')await run(action==='compare');
+      }else if(action==='newPR')await run(false,true);
+      else if(action==='fill'||action==='compare')await run(action==='compare');
     }catch(e){if(epoch===current&&by('prerror'))by('prerror').textContent=e.message;}
     finally{if(epoch===current)busy=false;}
   });

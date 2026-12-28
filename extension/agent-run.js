@@ -2,7 +2,7 @@
 'use strict';
 function newPRPlan(){
   return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),
-    goal:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
+    goal:null,personDone:new Set(),phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
 async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,live,note,report,seen}){
   const A=PRAgent,roster=[...record.adults,...record.children];
@@ -34,7 +34,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||''};
+    const req={...arg,rules:PR_ROW_RULES,limits:A.limits,vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||''}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
@@ -43,7 +43,14 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return {...r,doc:frame.documentId,url:t.url};
   }
   async function observe(doc){
-    const page=await send({},doc);
+    let page;
+    for(let attempt=0;attempt<20;attempt++){
+      try{page=await send({},doc);break;}
+      catch(e){
+        if(!/still loading|wait for the authorized form table/i.test(e.message)||attempt===19)throw e;
+        await delay(500);
+      }
+    }
     if(!pin){pin={id:tabId,role:page.role,draft:page.draft};bind(pin);}
     if(page.blocked)stop(page.form+' has '+page.blocked+' unrecognized or locked controls. Review this section manually. No uncertain control will be filled.');
     if(plan.goal?.owner&&page.form!=='Application forms'&&page.fields.some(f=>f.person!==plan.goal.owner))
@@ -118,7 +125,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const visited=new Set();
   const signature=p=>JSON.stringify([p.form,p.fields]);
   const routeKey=p=>p.url+'|'+signature(p);
-  let expected='',growth=null,returnFrom=null;
+  let expected='',growth=null,returnFrom=null,personReturn=null;
   for(let step=0;step<100;step++){
     const page=await observe();
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
@@ -127,7 +134,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     // Save and continue or Next may open another section or go back to the
     // overview. Only mark the task after the overview has actually appeared.
     if(hub&&returnFrom)plan.done.add(A.task(returnFrom));
-    returnFrom=null;
+    if(page.rosterPage&&personReturn?.dest===page.form)plan.personDone.add(A.task(personReturn));
+    returnFrom=null;personReturn=null;
     if(growth){
       A.verifyGrowth(growth.before,page,growth.job);
       const before=await send({...packet(page),operation:'compare'},page.doc);
@@ -136,22 +144,31 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       plan.rows++;growth=null;continue;
     }
     const mark=routeKey(page);
-    if(!hub&&visited.has(mark))stop('Already checked this screen. Review it before continuing.');
+    if(!hub&&!page.rosterPage&&visited.has(mark))stop('Already checked this screen. Review it before continuing.');
     visited.add(mark);
     let fresh=page,job=null,action;
-    if(!hub){
+    if(page.rosterPage){
+      const candidates=page.actions.filter(a=>a.kind==='person'&&!plan.personDone.has(A.task(a)));
+      if(!candidates.length)stop('The household roster has no unchecked person entries. Review the form completion yourself before returning to the application.');
+      action=candidates[0];plan.goal=action;
+    }else if(!hub){
       const input=packet(page);
       const result=await send({...input,operation:checking()?'compare':'fill'},page.doc);
       saveResult(page,result,!checking());
       if(result.rescan){
-        await delay(450);
-        const after=await observe(page.doc);
-        const country=after.fields.findIndex(f=>f.key==='mail_country');
-        if(after.url!==page.url||after.form!==page.form||country<0||after.regionWaiting||!after.fields.some(f=>f.key==='mail_region'))
-          stop('The province list changed. Review the mailing address.');
+        let after;
+        for(let n=0;n<20;n++){
+          await delay(500);
+          after=await observe(page.doc);
+          if(after.url!==page.url||after.form!==page.form)stop('The page changed while waiting for its dependent menu.');
+          if(!after.regionWaiting&&after.fields.some(f=>f.key===page.waitDependent))break;
+        }
+        const trigger=after.fields.findIndex(f=>f.key===page.waitTrigger);
+        if(after.url!==page.url||after.form!==page.form||trigger<0||after.regionWaiting||!after.fields.some(f=>f.key===page.waitDependent))
+          stop('The dependent choices have not loaded. Review the current section and resume.');
         const check=await send({...packet(after),operation:'compare'},after.doc);
-        if(!check.verified.includes(country))stop('Country selection was not confirmed. Check the address.');
-        note('Mailing country checked. Reading the new province menu…');
+        if(!check.verified.includes(trigger))stop('The parent choice was not confirmed. Check the section.');
+        note('Parent choice checked. Reading the new dependent menu…');
         continue;
       }
       await delay(350);
@@ -191,8 +208,9 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(!action){
         const left=A.forms.filter(f=>!seen.has(f));
         const audit=plan.phase==='recheck'?' Rechecked '+plan.rechecked.size+' of '+plan.required.size+' previously matched fields.':'';
+        if(left.length)stop('The form navigation is incomplete. Not visited: '+left.join(', ')+'. No form has been marked complete by Copilot. Check available Start/Edit buttons before resuming.');
         plan.completed=true;
-        return 'Reached the end of the recognized form links.'+audit+(left.length?' Not visited · '+left.join(', ')+'.':'')+' Check all remaining answers below.';
+        return 'Reached the end of the recognized form links.'+audit+' Check all remaining answers below.';
       }
       plan.goal=action;
     }
@@ -205,13 +223,14 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     expected=action.dest||(action.kind==='back'?'Application forms':'');
     if(!move.moved)stop('The page changed. Check before continuing.');
     if(!hub&&!job)returnFrom=plan.goal||{dest:page.form};
+    if(!hub&&!page.rosterPage&&action.kind==='save'&&plan.goal?.kind==='person')personReturn=plan.goal;
     let advanced=false;
-    for(let n=0;n<26;n++){
+    for(let n=0;n<52;n++){
       await delay(240);
       const t=await active();
       if(t.status==='loading')continue;
       if(t.url!==fresh.url){advanced=true;break;}
-      if([1,5,12,25].includes(n)){
+      if([1,5,12,25,40,51].includes(n)){
         const next=await observe();
         if(next.doc!==fresh.doc||signature(next)!==signature(fresh)){advanced=true;break;}
       }

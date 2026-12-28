@@ -62,6 +62,12 @@ with ZipFile(io.BytesIO(kit)) as z:
         if n in ['ImmiRelay.html','Household-tests.html']:
             data=public_view(p.stem,data)
         assert data==p.read_bytes(),n
+    from base64 import b64encode
+    expected_icon=b64encode((root/'brand/ImmiRelay-Icon.svg').read_bytes())
+    for screen in ['ImmiRelay.html','Household-tests.html','START-HERE.html',f'intake-v{intake}.html']:
+        assert expected_icon in z.read(screen).split(b'</head>',1)[0],screen
+    assert (doc/'favicon-08.svg').read_bytes()==(root/'brand/ImmiRelay-Icon.svg').read_bytes()
+    for key in META: assert 'href="favicon-08.svg"' in (doc/(key+'.html')).read_text()
     intake_html=z.read('ImmiRelay.html')
     for n in approved_ext:assert z.read(n)==(root/'extension'/Path(n).name).read_bytes(),n
     manifest=json.loads(z.read('Portal-Copilot/manifest.json'))
@@ -73,7 +79,7 @@ with ZipFile(io.BytesIO(kit)) as z:
     assert ver in z.read('START-HERE.html').decode() and pdfname in z.read('START-HERE.html').decode()
     assert release['extension_sha256'] in z.read('TEST-RESULTS.txt').decode()
     for ref in re.findall(r'href="([^"]+)"',z.read('START-HERE.html').decode()):
-        if not ref.startswith(('https://','#')): assert ref in paths,ref
+        if not ref.startswith(('https://','#','data:image/svg+xml;base64,')): assert ref in paths,ref
 with ZipFile(doc/'ImmiRelay.zip') as z:
     assert set(z.namelist())=={'ImmiRelay.html','START-HERE.txt'}
     assert z.read('ImmiRelay.html')==intake_html

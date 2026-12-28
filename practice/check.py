@@ -54,7 +54,7 @@ def run():
     p.click('#pause');capture('entry');p.click('#pause')
    rep=last();capture('results');fit()
    assert rep['entered']==180 and rep['rowsAdded']>=6 and rep['manual']>0
-   p.locator('[data-form="2"]').click();p.select_option('#filter','exceptions')
+   p.locator('[data-form="2"]').click();p.select_option('#resultsFilter','exceptions')
    assert p.locator('#details').get_by_text('Background review',exact=True).count()>0
    p.click('#hide')
    assert 'Jordan' not in p.locator('#details').inner_text()

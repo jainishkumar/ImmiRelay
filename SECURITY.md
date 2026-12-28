@@ -1,4 +1,4 @@
-# ImmiRelay 0.8.1 and Portal Copilot 0.11.0 · internal security and privacy review
+# ImmiRelay 0.8.2 and Portal Copilot 0.11.1 · internal security and privacy review
 
 This release is an internally tested preview. Live government compatibility, saved results and independent security and privacy assessment remain outstanding. Use fictional information for evaluation.
 
@@ -21,7 +21,11 @@ The built-in example classifier ranks normalized words from a limited vocabulary
 
 The optional row action requires a named button, explicit owner and contiguous numbered rows. Limits apply to automatic additions. The second pass follows supported same-draft links only. It cannot verify uploads, server persistence, signatures, manual fields or legal sufficiency. Local reports contain counts and fixed categories. No additional permissions or cloud processing were added.
 
-## Local application worksheets in 0.11.0
+## Local practice in the downloaded workspace
+
+An approved PNP intake can pass an answers-only snapshot to a temporary practice screen. The local controller uses a closed set of in-memory routes under the reserved .invalid namespace. No official site is opened and no browser tab permission is requested. The form values and comparison store are cleared on exit. Back to intake keeps the original case. Clear case, idle timeout and page exit clear the practice session and workspace. A downloaded counts report is unencrypted and contains workload totals only. Keep control of the device, browser profile, backups and any saved files. A successful practice run is not evidence of live portal support.
+
+## Local application worksheets in 0.11.1
 
 The extension has no new permissions. PNP setup title entry is limited to the English new-application route of prson-srpel.apps.cic.gc.ca. New Express Entry and visitor visa checks require positive English APR, program and section markers on onlineservices-servicesenligne.cic.gc.ca under /eapp/ or /mycic/. These are defensive matching assumptions tested on controlled local layouts. They are not guaranteed live routes or an authorization from IRCC. An exact host and a visible heading cannot verify client identity or the authority to act. The user must check the actual role, file and selected answer. No login, credential collection, navigation, invitation, uploads, PDF validation, payment or submission is automated.
 

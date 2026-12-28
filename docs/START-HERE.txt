@@ -1,10 +1,18 @@
-ImmiRelay 0.8.1 by Flownex  |  Non-Express Entry PR Portal intake for RCICs
+ImmiRelay 0.8.2 by Flownex  |  Non-Express Entry PR Portal intake for RCICs
 https://jainishkumar.github.io/ImmiRelay/
 
 Open ImmiRelay.html from the extracted folder in desktop Chrome or Edge.
 You do not need an ImmiRelay account, an extension or an IRCC login.
 Your firm must first approve how it handles personal data. Review
 https://jainishkumar.github.io/ImmiRelay/privacy.html before client use.
+
+PRACTICE FOUR FORMS WITHOUT IRCC
+
+Open example or use Open case with an approved PNP file and passphrase.
+Click Test all 4 forms, check the household, then choose Run all 4 forms.
+Inspect the reopened fields and anything that needs review. Back to intake
+keeps your original answers. Clear case removes the in-memory session.
+Official draft creation, portal access and submission are separate.
 
 CLIENT INVITATIONS FOR NON-EXPRESS ENTRY PNP
 
@@ -56,7 +64,7 @@ SHARE AND REVIEW
    encrypted .immirelay file without attachments. Review all answers and
    check the actual draft after entry. See the installation guide.
 
-   Portal Copilot v0.11.0 offers supervised entry in eligible English PNP
+   Portal Copilot v0.11.1 offers supervised entry in eligible English PNP
    sections. Check active form is read-only. Fill can change a real draft.
    The portal may save immediately. Verify authority, permission and privacy
    first. Live compatibility and independent review remain unverified.

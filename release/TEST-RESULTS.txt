@@ -1,9 +1,20 @@
-ImmiRelay by Flownex   |   Portal Copilot 0.11.0   |   28 December 2026
+ImmiRelay by Flownex   |   Portal Copilot 0.11.1   |   28 December 2026
 Supervised preview for PNP, Express Entry and visitor visas
 
 Open START-HERE.html for installation. The extension is in Portal-Copilot/.
-ImmiRelay.html is the compatible offline intake, version 0.8.1. The step-by-step
+ImmiRelay.html is the compatible offline intake, version 0.8.2. The step-by-step
 PDF is included in this kit and available on the ImmiRelay downloads page.
+
+NEW IN 0.11.1  /  FOUR-FORM OFFLINE PRACTICE
+
+In the extracted ImmiRelay.html, open an encrypted Non-Express Entry PNP
+case, choose Test all 4 forms, check the household and select Run all 4 forms.
+The practice page uses local controls, a simulated tab and temporary memory.
+The test does not sign in, create a real application or send anything to IRCC.
+The role, forms visited, entries, second-pass comparisons, row additions and
+outstanding categories appear in a counts-only report. See the test results
+for the selected commit at the link below.
+https://github.com/jainishkumar/ImmiRelay/actions/workflows/practice.yml
 
 NEW IN 0.11.0  /  LOCAL PR AGENT
 
@@ -134,7 +145,7 @@ Installed-extension test
 https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml
 
 SHA-256 of the generated extension-only archive tested in CI
-cc30bf88ae1752951f8417beda47e373bfd0f35c5a0cb4bdffa942fa4124f882
+df7f932d043a09397a52e504a22e289452ba3aa2f7b9257545aae9f6d9a4608d
 
 The Portal-Copilot/ folder contains the unmodified contents of that
 archive. The outer kit has extra instructions and offline tools, so its

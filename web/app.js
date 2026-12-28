@@ -28,6 +28,7 @@
     simUnknown = false,
     simValues = {},
     toastTimer;
+  let clearWorkspace=null;
   const nav = [
     ['setup', 'Case setup'],
     ['intake', 'Client intake'],
@@ -658,7 +659,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.8.1<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.8.2<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +
@@ -670,6 +671,9 @@
       button('Clear session', 'clear', 'small') +
       (panel ? button('Example', 'demo', 'small') : '') +
       '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
+      (office&&caseLoaded&&c.program==='pnp'&&view!=='office'&&globalThis.PracticeSession?
+        '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 18px;margin-bottom:20px;background:#e1f7ef;border:1px solid #b5e2d7;border-radius:12px;color:#0c233b"><div><b>Offline practice</b><br>Watch the agent fill and recheck this household on simulated PR screens. No login needed.</div>'+
+        button('Test all 4 forms','fourtest','btn primary')+'</div>':'')+
       body +
       '</div></main></div>';
     document.querySelectorAll('.field').forEach((node, i) => {
@@ -1051,6 +1055,23 @@
           }
           break;
         }
+        case 'fourtest': {
+          if(!office||!caseLoaded||c.program!=='pnp'||!globalThis.PracticeSession||!clearWorkspace)break;
+          const previousTitle=document.title;
+          document.title='Four-form practice | ImmiRelay';
+          document.querySelector('.toast')?.remove();
+          globalThis.PracticeSession.start(c,note=>{
+            document.title=previousTitle;
+            render();
+            if(note)show(note);
+          },()=>{
+            if(changed&&!confirm('Clear the open intake and practice run? Unsaved changes will be lost.'))return;
+            document.title=previousTitle;
+            clearWorkspace();
+            show('Session cleared');
+          });
+          break;
+        }
         case 'copilotExport': {
           if (!office || !c.collection || !$('#copilotCode')) break;
           if(!confirm('Have you confirmed the source, reviewed the answers and addressed any relevant findings? Export a local, encrypted answers-only copy for Portal Copilot?'))return;
@@ -1296,6 +1317,8 @@
   if (!online) {
     let lastTouch = Date.now();
     function forget() {
+      globalThis.PracticeSession?.stop();
+      if(office)document.title='ImmiRelay | Non-Express Entry PR Portal intake';
       $('#idleNotice')?.remove();
       if (client) client.clear();
       if (office) office.lock();
@@ -1339,6 +1362,7 @@
         },
         true,
       );
+    clearWorkspace=forget;
     setInterval(expired, 10000);
     document.addEventListener('visibilitychange', expired);
     window.addEventListener('pageshow', expired);

@@ -99,7 +99,7 @@ function setupDesk({source,reset,refresh,dl,esc}) {
   function render(){
     if(root.hidden)return;
     const r=draft?D.review(draft):null;
-    const about=draft?(draft.sample?'Sample · entry disabled':backed?'Linked copy · verify independently':'Local draft · one applicant'):'Portal Copilot 0.11.0 · Flownex';
+    const about=draft?(draft.sample?'Sample · entry disabled':backed?'Linked copy · verify independently':'Local draft · one applicant'):'Portal Copilot 0.11.1 · Flownex';
     const message=notice?'<div role="status" class="msg">'+esc(notice)+'</div>':'';
     const tabs=['edit','review','assistant','portal'];
     const content=mode==='save'?box('<h3>Save encrypted draft</h3><p>Use a unique passphrase of 12–256 characters. There is no recovery service. The file excludes chat and approvals.</p>'+password('pass','Passphrase')+password('repeat','Repeat passphrase')+line(button('download','Save .irwork',true),button('cancel','Cancel'))):

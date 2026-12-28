@@ -9,9 +9,18 @@
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
 
-## ImmiRelay and Portal Copilot v0.11.0 for RCICs
+## ImmiRelay and Portal Copilot v0.11.1 for RCICs
 
-**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
+**[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)
+
+## Practice all four forms without signing in
+
+1. Extract the ZIP and open **ImmiRelay.html** in desktop Chrome. Keep the IRCC portal closed. Select **Open example** for a fictional case or **Open case** to unlock an approved, previously saved PNP intake on your own device. For an encrypted client return, use **Client invitations → Decrypt & review**.
+2. Select **Test all 4 forms** above the case. Confirm the people, choose the simulated applicant or representative view, then select **Run all 4 forms**. No second import, extension installation or permissions are needed.
+3. The tool builds a temporary practice draft, follows links, fills supported blanks, adds numbered records and reopens the pages. Review **Forms visited**, **Answers entered** and **Rechecked on return**. Select each form to inspect answers by household member. Check **Needs review** and **Blank or ongoing** separately.
+4. **Back to intake** returns to the local workspace. **Download counts** omits answers and names. **Clear case** clears the in-memory intake and practice run. Save any edits first.
+
+Practice uses the Portal Copilot controller and field recognition with a simulated tab, temporary controls and local navigation. The screens are examples. They cannot establish eligibility, complete coverage, IRCC data persistence or compatibility. Signing in does not create an official application. Never duplicate a submitted case for testing.
 
 ## Local PR agent for Non-Express Entry PNP
 
@@ -25,7 +34,7 @@
 
 The bundled English classifier uses weighted word similarity against labelled examples and abstains when it lacks a strong match. The optional Chrome on-device model can rank a shortlist on compatible devices. Model suggestions cannot click, create answers or direct navigation. Reopening a form checks the visible controls again. It cannot establish server persistence, legal eligibility or application completeness. Live portal compatibility and independent review are unverified. No account creation, client invitations from the extension, signatures, fees, uploads or submission.
 
-The ZIP includes the Chrome extension, ImmiRelay v0.8.1 offline intake, the PDF with 20 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
+The ZIP includes the Chrome extension, ImmiRelay v0.8.2 offline intake, the PDF with 20 checklist boxes, [36 practice cases](https://jainishkumar.github.io/ImmiRelay/household-tests.html) and test notes. Extract it once. Open **START-HERE.html**. No account or email request is needed for the download.
 
 > [!IMPORTANT]
 > **Supervised entry preview** · The extension can change selected blank controls after authorization. The portal can save edits immediately. Live creation, entry and persistence are unverified. Independent security and privacy assessment remains outstanding. Use synthetic examples only in offline tests.
@@ -82,6 +91,8 @@ ImmiRelay brings client intake and file review together. Start a household file,
 [How it works](#how-it-works) · [Offline intake](#offline-intake) · [Portal Copilot](#portal-copilot) · [Coverage](#coverage) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 **[Would you catch this gap in Schedule A?](https://jainishkumar.github.io/ImmiRelay/case-review.html)** Review Alex’s Non-Express Entry PNP intake in seven pages. See a client follow-up message, the dates ImmiRelay flags and a location mismatch that needs your judgment. [Download the PDF](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-RCIC-Carousel.pdf) or [save the PDF with all seven images](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-Carousel.zip).
+
+[Offline practice tests](https://github.com/jainishkumar/ImmiRelay/actions/workflows/practice.yml) exercise two simulated roles with networking disabled. The [installed extension suite](https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml) is separate.
 
 ## What the installed test verified
 
@@ -157,9 +168,9 @@ Choose **Form preview → Scan preview**. Compare the proposed answers with the 
 
 Portal Copilot is ImmiRelay’s optional Chrome extension. This is a **developer installation**. Review the [permissions and privacy notes](SECURITY.md) first and use a dedicated profile.
 
-1. [Download the v0.11.0 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0.zip), extract it to a permanent folder and open **START-HERE.html**.
+1. [Download the v0.11.1 ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1.zip), extract it to a permanent folder and open **START-HERE.html**.
 2. Go to `chrome://extensions` and disable previous copies. Enable **Developer mode**, choose **Load unpacked** and select the inner **Portal-Copilot** folder containing `manifest.json`.
-3. Confirm **Entry check** and version **0.11.0**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
+3. Confirm **Entry check** and version **0.11.1**. Pin the extension. Try **Household-tests.html** locally first. Keep example data out of live accounts.
 4. For client returns, follow [Send a client invitation](#send-a-client-invitation). For manual cases, complete the household and **PR Portal profile**. Resolve review findings, save a full backup and use **Share answers** with a separate passphrase.
 5. On an authorized English draft, activate the pinned extension on the intended tab. Choose **Open case** and **Decrypt & open** using the answers file. Full backups and examples cannot enable entry. Attachments are refused.
 6. Match the person and form. **Check active form** inspects the page without entering answers. Verify the account role, file, name and birth date. Confirm the person again for a household. On a supported profile clear **Select all eligible fields** and start with one verified blank.

@@ -4,8 +4,8 @@ The RCIC works in the extracted **ImmiRelay.html** on an approved local device. 
 
 ## Publish the public client page
 
-1. Download the [v0.11.0 kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0.zip) from a trusted source and verify its digest. The public page is **intake-v0.8.1.html**. You can also export it under **Client invitations → Firm website → Download client page**.
-2. Serve this file unchanged on a dedicated, controlled HTTPS site such as `https://intake.example.org/intake-v0.8.1.html`. Keep your private workspace, returns, keys and backups out of the site directory and source control.
+1. Download the [v0.11.1 kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1.zip) from a trusted source and verify its digest. The public page is **intake-v0.8.2.html**. You can also export it under **Client invitations → Firm website → Download client page**.
+2. Serve this file unchanged on a dedicated, controlled HTTPS site such as `https://intake.example.org/intake-v0.8.2.html`. Keep your private workspace, returns, keys and backups out of the site directory and source control.
 3. Use a direct final URL ending in .html with no query, fragment or redirects. Set Content-Type to text/html with UTF-8. Keep the embedded Content Security Policy intact. Disable automatic script injection, page optimizers, URL rewriting, translation plugins, analytics, third-party assets, service workers and CMS overlays. Restrict administrative access, monitor deployments and verify the published file digest.
 4. Return these response headers in addition to the page policy.
 

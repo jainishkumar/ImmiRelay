@@ -19,9 +19,16 @@
 <figure><img loading="lazy" src="media/extensions.png" alt="Chrome Extensions with Developer mode enabled and Portal Copilot v@VERSION@ installed"><figcaption>Choose Load unpacked, then check the linked pages icon and the version number.</figcaption></figure>
 <details><summary>Verify the downloaded file</summary><p>Compare the download with the <a href="SHA256SUMS.txt">published SHA-256 checksums</a>. In the download folder, run <code>Get-FileHash .\Portal-Copilot-v@VERSION@.zip -Algorithm SHA256</code> in Windows PowerShell or <code>shasum -a 256 Portal-Copilot-v@VERSION@.zip</code> in macOS Terminal. Stop if the digest differs.</p></details></section>
 
-<section id="pr-run"><div class="step-label"><span>+</span>New in v@VERSION@</div><h2>Use the local PR agent</h2>
+<section id="practice"><div class="step-label"><span>+</span>Offline practice</div><h2>Test all four forms in one run</h2>
+<p>Use the extracted <b>ImmiRelay.html</b> file on your computer. No IRCC sign-in or extension is needed. <a href="ImmiRelay.zip" download>Download the local workspace</a>.</p>
+<ol><li>Click <b>Open example</b> to try a sample, or <b>Open case</b> to unlock a previously saved and authorized Non-Express Entry PNP file. For a client return, use <b>Client invitations → Decrypt &amp; review</b>.</li>
+<li>Choose <b>Test all 4 forms</b>. Check the people in the file. Select the simulated role, then <b>Run all 4 forms</b>. Leave this tab visible while it works.</li>
+<li>Review the entries after the second pass. Click a form to see each intake answer next to the reopened practice field. Use <b>Needs review</b> and <b>Blank or ongoing</b> for the rest.</li>
+<li><b>Back to intake</b> keeps the original case. <b>Download counts</b> excludes answers. Save any changes before choosing <b>Clear case</b>.</li></ol>
+<p>These local screens simulate navigation. They cannot create, change or submit a real IRCC application. A completed practice run does not prove the application is complete.</p></section>
+<section id="pr-run"><div class="step-label"><span>+</span>Existing English PNP drafts</div><h2>Use the local PR agent</h2>
 <figure class="fig-agent"><img src="media/agent-start.png" alt="Local PR agent with the Open PR case button"><figcaption>Choose Open PR case for a household. The separate Open case button opens the filing assistant.</figcaption></figure>
-<p>For existing English Non-Express Entry PNP drafts. Only use this preview where authorized. Live IRCC compatibility and saving are unverified. Any change can be retained immediately.</p>
+<p>Signing in does not create or fill a real application. Open the existing unsubmitted English Non-Express Entry PNP draft first. Use this preview only where authorized. Live IRCC compatibility and saving are unverified. Any change can be retained immediately.</p>
 <ol><li>Choose <b>Open PR case</b> in Portal Copilot. You can launch a separate window for your own role. It shares your Chrome profile. Sign in yourself, open the correct unsubmitted draft and click the extension icon in that tab.</li>
 <li>Use an encrypted <b>.immirelay</b> case without attachments or reuse the one already open in the extension. For a client return use <b>Decrypt &amp; review</b> in ImmiRelay.html first. Export answers only if the backup has attachments.</li>
 <li>Check every household member and expand the four forms. Check for duplicate identifiers, inconsistent relationships and overlapping trips. Confirm missing details with the applicant. Enter verified corrections and save an encrypted copy. No answer is guessed.</li>

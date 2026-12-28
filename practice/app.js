@@ -1,11 +1,12 @@
 // Local companion, independent of the installed browser extension.
 // This document will run only from a local file in a top-level browser tab.
-const root=document.getElementById('root');
+const root=isEmbedded?document.createElement('div'):document.getElementById('root');
+let leave=null,clearAll=null;
 if(window.self!==window.top||window.location.protocol!=='file:'||!window.crypto?.subtle||!window.crypto.randomUUID||!Element.prototype.checkVisibility){
   root.innerHTML='<div class="noscript">Download this HTML file and open it directly from your device in current desktop Chrome. Embedded previews and hosted copies cannot open a case.</div>';
   return;
 }
-const $=id=>document.getElementById(id);
+const $=id=>root.querySelector('#'+id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[t]));
 const mini=(s)=>'<span class="mini">'+esc(s)+'</span>';
 const I={
@@ -23,8 +24,8 @@ const I={
 const icon=k=>'<svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+I[k]+'</svg>';
 const btn=(action,label,cls='',glyph='')=>'<button type="button" id="'+action+'" class="btn '+cls+'">'+(glyph?icon(glyph):'')+esc(label)+'</button>';
 const logo='<img class="brand" alt="ImmiRelay" src="'+BRAND['ImmiRelay-Primary']+'">';
-const header=(loaded=false)=>'<header><div class="wrap top">'+logo+'<span class="bar"></span><span class="subbrand">Portal Copilot</span><span class="flex"></span><span class="secure">'+icon('lock')+'Offline only</span>'+(loaded?btn('clear','Clear case','small','clear'):'')+'</div></header>';
-const footer='<footer class="wrap"><span>ImmiRelay by Flownex &nbsp; · &nbsp; Portal Copilot 0.11.0</span><span>Local practice only &nbsp; · &nbsp; No IRCC connection</span></footer>';
+const header=(loaded=false)=>'<header><div class="wrap top">'+logo+'<span class="bar"></span><span class="subbrand">Portal Copilot</span><span class="flex"></span><span class="secure">'+icon('lock')+'Offline only</span>'+(loaded&&isEmbedded?btn('returnHome','Back to intake','small'):'')+(loaded?btn('clear','Clear case','small','clear'):'')+'</div></header>';
+const footer='<footer class="wrap"><span>ImmiRelay by Flownex &nbsp; · &nbsp; Portal Copilot 0.11.1</span><span>Local practice only &nbsp; · &nbsp; No IRCC connection</span></footer>';
 const forms=PRAgent.forms;
 const names=['Generic application','Additional family information','Schedule A','Travel history'];
 const descriptions=['Identity, passports, contact and status','Parents, siblings and children','Education, activities and address history','Travel answers and individual trips'];
@@ -91,7 +92,7 @@ function describe(field){
   return {...field,caption,unit,index,options,reason,expected:v,kind:absent?'empty':reason?'manual':'auto',render:!!caption&&!reason};
 }
 function prepare(c){
-  record=IR.handoff(c);
+  record=structuredClone(IR.handoff(c));
   warnings=[...findings(),...reviewQuestions()];
   for(const [fnum,f] of forms.entries())for(const [pi,p] of people().entries()){
     const entries=Array.from(new Map(IR.guide(record,f,p.id).map(e=>[e.key,e])).values()).map(a=>describe({...a,code:idOf(f,p,a.key),role:p.role,pi}));
@@ -138,6 +139,7 @@ function drop(){
   delete globalThis.__relayStep;root.className='';tab=filter='all';role='representative';speed=1;
 }
 function openHome(note=''){
+  if(isEmbedded){leave?.(note);return;}
   drop();root.innerHTML=header()+'<div class="wrap hero"><div class="intro">'+
    '<div class="kicker"><span></span>Non-Express Entry PNP</div><h1>Rehearse all four<br> <em>PR forms.</em></h1>'+
    '<p class="lead">Watch Portal Copilot navigate, fill and reopen practice screens for each person in your intake.</p>'+
@@ -184,7 +186,11 @@ function issueBlock(){
 }
 function memberText(p){return esc(p.role)+' <span class="person">'+mask(IR.personName(p))+'</span>';}
 function clearButton(){
-  $('clear').onclick=()=>openHome('Practice case cleared.');
+  if(isEmbedded)$('returnHome').onclick=()=>leave?.('');
+  $('clear').onclick=()=>{
+    if(isEmbedded){clearAll?.();return;}
+    openHome('Practice case cleared.');
+  };
 }
 function ready(){
   tab=filter='all';
@@ -196,7 +202,7 @@ function ready(){
      const fields=catalog.filter(e=>e.form===f);
      return '<div class="step"><i>0'+(i+1)+'</i><div><h3>'+f+' &nbsp;·&nbsp; '+names[i]+'</h3><p>'+descriptions[i]+'</p></div><span class="stat">'+count(fields,'auto')+' to fill</span></div>';
    }).join('')+
-   '<p class="note">The test uses the v0.11.0 matching and navigation logic on local screens. Blank or uncertain answers stay blank. Items outside automatic coverage appear in the report for manual review.</p>'+issueBlock()+'</div>'+
+   '<p class="note">Run creates a temporary PNP draft in this tab. Portal Copilot navigates simulated pages and checks the entries again. Blank or uncertain answers stay blank. Items outside automatic coverage appear in the report for manual review.</p>'+issueBlock()+'</div>'+
    '<aside class="card config"><div class="topline">'+icon('activity')+' Practice settings</div><label for="role">Simulated portal</label>'+
    '<select id="role"><option value="representative">Representative</option><option value="applicant">Applicant</option></select>'+
    '<label for="pace">Playback speed</label><select id="pace"><option value="1">Watch the steps</option><option value="0.12">Quick run</option><option value="2">Slow walkthrough</option></select>'+
@@ -220,7 +226,7 @@ function pathFor(a){
   return path(target(+h.slice(8)));
 }
 function link(p,label){return '<a tabindex="-1" href="#screen-'+(p?.n||0)+'">'+esc(label)+'</a>';}
-const short=(s,n=110)=>s.length<=n?s:s.slice(0,n-1)+'…';
+
 function renderInput(e){
   const id='row'+e.serial;
   const aria=' id="'+id+'" data-entry="'+e.serial+'" tabindex="-1" autocomplete="off" spellcheck="false"';
@@ -232,7 +238,7 @@ function renderInput(e){
   return '<div class="field'+(text||e.key==='travel_answer'?' double':'')+'">'+label+input+'</div>';
 }
 function section(title,items){
-  const auto=count(items,'auto');
+  
   return '<section><h3>'+esc(title)+'</h3><div class="inputs">'+items.map(renderInput).join('')+'</div></section>';
 }
 function groupHTML(g){
@@ -387,9 +393,16 @@ async function launch(){
   const token=++epoch;
   working=true;paused=false;tab=filter='all';lastUse=Date.now();
   stash.clear();grown.clear();readback.clear();
+  let budget=Math.max(0,47-pages.length-tasks.length);
+  for(const page of pages)for(const group of page.groups)if(group.rows){
+    const adding=Math.min(budget,group.rows.length-1);
+    grown.set(group.key,group.rows.length-adding);
+    budget-=adding;
+  }
   const rt=runtime(token),model=PRAgent.create(),plan=rt.newPRPlan();
   plan.phase='entry';
   runState={plan,model,opened:new Set(),returned:new Set(),seen:new Set(),report:new Map(),notes:[],message:'',normal:false,unblock:null};
+  runState.notes.push('Created a temporary Non-Express Entry PNP practice draft for '+people().length+' people on this device.');
   startUI();draft(null);
   try{
     const state=runState;
@@ -464,14 +477,14 @@ function results(){
    issueBlock()+'<details class="log"><summary>Navigation history</summary><ol>'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ol></details></div>'+
    '<div id="auditHead" class="between"><h2>Field comparison</h2><div class="actions">'+btn('hide',hiding?'Show details':'Hide details','small')+
    '<select aria-label="Filter by form" id="formChoice"><option value="all">All forms</option>'+forms.map(f=>'<option>'+f+'</option>').join('')+'</select>'+
-   '<select id="filter" aria-label="Filter by result"><option value="all">All results</option><option value="exceptions">Needs review</option><option value="auto">Rechecked</option><option value="empty">Blank or ongoing</option></select></div></div>'+
+   '<select id="resultsFilter" aria-label="Filter by result"><option value="all">All results</option><option value="exceptions">Needs review</option><option value="auto">Rechecked</option><option value="empty">Blank or ongoing</option></select></div></div>'+
    '<div id="details"></div><p class="note">Download counts saves totals only, without personal answers, names, document numbers or filenames.</p></div>'+footer;
-  $('formChoice').value=tab;$('filter').value=filter;
+  $('formChoice').value=tab;$('resultsFilter').value=filter;
   $('formChoice').onchange=e=>{tab=e.target.value;detailTable();};
-  $('filter').onchange=e=>{filter=e.target.value;detailTable();};
+  $('resultsFilter').onchange=e=>{filter=e.target.value;detailTable();};
   $('hide').onclick=()=>{hiding=!hiding;results();};
   for(const el of document.querySelectorAll('[data-form]'))el.onclick=()=>{
-    tab=forms[+el.dataset.form];$('formChoice').value=tab;filter='all';$('filter').value=filter;detailTable();$('auditHead').scrollIntoView();
+    tab=forms[+el.dataset.form];$('formChoice').value=tab;filter='all';$('resultsFilter').value=filter;detailTable();$('auditHead').scrollIntoView();
   };
   $('download').onclick=()=>{
     const u=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}));
@@ -482,8 +495,38 @@ function results(){
   $('configure').onclick=()=>{runState=null;stash.clear();readback.clear();grown.clear();ready();};
   clearButton();detailTable();
 }
+if(isEmbedded){
+  const style=document.createElement('style');
+  style.textContent=theme;
+  const app=document.getElementById('app');
+  let oldStyle=null;
+  const restore=()=>{
+    if(!leave)return;
+    leave=clearAll=null;
+    drop();root.replaceChildren();root.remove();style.remove();
+    if(oldStyle)oldStyle.disabled=false;
+    app.hidden=false;
+  };
+  globalThis.PracticeSession={
+    stop:restore,
+    start(c,onBack,onClear){
+      if(leave||c.program!=='pnp'||window.location.protocol!=='file:')return;
+      leave=note=>{restore();onBack(note);};
+      clearAll=onClear;
+      oldStyle=document.querySelector('head style')?.sheet;
+      app.hidden=true;
+      app.replaceChildren();
+      if(oldStyle)oldStyle.disabled=true;
+      document.head.append(style);document.body.append(root);
+      loadCase(c);
+    }
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&working)pause(true);});
+  for(const type of ['input','click','change'])root.addEventListener(type,e=>e.stopPropagation());
+}else{
 for(const type of ['keydown','pointerdown','wheel','input'])document.addEventListener(type,()=>{lastUse=Date.now();},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&working)pause(true);if(record&&Date.now()-lastUse>900000)openHome('Case cleared after 15 minutes of inactivity.');});
 window.addEventListener('pagehide',()=>openHome());
 window.setInterval(()=>{if(record&&Date.now()-lastUse>900000)openHome('Case cleared after 15 minutes of inactivity.');},10000);
 openHome();
+}

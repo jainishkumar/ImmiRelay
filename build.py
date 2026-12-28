@@ -5,6 +5,7 @@ from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
 import hashlib,base64
 import io,re
 from qa.build import practice_html
+from practice.build import build as build_practice
 release=json.loads(Path('release/current.json').read_text())
 version=release['version']
 intake=release['intake']
@@ -14,7 +15,7 @@ w=Path('web')
 # The web, offline and extension views share the same two outlined wordmarks.
 def data_asset(name):
  return 'data:image/svg+xml;base64,'+base64.b64encode(embedded_art(name)).decode()
-for name, dest in [('ImmiRelay-Reverse','ImmiRelay-Reverse'),('Portal-Copilot-Icon','portal-copilot'),('ImmiRelay-Icon','favicon'),('ImmiRelay-Primary','ImmiRelay-Primary'),('Portal-Copilot','Portal-Copilot')]:
+for name, dest in [('ImmiRelay-Reverse','ImmiRelay-Reverse'),('Portal-Copilot-Icon','portal-copilot'),('ImmiRelay-Icon','favicon'),('ImmiRelay-Icon','favicon-08'),('ImmiRelay-Primary','ImmiRelay-Primary'),('Portal-Copilot','Portal-Copilot')]:
  Path('docs',dest+'.svg').write_bytes(Path('brand',name+'.svg').read_bytes())
 (w/'logos.js').write_text("const BRAND="+__import__('json').dumps({k:data_asset(k) for k in ['ImmiRelay-Primary','Portal-Copilot']})+";")
 
@@ -25,6 +26,7 @@ def standalone(client=False,source=None):
  if client:
   h=h.replace('<title>','<meta name="referrer" content="no-referrer"><meta name="ir-invite" content="IR_OFFLINE_PACKET"><title>')
  else:
+  scripts.insert(-1,build_practice(embedded=True))
   scripts.insert(0,'globalThis.CLIENT_SOURCE="'+base64.b64encode(source).decode()+'";')
  hashes=["'sha256-"+base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()+"'" for js in scripts]
  assert all('</script' not in js.lower() for js in scripts)
@@ -33,6 +35,9 @@ def standalone(client=False,source=None):
  h=h.replace("default-src 'self' file:; script-src 'self' file:;", "default-src 'none'; script-src "+' '.join(hashes)+';')
  return h.encode()
 
+for template in [w/'index.html',Path('qa/layout.html'),Path('release/START-HERE.html')]:
+ if data_asset('ImmiRelay-Icon') not in template.read_text():
+  raise SystemExit('Tab icon mismatch in '+str(template))
 client_html=standalone(client=True)
 client_name='intake-v'+intake+'.html'
 assert client_name in (w/'workspace.js').read_text()

@@ -37,7 +37,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
     ext=base/'Portal-Copilot'
     fn=(ext/'target.js').read_text()
     m=json.loads((ext/'manifest.json').read_text())
-    assert m['version']=='0.11.0' and not m.get('host_permissions') and not m.get('content_scripts')
+    assert m['version']=='0.11.1' and not m.get('host_permissions') and not m.get('content_scripts')
     print('Entry test artifact SHA-256',hashlib.sha256(archive.read_bytes()).hexdigest(),flush=True)
     cx=pw.chromium.launch_persistent_context(str(base/'profile'),headless=False,executable_path=os.environ['CHROME'],
         ignore_default_args=['--disable-extensions'],args=['--disable-extensions-except='+str(ext),'--load-extension='+str(ext),
@@ -56,7 +56,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
         panel=cx.new_page()
         panel.set_default_timeout(6000)
         panel.goto(worker.url.rsplit('/',1)[0]+'/sidepanel.html')
-        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.11.0'
+        assert panel.evaluate('chrome.runtime.getManifest().version')=='0.11.1'
         from invitation_flow import exercise
         case,unlock=exercise(pw,base/'invitation',0,root/'docs/Portal-Copilot.zip')
         from pr_agent import exercise_agent
@@ -169,7 +169,7 @@ with TemporaryDirectory() as t,sync_playwright() as pw:
             with panel.expect_download(timeout=8000) as artifact:
                 panel.locator('#cpDownload').click()
             report=json.loads(artifact.value.path().read_text())
-            assert report==dict(version='0.11.0',portal=role,surface='IMM 0008',outcome='read_back',
+            assert report==dict(version='0.11.1',portal=role,surface='IMM 0008',outcome='read_back',
                 matched=3,skipped=0,failed=0,selected=3,attempted=3,readBack=3,unconfirmed=0)
             page.reload()
             page.bring_to_front()

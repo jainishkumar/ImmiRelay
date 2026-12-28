@@ -1,5 +1,12 @@
 # Change log
 
+## 0.11.1 · four-form practice and Chrome tab icons · 28 December 2026
+
+- [Download the kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1.zip) or [open the practice instructions](https://jainishkumar.github.io/ImmiRelay/install.html#practice).
+- The offline ImmiRelay 0.8.2 workspace can run the four PNP forms against a case already in memory. Review entered, rechecked, manual and blank answers separately. No separate login or case export is needed.
+- Replaced the embedded older tab artwork, added icons to the offline start and household pages, and gave public pages a fresh favicon URL. Existing signed 0.8.0 and 0.8.1 intake files remain unchanged.
+- No change to live host access, protected actions or IRCC application creation. The rehearsal creates only an in-memory practice draft.
+
 ## 0.11.0 · local PR agent · 28 December 2026
 
 - [Download the RCIC kit](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0.zip) or [read the guide](https://jainishkumar.github.io/ImmiRelay/install.html#pr-run).

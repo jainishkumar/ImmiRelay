@@ -97,9 +97,7 @@ def public_view(page, payload):
     """Wrap hosted tools after packaging. Keep the signed-off ZIPs self-contained."""
     head,foot=elements(page,True)
     code=payload.decode()
-    if page=='household-tests':
-        # Keep the lab's script hooks and its original script hash intact.
-        code=code.replace('</head>', '<link rel="icon" href="'+logo_file('ImmiRelay-Icon',True)+'"></head>')
+    assert code.count('rel="icon"')==1 and logo_file('ImmiRelay-Icon',True) in code
     before=head+'<div id="content" class="ir-workspace" tabindex="-1">'
     code=code.replace('</head>',css('shell')+css('tools')+'</head>',1)
     code=code.replace('<body>',f'<body class="ir-tool tool-{page}">'+before,1)
@@ -121,7 +119,7 @@ def marketing(page):
 <meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="{title}"><meta property="og:description" content="{description}">
 <meta property="og:image" content="https://jainishkumar.github.io/ImmiRelay/github-preview.png">
-<link rel="icon" href="favicon.svg">
+<link rel="icon" type="image/svg+xml" href="favicon-08.svg">
 {css('shell')}{css('content')}</head>
 <body class="ir-page view-{page}">{head}
 <main id="content" tabindex="-1">

@@ -1,6 +1,15 @@
-# Portal Copilot 0.11.0 · supervised entry
+# Portal Copilot 0.11.1 · supervised entry
 
-An ImmiRelay tool developed by Flownex for PNP, Express Entry and TRV preparation. Version 0.11.0 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0.zip) or the [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.0-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
+An ImmiRelay tool developed by Flownex for PNP, Express Entry and TRV preparation. Version 0.11.1 is a public supervised entry preview. [Download the ZIP](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1.zip) or the [five-page field guide](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1-Field-Guide.pdf). Live field placement, persistence, portal authorization and independent security assessment are unconfirmed.
+
+## Practice all four forms without signing in
+
+1. Extract the ZIP and open **ImmiRelay.html** in desktop Chrome. Keep the IRCC portal closed. Select **Open example** for a fictional case or **Open case** to unlock an approved, previously saved PNP intake on your own device. For an encrypted client return, use **Client invitations → Decrypt & review**.
+2. Select **Test all 4 forms** above the case. Confirm the people, choose the simulated applicant or representative view, then select **Run all 4 forms**. No second import, extension installation or permissions are needed.
+3. The tool builds a temporary practice draft, follows links, fills supported blanks, adds numbered records and reopens the pages. Review **Forms visited**, **Answers entered** and **Rechecked on return**. Select each form to inspect answers by household member. Check **Needs review** and **Blank or ongoing** separately.
+4. **Back to intake** returns to the local workspace. **Download counts** omits answers and names. **Clear case** clears the in-memory intake and practice run. Save any edits first.
+
+Practice uses the Portal Copilot controller and field recognition with a simulated tab, temporary controls and local navigation. The screens are examples. They cannot establish eligibility, complete coverage, IRCC data persistence or compatibility. Signing in does not create an official application. Never duplicate a submitted case for testing.
 
 ## Local PR agent for Non-Express Entry PNP
 
@@ -31,7 +40,7 @@ The new entry checks use representative layouts. They do not handle a client’s
 
 ## Install and open the PNP filing assistant
 
-1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.11.0**. Unpacked folders require manual updates.
+1. Extract the package into a permanent folder. In Chrome, disable older copies in `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select **Portal-Copilot**, the folder containing `manifest.json`. Check **Entry check** and **0.11.1**. Unpacked folders require manual updates.
 2. Open the offline **ImmiRelay.html**. Under **Client invitations**, create or unlock the workspace and import the encrypted intake with **Decrypt & review**. Resolve issues. Save a full backup. Click **Prepare Portal Copilot file** and keep its generated password separate. For older manual cases use **Share answers**. See the [complete workflow](README.md#send-a-client-invitation).
 3. Use an approved environment and an authorized draft. Never place invented data in a real record. Do not open a real case solely for experimentation. A change could be saved immediately. Obtain the applicable privacy, organizational and portal approvals first.
 4. On the intended tab, click the extension icon or use Ctrl+Shift+Y on Windows or Command+Shift+Y on Mac if assigned. Choose **Open case** in the panel. Open the encrypted shared file. Pick the right person and form. Use IMM 0008 for the principal applicant profile.

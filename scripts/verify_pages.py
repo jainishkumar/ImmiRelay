@@ -21,7 +21,7 @@ def targets():
         'Portal-Copilot.svg', 'ImmiRelay-Logos.zip', 'ImmiRelay.zip',
         stem + '.zip', stem + '-Field-Guide.pdf', 'Portal-Copilot.zip',
         'Portal-Copilot-Field-Guide.pdf', 'SHA256SUMS.txt',
-        'github-preview.png', 'favicon.svg', 'portal-copilot.svg', 'ImmiRelay-Reverse.svg',
+        'github-preview.png', 'favicon.svg', 'favicon-08.svg', 'portal-copilot.svg', 'ImmiRelay-Reverse.svg',
         'media/extensions.png', 'media/agent-start.png', 'media/side-panel.png',
         'media/intake-controls.png', 'media/field-review.png',
         'media/ImmiRelay-RCIC-Carousel.pdf', 'media/ImmiRelay-Carousel.zip',

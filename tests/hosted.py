@@ -30,7 +30,7 @@ with static_site() as site, sync_playwright() as pw:
  errors=[]
  def route(r):
   u=r.request.url
-  if u in [base+f'media/Schedule-A-{i:02d}.jpg' for i in range(1,8)] or u in [base,base+'media/agent-start.png',base+'media/extensions.png',base+'media/field-review.png',base+'media/side-panel.png',base+'media/intake-controls.png',base+'install.html',base+'privacy.html',base+'case-review.html',base+kit,base+guide,base+'media/demo.jpg',base+'media/setup.jpg',base+'media/demo.mp4',base+'media/setup.mp4',base+'portal-copilot.svg',base+'favicon.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
+  if u in [base+f'media/Schedule-A-{i:02d}.jpg' for i in range(1,8)] or u in [base,base+'media/agent-start.png',base+'media/extensions.png',base+'media/field-review.png',base+'media/side-panel.png',base+'media/intake-controls.png',base+'install.html',base+'privacy.html',base+'case-review.html',base+kit,base+guide,base+'media/demo.jpg',base+'media/setup.jpg',base+'media/demo.mp4',base+'media/setup.mp4',base+'portal-copilot.svg',base+'favicon.svg',base+'favicon-08.svg',base+'Portal-Copilot.svg',base+'ImmiRelay-Primary.svg',base+'github-preview.png',base+'ImmiRelay-Reverse.svg',base+'ImmiRelay.html',base+'ImmiRelay.zip']:
    return r.fulfill(path=str(Path('docs')/(u[len(base):] or 'index.html')))
   errors.append(u);r.abort()
  page.route('**/*',route)

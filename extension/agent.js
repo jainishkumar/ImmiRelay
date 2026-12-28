@@ -174,7 +174,7 @@ globalThis.PRAgent=(()=>{
       const target=people.find(p=>p.role===owner)?.rows[table]?.length||0;
       if(target<=ids.size)continue;
       const choices=page.actions.filter(a=>a.kind==='add'&&a.owner===owner&&a.table===table);
-      if(!choices.length)continue;
+      if(!choices.length)throw Error('The intake contains additional '+table+' rows for '+owner+', but the matching Add another control is unavailable. No records were skipped.');
       if(choices.length!==1||Math.max(...ids)!==ids.size-1||ids.size>=50)
         throw Error('Review the order of the existing rows before adding another.');
       return {action:choices[0],owner,table,index:ids.size};

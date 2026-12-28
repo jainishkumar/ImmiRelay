@@ -4,6 +4,11 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
 (async()=>{
  const record=IR.empty(),person=record.adults[0];assert.equal(prDerivedAnswer(record,person,'spouse_given').value,'');assert.equal(prDerivedAnswer(record,person,'previous_residence_answer').value,'');
  assert.equal(prDerivedAnswer(record,person,'passport_valid').value,'');
+ person.data.languages='Both';person.data.test='IELTS General, 2025-01-02';assert.equal(prDerivedAnswer(record,person,'language_ability').value,'Both');assert.equal(prDerivedAnswer(record,person,'language_test_answer').value,'Yes');
+ person.data.test='No';assert.equal(prDerivedAnswer(record,person,'language_test_answer').value,'No');
+ person.data.test='Not sure whether tested';assert.equal(prDerivedAnswer(record,person,'language_test_answer').value,'');
+ person.data.languages='Neither';assert.equal(prDerivedAnswer(record,person,'language_ability').value,'Neither');
+ console.log('PASS language choices, explicit test evidence, and ambiguous answers blocked');
  person.data.education_level='Bachelor of Example Studies (BES); 17 whole years recorded for portal.';
  Object.assign(person.data,{primary_years:'5',secondary_years:'7',college_years:'4',other_years:'1'});
  assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'Bachelor’s Degree');

@@ -78,6 +78,7 @@ def run():
   print('PASS same title cannot create duplicate application')
   # Test side-panel integration separately. The controller is mocked here:
   # the 26-action browser fixture above exercises the real setup controller.
+  page.goto('about:blank')
   page.set_content('<div id="journey" hidden></div><div id="runLauncher"><button>Local PR agent</button></div><div id="app"></div><div id="launch"></div>')
   for filename in ['schema.js','core.js','agent.js','agent-run.js','journey.js']:
    page.add_script_tag(content=(ROOT/'extension'/filename).read_text())

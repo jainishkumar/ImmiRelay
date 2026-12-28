@@ -546,6 +546,39 @@ function prStep(req) {
     resolved.add(unique);
   }
   let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],limitFailures={};
+  // The portal can add display punctuation after an input event. Compare
+  // only documented field-specific equivalents, not arbitrary strings or
+  // IDs. No acceptance if a digit, date component or selected region differs.
+  const sameAnswer=(i,actual,expected)=>{
+    if(actual===expected)return true;
+    const f=fields[i],k=f.key;
+    const linked=key=>fields.findIndex(x=>x.person===f.person&&x.key===key);
+    const scope=(key,value)=>{const n=linked(key);return n>=0&&req.answers[n]===value&&getValue(nodes[n])===value;};
+    const contactNumbers={phone_local_number:['phone_region','phone_country_code'],alternate_number:['alternate_region','alternate_country_code'],fax_number:['fax_region','fax_country_code']};
+    if(appContact&&contactNumbers[k]){
+      const [region,code]=contactNumbers[k];
+      const nanp=s=>/^(?:\d{10}|\d{3}-\d{3}-\d{4}|\(\d{3}\) ?\d{3}-\d{4}|\d{3} \d{3} \d{4})$/.test(s)?s.replace(/\D/g,''):'';
+      // Both the intake and live form must agree on Canada/US +1.
+      if(scope(region,'Canada/US')&&scope(code,'1')){
+        const a=nanp(actual),b=nanp(expected);return !!a&&a===b;
+      }
+      return false;
+    }
+    if(k==='uci'){
+      const uci=s=>/^(?:\d{8}|\d{10}|\d{4}-\d{4}|\d{2}-\d{4}-\d{4})$/.test(s)?s.replaceAll('-',''):'';
+      const a=uci(actual),b=uci(expected);return !!a&&a===b;
+    }
+    if(/(?:^|\.)(?:dob|departure|return|passport_expiry|passport_issue|relationship_date|residence_from_date|residence_to_date|last_entry_date|national_id_issue|national_id_expiry|family_self_dob|family_partner_dob|family_mother_dob|family_father_dob|father_dob|mother_dob|father_deceased_date|mother_deceased_date)$/.test(k)){
+      const iso=s=>/^\d{4}([-/])\d{2}\1\d{2}$/.test(s)?s.replaceAll('/','-'):'';
+      const a=iso(actual),b=iso(expected);return !!a&&a===b&&Number.isFinite(Date.parse(a))&&new Date(a).toISOString().slice(0,10)===a;
+    }
+    if(/\.(?:from|to|from_month|to_month)$/.test(k)){
+      const iso=s=>/^\d{4}[-/](?:0[1-9]|1[0-2])$/.test(s)?s.replaceAll('/','-'):'';
+      const a=iso(actual),b=iso(expected);return !!a&&a===b;
+    }
+    return false;
+  };
+  const invalidField=e=>!e.validity.valid||e.getAttribute('aria-invalid')==='true'||e.classList.contains('ng-invalid');
   const blankOf=(e,f)=>!getValue(e)||f.slash&&/^[_/\s-]+$/.test(e.value)||
     e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
   for(const [i,f] of fields.entries()){
@@ -619,12 +652,12 @@ function prStep(req) {
     }
     if(f.key==='uci'&&/^\d{4}-\d{4}$|^\d{2}-\d{4}-\d{4}$/.test(v)){v=v.replaceAll('-','');adapted.push(i);}
     if(!empty){
-      if(getValue(el)!==v)conflicts.push(i);else{matched++;verified.push(i);if(!unlocked(el))inherited.push(i);}
+      if(!sameAnswer(i,getValue(el),v))conflicts.push(i);else{matched++;verified.push(i);if(getValue(el)!==v)adapted.push(i);if(!unlocked(el))inherited.push(i);}
     }else if(!unlocked(el)||(f.limit>0&&v.length>f.limit)||/[\x00-\x1f]/.test(v)){
       blank.push(i);if(f.limit>0&&v.length>f.limit)limitFailures[i]=f.limit;
     }else pending.push([i,v]);
   }
-  const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:adapted.filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
+  const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
   if(conflicts.length||blank.length||req.operation==='compare')return result();
   if(req.operation==='fill'){
     if(blocked.length)return fail('A field is unclear. Review this section manually.');
@@ -657,7 +690,9 @@ function prStep(req) {
       setter.call(e,v);
       e.dispatchEvent(new Event('input',{bubbles:true}));
       e.dispatchEvent(new Event('change',{bubbles:true}));
-      if(e.value!==v||!e.validity.valid||e.getAttribute('aria-invalid')==='true'||e.classList.contains('ng-invalid')){return {...result(),interrupted:true,rejected:i};}
+      if(!sameAnswer(i,e.value,v)){return {...result(),interrupted:true,rejected:i,rejection:'readback'};}
+      if(invalidField(e)){return {...result(),interrupted:true,rejected:i,rejection:'validation'};}
+      if(e.value!==v)adapted.push(i);
       verified.push(i);changed++;
       if(!regionWaiting&&!valid())return {...result(),layoutChanged:true};
     }
@@ -669,7 +704,7 @@ function prStep(req) {
   if(!action||!valid()||regionWaiting||blocked.length||!unlocked(action.e)||!visible(action.e)||
      (req.readOnly&&action.e.tagName!=='A')||(!req.allowSave&&action.kind==='save')||
      (action.kind==='add'&&(!req.allowAdd||req.addTable!==action.table||req.addOwner!==action.owner))||
-     (!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some(e=>!e.validity.valid)))
+     (!req.readOnly&&pending.length)||(!req.readOnly&&nodes.some((e,i)=>!blankOf(e,fields[i])&&invalidField(e))))
     return fail('Review the next action manually.');
   if(action.e.tagName==='A'){
     if(route(action.e.href)!==draft)return fail('Link leaves this draft.');

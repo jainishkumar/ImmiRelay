@@ -49,8 +49,10 @@ function setupJourney({source,reset,esc,dl}) {
     return ['English','French'].includes(p.correspondence_lang)&&p.res_same==='Yes'&&
       ['mail_no','mail_street','mail_city','mail_country','mail_region','mail_postal'].every(k=>p[k]?.trim());
   }
+  const findingText=q=>q.person+' · '+q.section+' · '+q.message;
+  const laterFindings=()=>IR.issues(record).items.filter(q=>forms.slice(1).includes(q.form));
   function findings(){
-    const rows=IR.issues(record).items.map(q=>q.person+' · '+q.section+' · '+q.message);
+    const rows=IR.issues(record).items.filter(q=>!forms.slice(1).includes(q.form)).map(findingText);
     for(const p of people()){
       const d=p.data;
       if(d.passport_issue&&d.passport_expiry&&d.passport_issue>=d.passport_expiry)
@@ -145,13 +147,16 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.1')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.2')+' dev</small></div>';
     if(!record)body=home();
     else{
-      const issues=findings(),questions=reviewQuestions();
+      const issues=findings(),later=laterFindings(),questions=reviewQuestions();
       const blocked=!!(issues.length||record.demo),canSetup=setupReady();
-      const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+issues.length+' intake checks outstanding</p>'+
-        (issues.length?'<details open><summary>Questions to resolve</summary>'+list(issues)+'</details>'+(!running&&(!setup||setup.finished)?corrections():''):'<small>Core checks passed. Confirm all answers against the source documents.</small>')+
+      const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+(issues.length+later.length)+' intake checks outstanding</p>'+
+        (issues.length?'<details open><summary>Resolve before IMM 0008</summary>'+list(issues)+'</details>':'')+
+        (later.length?'<details open><summary>Resolve before later forms</summary><p>These findings do not prevent entry into earlier verified forms.</p>'+list(later.map(q=>q.form+' · '+findingText(q)))+'</details>':'')+
+        (!running&&(!setup||setup.finished)&&(issues.length||later.length)?corrections():'')+
+        (!issues.length&&!later.length?'<small>Core checks passed. Confirm all answers against the source documents.</small>':'')+
         (questions.length?'<details open><summary>'+questions.length+' cross-checks for the reviewer</summary>'+list(questions)+'<small>Confirm possible discrepancies against the records. Correct the source and reopen if needed.</small></details>':'')+
         (dirty?'<details open><summary>Save edits before closing</summary>'+password('prnew','New passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase')+button('export','Save encrypted copy')+'</details>':''));
       const runInfo=card('<h3>'+(running?'Working on the active draft':plan.completed?'Review the run':pin?'Paused · '+esc(pin.role)+' draft':'Connect this case')+'</h3>'+
@@ -169,7 +174,7 @@ function setupJourney({source,reset,esc,dl}) {
             button('newPR',blocked?'Start profile setup only':'Start PR application','primary',true)+'</details>':'')+
           (setup&&!setup.finished&&canSetup?'<p>Setup paused. Resume the same draft only; a creation attempt is never repeated.</p>'+button('newPR','Resume application setup','primary',true):'')+
           '<div class="row">'+button('compare',pin&&!plan.completed?'Resume review':'Review portal','',true)+button('fill',pin&&!plan.completed?(plan.phase==='recheck'?'Resume read-back':'Resume agent'):'Run PR agent','primary',true)+'</div>'+
-          (blocked?'<small>Resolve local findings before enabling four-form entry. A complete profile can be created separately without entering unresolved form answers.</small>':'')+
+          (blocked?'<small>Resolve the IMM 0008 intake findings before starting entry. Later-form findings do not block earlier forms.</small>':'')+
           (pin?button('detach','Disconnect draft'):'')+
           '<small>Activate the extension on the intended tab. No automatic declarations, signatures, payments or final submission.</small>')+
           '<ol id="prlog">'+log.slice(-12).map(e=>'<li>'+esc(e)+'</li>').join('')+'</ol>');
@@ -303,7 +308,7 @@ function setupJourney({source,reset,esc,dl}) {
         setup.finished=true;note('Applicant profile verified; four-form hub reached.');
       }
       if(!readOnly&&findings().length){
-        pause('Profile setup is complete. Four-form entry is paused because the intake has unresolved findings. Confirm the missing answers below and then choose Run PR agent on this same draft.');
+        pause('Profile setup is complete. IMM 0008 has unresolved intake findings. Confirm the answers below, then Run PR agent on this same draft.');
         return;
       }
       const result=await drivePR({record,plan,pin,bind:v=>{pin=v;},model,review:readOnly,save:priorSave,addRows:priorRows,revisit:priorVerify,

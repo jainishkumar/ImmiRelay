@@ -31,11 +31,11 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
       '<div class="card"><h1>Invitation unavailable</h1><p>'+esc(blocked)+'</p></div>':
       !firm?'<p>Checking invitation…</p>':
       '<div class="card">'+brand()+'<h1>Confirm your consultant</h1><p>Confirm the website or file source with the firm using a phone number you already trust. Ask for its 16-character verification code separately. The firm details above were supplied by the sender.</p>'+
-      (preview?'<div class="banner">Public preview on GitHub Pages. Use fictional information here. Ask your firm for its approved private or offline option for sensitive records.</div>':'')+
+      (preview?'<div class="banner">Hosted development preview. Use fictional information for testing until security review and live validation are complete. Your answers remain in this browser tab; the return file is encrypted locally.</div>':'')+
       '<div class="field"><label for="verifyCode">Firm verification code</label><input id="verifyCode" maxlength="24" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>'+
       '<p>Your answers stay in this tab until you download or share them. Save a private draft before closing. After 15 minutes without activity the page clears. Only share the final encrypted return with the intended firm.</p>'+
       '<label class="tick"><input id="consent" type="checkbox">I confirmed the source, have permission to provide these household details and agree to prepare them for this firm.</label><div id="clientNote" role="alert"></div><div class="bottom">'+btn('begin','Start intake',true)+'</div></div>')+
-      '<p class="mini">ImmiRelay v0.13.1-dev by Flownex · Independent of IRCC · No account or government login required</p></main>';
+      '<p class="mini">ImmiRelay v0.13.2-dev by Flownex · Independent of IRCC · No account or government login required</p></main>';
   }
   function layout(view,body){
     const pos=Object.keys(labels).indexOf(view);
@@ -44,7 +44,7 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
       '<div class="progress"><i style="width:'+((pos+1)*20)+'%"></i></div>'+
       '<nav class="stages">'+Object.entries(labels).map(([key,label])=>'<button data-action="'+key+'" '+(view===key?'aria-current="step"':'')+' '+(view==='setup'&&key!=='setup'?'disabled':'')+'>'+label+'</button>').join('')+'</nav>'+
       '<div id="draftBox" hidden></div>'+body+
-      '<p class="mini">ImmiRelay v0.13.1-dev by Flownex · Always check with your consultant before sharing. No application is submitted here.</p></main>';
+      '<p class="mini">ImmiRelay v0.13.2-dev by Flownex · Always check with your consultant before sharing. No application is submitted here.</p></main>';
   }
   function setup(c) {
     return '<h1>Who is in your household?</h1><p class="intro">Include your spouse or partner and dependants, even if they will stay behind. Confirm uncertain relationships with your consultant.</p>'+

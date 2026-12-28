@@ -4,14 +4,25 @@ from playwright.sync_api import sync_playwright
 from tempfile import TemporaryDirectory
 import os, sys, json
 out=Path(sys.argv[1]).resolve()
+hosted="--hosted" in sys.argv
+base="https://jainishkumar.github.io/ImmiRelay/preview/v0.13.2/"
 with TemporaryDirectory() as tmp, sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or pw.chromium.executable_path,args=['--no-sandbox'])
-    ctx=browser.new_context(offline=True,accept_downloads=True)
+    ctx=browser.new_context(offline=not hosted,accept_downloads=True)
+    network=[]
+    if hosted:
+        def route(r):
+            url=r.request.url
+            if url in [base+"ImmiRelay.html",base+"intake.html"]:
+                network.append((r.request.method,url));r.fulfill(path=out/"hosted"/url.rsplit("/",1)[1],content_type="text/html")
+            else:
+                network.append((r.request.method,url));r.abort()
+        ctx.route("https://**/*",route);ctx.route("http://**/*",route)
     errors=[]
     def page():
         q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.on('dialog',lambda d:d.accept());return q
     office=page()
-    office.goto((out/'ImmiRelay-v0.13.1-dev.html').as_uri())
+    office.goto(base+'ImmiRelay.html' if hosted else (out/'ImmiRelay-v0.13.2-dev.html').as_uri())
     office.locator('[data-action="office"]').first.click()
     office.locator('[data-office="new"]').click()
     office.locator('#firmName').fill('Synthetic Test Firm')
@@ -30,12 +41,23 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     office.locator('#caseProgram').select_option('pnp')
     office.locator('[data-office="caseNew"]').click()
     office.locator('[data-office="generate"]').wait_for(timeout=30000)
-    office.locator('input[name="delivery"][value="2"]').check()
+    if hosted:
+        assert office.locator('input[name="delivery"][value="0"]').is_checked()
+    else:
+        office.locator('input[name="delivery"][value="2"]').check()
     office.locator('[data-office="generate"]').click()
     code=office.locator('#firmCode').inner_text()
-    with office.expect_download() as d: office.locator('[data-office="portable"]').click()
-    invite=Path(tmp)/'Synthetic-Invitation.html';d.value.save_as(invite)
-    client=page();client.goto(invite.as_uri())
+    client=page()
+    if hosted:
+        invite=office.locator('#signedLink').input_value()
+        assert invite.startswith(base+'intake.html#ir8=') and 'Synthetic case' not in invite
+        client.goto(base+'intake.html')
+        assert client.get_by_text('Invitation unavailable',exact=True).is_visible()
+        client.goto(invite)
+    else:
+        with office.expect_download() as d: office.locator('[data-office="portable"]').click()
+        invite=Path(tmp)/'Synthetic-Invitation.html';d.value.save_as(invite)
+        client.goto(invite.as_uri())
     client.locator('#verifyCode').fill(code)
     client.locator('#consent').check();client.locator('[data-client="begin"]').click()
     client.locator('#marital').select_option('Married');client.locator('#partner').select_option('yes');client.locator('#count').fill('2')
@@ -45,8 +67,9 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     # Build a complete fictional draft using the same local encryption
     # format, then exercise the actual client Resume and Return UI.
     raw=client.evaluate("""async () => {
-      const token=document.querySelector('meta[name=ir-invite]').content;
-      const f=await Relay.readInvitation(token,'offline');
+      const offline=location.protocol==='file:';
+      const token=offline?document.querySelector('meta[name=ir-invite]').content:location.hash.slice(5);
+      const f=await Relay.readInvitation(token,offline?'offline':location.href.split('#')[0]);
       const c=IR.empty();c.id=f.caseRef;c.label='Draft '+f.code;
       c.collection={conditions:{},requests:[...f.requests],status:{}};
       const a=c.adults[0],d=a.data;
@@ -99,5 +122,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     office.locator('[data-office="vaultOpen"]').click()
     office.get_by_text('Synthetic case',exact=True).wait_for(timeout=30000)
     assert not errors,errors
-    print('PASS offline browser journey: firm setup, signed invitation, family intake, checklist, encrypted return, office review and Copilot import')
+    if hosted:
+        assert all(m=='GET' and u in [base+'ImmiRelay.html',base+'intake.html'] for m,u in network),network
+    print('PASS '+('hosted HTTPS' if hosted else 'offline')+' browser journey: firm setup, signed invitation, family intake, checklist, encrypted return, office review and Copilot import')
     ctx.close();browser.close()

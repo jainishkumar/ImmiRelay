@@ -8,7 +8,7 @@ for(const f of ['agent.js','agent-run.js','pr-setup.js'])vm.runInContext(fs.read
 const run=(code)=>vm.runInContext(code,c);
 const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});
-function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0}={}){
+function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm=''}={}){
  let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0;
  const ready=new Set(),donePeople=new Map(),log=[],notes=[];
  const status=()=>!alwaysMissing&&(count>=2||delayedStatus&&count===1&&rosterReads>=4)?'complete':'incomplete';
@@ -69,7 +69,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
    return [{documentId:'d'+doc,result:p}];
  }}
  };
- c.chrome=mock;c.record=record;c.notes=notes;c.IR={guide:(r,f,id)=>[{key:'surname',value:'Sample'},{key:'given',value:'Taylor'}]};
+ c.chrome=mock;c.record=record;c.notes=notes;c.IR={guide:(r,f,id)=>[{key:'surname',value:'Sample'},{key:'given',value:'Taylor'}],issues:()=>({items:deferredForm?[{form:deferredForm,message:'Missing later form answer'}]:[]})};
  const plan=run('newPRPlan()');plan.phase='entry';
  if(startMissing)plan.personDone.add('IMM 0008|'+spouse); // stale flag from older run
  c.testPlan=plan;c.noteFn=(m)=>notes.push(m);
@@ -100,6 +100,10 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  const persistentOverlay=formsFlow({overlayReads:100});await assert.rejects(persistentOverlay.task,/dialog or embedded frame/);
  assert.equal(persistentOverlay.log.filter(x=>x[1]==='finish').length,1);assert.equal(persistentOverlay.log.filter(x=>x[2]==='IMM 5406').length,0);
  console.log('PASS persistent dialog safely stops without dismissal or second click');
+ const scoped=formsFlow({deferredForm:'IMM 5669'});await assert.rejects(scoped.task,/IMM 5669 · 1 intake findings/);
+ assert(scoped.ready.has('IMM 0008')&&scoped.ready.has('IMM 5406'));
+ assert(!scoped.log.some(x=>x[0]==='hub'&&x[2]==='IMM 5669'));
+ console.log('PASS unresolved Schedule A findings do not block IMM 0008 or IMM 5406');
  async function growFlow(oldChanges){
   let count=1,clicks=0;
   const r=JSON.parse(JSON.stringify(record));r.adults[0].rows.education=[{institution:'Example College'},{credential:'Example program'}];

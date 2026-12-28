@@ -3,7 +3,8 @@
 // a signed encrypted .immivault backup preserves the case queue offline.
 globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,clearCase,onSaved}) {
   const $=s=>document.querySelector(s);
-  const templateName='intake-v0.13.1-dev.html';
+  const templateName='intake-v0.13.2-dev.html';
+  const hosted=globalThis.IMMIRELAY_HOSTED?.intake||'';
   let firm,pending,entries=[],self=null,epoch=0,screen='open',link='',offline='',destination='',busy=false,dirty=false;
   const btn=(a,label,primary=false,disabled=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-office="'+esc(a)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
   const nav=(a,label,primary=false)=>'<button class="btn '+(primary?'primary':'')+'" data-action="'+a+'">'+esc(label)+'</button>';
@@ -63,7 +64,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
     if(e&&entries.includes(e)){
       card+=summary(e);
       if(e.record.program!=='pnp')card+='<article class="card"><h2>Manual intake</h2><p>Client invitation automation currently supports Non-Express Entry PNP only. Collect other program details manually in the Review Centre.</p>'+nav('setup','Enter case details',true)+'</article>';
-      else if(['draft','prepared','sent'].includes(e.status))card+='<article class="card"><h2>Send intake invitation</h2><div class="deliveryModes grid"><label class="mode"><input type="radio" name="delivery" value="2" checked> Offline client file<small>Works without a hosted service.</small></label><label class="mode"><input type="radio" name="delivery" value="1"> Firm-hosted link<small>Use the current client template on your HTTPS website.</small></label><label class="mode disabled"><input type="radio" name="delivery" value="0" disabled> ImmiRelay hosted<small>Not published for this development build.</small></label></div><div id="customHost" hidden>'+btn('template','Download hosted client template')+inp('hostPath','Exact HTTPS location of client template','url','placeholder="https://intake.example.org/'+templateName+'"')+'</div><h3>Extra document requests</h3>'+Object.entries(IR.extras).map(([k,v])=>'<label class="tick"><input type="checkbox" name="request" value="'+k+'" '+(e.invitation?.requests.includes(k)?'checked':'')+'>'+esc(v)+'</label>').join('')+'<div class="bottom">'+btn('generate','Prepare invitation',true)+'</div><div id="invitation" hidden></div></article>';
+      else if(['draft','prepared','sent'].includes(e.status))card+='<article class="card"><h2>Send intake invitation</h2><div class="deliveryModes grid"><label class="mode '+(hosted?'':'disabled')+'"><input type="radio" name="delivery" value="0" '+(hosted?'checked':'disabled')+'> ImmiRelay hosted<small>'+(hosted?'Generate a private, case-specific intake invitation. Development testing only.':'Hosted page not configured in this build.')+'</small></label><label class="mode"><input type="radio" name="delivery" value="2" '+(hosted?'':'checked')+'> Offline client file<small>Works without a hosted service.</small></label><label class="mode"><input type="radio" name="delivery" value="1"> Firm-hosted link<small>Use the current client template on your HTTPS website.</small></label></div><div id="customHost" hidden>'+btn('template','Download hosted client template')+inp('hostPath','Exact HTTPS location of client template','url','placeholder="https://intake.example.org/'+templateName+'"')+'</div><h3>Extra document requests</h3>'+Object.entries(IR.extras).map(([k,v])=>'<label class="tick"><input type="checkbox" name="request" value="'+k+'" '+(e.invitation?.requests.includes(k)?'checked':'')+'>'+esc(v)+'</label>').join('')+'<div class="bottom">'+btn('generate','Prepare invitation',true)+'</div><div id="invitation" hidden></div></article>';
       else card+='<article class="card"><h2>Intake already received or being reviewed</h2><p>Review the imported case or create another case. A later return never silently overwrites your reviewed work.</p>'+nav('review','Open Review Centre',true)+'</article>';
     }
     return card+'<article class="card"><h2>Receive client response</h2><p>Import the encrypted return received through your approved channel. It will be matched by the signed case reference, not the filename or current screen. Confirm the sender separately.</p><div class="returnRow">'+inp('clientFile','Encrypted return (.immirelay)','file','accept=".immirelay"')+btn('import','Decrypt & review',true)+'</div>'+note+'</article>';
@@ -169,8 +170,8 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
       if(a==='generate'){
         if(!before||!entries.includes(before)||before.record.program!=='pnp'||!['draft','prepared','sent'].includes(before.status))throw Error('Select an open PNP intake case.');
         discardLink();
-        const mode=$('input[name="delivery"]:checked')?.value, dest=mode==='2'?'offline':mode==='1'?$('#hostPath').value.trim():'';
-        if(!dest)throw Error('Choose offline file or current firm-hosted template.');
+        const mode=$('input[name="delivery"]:checked')?.value, dest=mode==='2'?'offline':mode==='1'?$('#hostPath').value.trim():mode==='0'?hosted:'';
+        if(!dest)throw Error('Choose ImmiRelay hosted, an offline file, or the current firm-hosted template.');
         const requests=Array.from(document.querySelectorAll('input[name="request"]:checked'),x=>x.value);
         const token=await FirmKeys.invite(firm,dest,requests,before.record.id);
         if(!live()||before!==active()||!$('#invitation')?.isConnected||$('input[name="delivery"]:checked')?.value!==mode||JSON.stringify(requests)!==JSON.stringify(Array.from(document.querySelectorAll('input[name="request"]:checked'),x=>x.value))||(mode==='1'&&$('#hostPath').value.trim()!==dest))return;

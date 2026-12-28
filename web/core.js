@@ -112,9 +112,9 @@
     let out = [],
       total = 0,
       done = 0;
-    const add = (p, section, message) => out.push({ person: personName(p), section, message });
     const validate = (p, sections) => {
       for (const sec of sections) {
+        const add = (person,section,message) => out.push({person:personName(person),section,message,form:sec.form||''});
         for (const f of sec.fields) {
           if (!f.r) continue;
           if (f.k === 'dob' && p.data.dob > new Date().toISOString().slice(0, 10))
@@ -137,9 +137,10 @@
             if(c.program==='pnp'&&t.k==='education'){
               const edu=educationAnswers(row);
               const label='Education '+(index+1)+(row.institution?' · '+row.institution:'');
-              if(!edu.credential_type)add(p,sec.title,label+': exact certificate or diploma issued is missing (not years or grades)');
-              if(!edu.field_of_study)add(p,sec.title,label+': field of study is missing');
-              if(!row.institution?.trim())add(p,sec.title,label+': institution is missing');
+              total+=3;
+              if(edu.credential_type)done++;else add(p,sec.title,label+': exact certificate or diploma issued is missing (not years or grades)');
+              if(edu.field_of_study)done++;else add(p,sec.title,label+': field of study is missing');
+              if(row.institution?.trim())done++;else add(p,sec.title,label+': institution is missing');
             }
             for (const col of t.columns) {
               if (

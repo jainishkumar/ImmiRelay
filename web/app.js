@@ -9,7 +9,9 @@
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
       );
   const clientMode = !!globalThis.createClient;
-  const online = !clientMode && ['https:', 'http:'].includes(location.protocol);
+  const hostedOffice = !clientMode && location.protocol==='https:' && window.isSecureContext &&
+    window.top===window.self && location.href===globalThis.IMMIRELAY_HOSTED?.office;
+  const online = !clientMode && ['https:', 'http:'].includes(location.protocol) && !hostedOffice;
   const panel = !clientMode && location.pathname.endsWith('sidepanel.html');
   if (panel) document.body.classList.add('panel');
   let c = R.empty(),
@@ -662,7 +664,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.13.1-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.13.2-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
       (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+
@@ -670,7 +672,7 @@
       (office?(office.hasKeys()?'<button class="btn small primary" data-office="vaultSave">Save vault</button>':'')+button('Open case','open','small')+(office.active()?button('Save case','save','small'):''):button('Open case','open','small')+(panel?'':button('Save encrypted','save','small primary')+button('Export Copilot answers','share','small'))) +
       button('Clear session', 'clear', 'small') +
       (panel ? button('Example', 'demo', 'small') : '') +
-      '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
+      '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(hostedOffice?'Hosted development preview · Fictional test data only · Save before closing':c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
       body +
       '</div></main></div>';
     document.querySelectorAll('.field').forEach((node, i) => {

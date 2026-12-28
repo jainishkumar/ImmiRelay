@@ -228,6 +228,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return adapted||raw;
   };
   const checking=()=>review||plan.phase==='recheck';
+  function verifyFormReady(form){
+    if(checking()||!A.forms.slice(1).includes(form)||typeof IR.issues!=='function')return;
+    const unresolved=IR.issues(record).items.filter(q=>q.form===form);
+    if(unresolved.length)stop(form+' · '+unresolved.length+' intake findings need reviewed answers. Resolve them together in the case review, then resume this draft. Earlier verified forms are preserved.');
+  }
   let tabId=pin?.id,settling=false;
   async function active(){
     live();
@@ -370,6 +375,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
     expected='';
     const hub=page.form==='Application forms';
+    if(!hub)verifyFormReady(page.form);
     // A transition is evidence, never a click alone. Keep the pending
     // transition through Pause/Resume, but do not repeat an uncertain click.
     const transition=plan.pendingTransition;
@@ -529,6 +535,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         plan.completed=true;
         return 'All four recognized digital forms completed and returned to the application overview.'+audit+' Review the draft. Nothing was submitted.';
       }
+      verifyFormReady(action.dest);
       plan.goal=action;
     }
     if(checking()&&action.button)stop('Review stops before buttons. Open the next page manually and resume.');

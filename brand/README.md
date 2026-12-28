@@ -12,6 +12,7 @@ The two interlocking pages represent the handoff from client intake to consultan
 | Browser tab | [ImmiRelay mark](ImmiRelay-Icon.svg) |
 | Extension | [Portal Copilot tile](Portal-Copilot-Icon.svg) and [wordmark](Portal-Copilot.svg) |
 | Social sharing | [1280 × 640 PNG](../docs/github-preview.png) and [LinkedIn personal cover](LinkedIn-Personal-Cover.svg) |
+| Video and logo pack | [Walkthroughs, recording and current vectors](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-Videos-and-Logos.zip) |
 | Monochrome | [Black](ImmiRelay-Black.svg) and [white](ImmiRelay-White.svg) |
 
 Use ImmiRelay for the toolkit and Portal Copilot for the Chrome extension. Use the navy tile with white page folds for the extension. Keep the marks proportional and separate from official government branding.

@@ -16,12 +16,14 @@
 <li>In a dedicated desktop Chrome profile, go to <code>chrome://extensions</code>. Disable any previous copy. Turn on <b>Developer mode</b> and select <b>Load unpacked</b>.</li>
 <li>Select the inner <b>Portal-Copilot</b> folder containing <code>manifest.json</code>. Confirm <b>Entry check</b> and <b>@VERSION@</b>. Pin Portal Copilot from the extensions menu.</li>
 <li>Start with <b>Household-tests.html</b> for 36 offline cases. Example files cannot enable portal entry. Never put fictional answers in an IRCC account.</li></ol>
+<figure><img loading="lazy" src="media/extensions.png" alt="Chrome Extensions with Developer mode enabled and Portal Copilot v@VERSION@ installed"><figcaption>Choose Load unpacked, then check the linked pages icon and the version number.</figcaption></figure>
 <details><summary>Verify the downloaded file</summary><p>Compare the download with the <a href="SHA256SUMS.txt">published SHA-256 checksums</a>. In the download folder, run <code>Get-FileHash .\Portal-Copilot-v@VERSION@.zip -Algorithm SHA256</code> in Windows PowerShell or <code>shasum -a 256 Portal-Copilot-v@VERSION@.zip</code> in macOS Terminal. Stop if the digest differs.</p></details></section>
 
 <section id="pr-run"><div class="step-label"><span>+</span>New in v@VERSION@</div><h2>Use the local PR agent</h2>
+<figure class="fig-agent"><img src="media/agent-start.png" alt="Local PR agent with the Open PR case button"><figcaption>Choose Open PR case for a household. The separate Open case button opens the filing assistant.</figcaption></figure>
 <p>For existing English Non-Express Entry PNP drafts. Only use this preview where authorized. Live IRCC compatibility and saving are unverified. Any change can be retained immediately.</p>
 <ol><li>Choose <b>Open PR case</b> in Portal Copilot. You can launch a separate window for your own role. It shares your Chrome profile. Sign in yourself, open the correct unsubmitted draft and click the extension icon in that tab.</li>
-<li>Choose <b>Open PR case</b>. Use an encrypted <b>.immirelay</b> case without attachments or reuse the one already open in the extension. For a client return use <b>Decrypt &amp; review</b> in ImmiRelay.html first. Export answers only if the backup has attachments.</li>
+<li>Use an encrypted <b>.immirelay</b> case without attachments or reuse the one already open in the extension. For a client return use <b>Decrypt &amp; review</b> in ImmiRelay.html first. Export answers only if the backup has attachments.</li>
 <li>Check every household member and expand the four forms. Check for duplicate identifiers, inconsistent relationships and overlapping trips. Confirm missing details with the applicant. Enter verified corrections and save an encrypted copy. No answer is guessed.</li>
 <li>Verify the person, role, program and application. Choose <b>Review portal</b> for comparisons without writing, or <b>Run PR agent</b> to enter supported blanks. Recognized links and Next buttons can advance automatically. Save and continue requires a separate check. Keep the same draft tab active.</li>
 <li>Use <b>Pause run</b> to stop. Compare each unfamiliar question with the suggested intake field. Confirm only exact matches. Complete unsupported fields yourself. Resume in the same draft. Review the checked and unchecked answers under each form. Reopen the portal draft to verify actual saved values. You can download a count summary without answers.</li></ol>
@@ -70,7 +72,7 @@
 <h3>What do the counts mean?</h3>
 <p><b>Matched</b> counts selected blanks before entry and confirmed values afterward. <b>Skipped</b> covers recognized controls left out or unattempted. <b>Failed</b> means the tool could not confirm an attempted edit. Review every unknown question manually.</p>
 <p>If anything looks wrong, stop. Check the actual values before retrying. <b>Download report</b> produces an optional JSON file with version, role, outcome, form category and counts. Inspect it before sharing.</p>
-<figure class="fig-field-review"><img loading="lazy" src="media/field-review.png" alt="Example selection with one given-name field approved and two fields skipped"><figcaption>This offline example shows one selected field and two skipped fields.</figcaption></figure></section>
+<figure class="fig-field-review"><img loading="lazy" src="media/field-review.png" alt="An offline test shows one answer read back and thirteen skipped controls"><figcaption>One answer matched in this offline example. Thirteen controls were skipped. Check saved values separately.</figcaption></figure></section>
 
 <section id="forms"><div class="step-label"><span>05</span>Form coverage</div><h2>Repeat the check for each relevant section</h2>
 <p>Add needed rows in the portal yourself. Compare the explicit row number with the intake. Approve only the intended blank rows. Partly filled rows stay manual. Recheck after any change of person or form.</p>

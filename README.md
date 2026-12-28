@@ -15,6 +15,8 @@
 
 ## Local PR agent for Non-Express Entry PNP
 
+![Start a household review using Open PR case](docs/media/agent-start.png)
+
 1. Open the kit in Chrome and choose **Open PR case**. Sign in to the official portal using your own role. Open the intended unsubmitted English PNP draft. Click the extension icon on that tab for temporary access.
 2. Open one encrypted **.immirelay** case without attachments. For an encrypted client return, use **Decrypt & review** in ImmiRelay.html first. Export answers only if your case includes documents. Check the household and address any outstanding questions.
 3. Confirm the person, program, draft and authorization. Choose **Review portal** for read-only comparison or **Run PR agent** for assisted entry. It can follow multiple form links, handle separate adult sections, add supported numbered rows and recheck accessible pages. Save and continue requires a separate opt-in. Assume any edit can autosave immediately.
@@ -81,6 +83,10 @@ ImmiRelay brings client intake and file review together. Start a household file,
 
 **[Would you catch this gap in Schedule A?](https://jainishkumar.github.io/ImmiRelay/case-review.html)** Review Alex’s Non-Express Entry PNP intake in seven pages. See a client follow-up message, the dates ImmiRelay flags and a location mismatch that needs your judgment. [Download the PDF](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-RCIC-Carousel.pdf) or [save the PDF with all seven images](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-Carousel.zip).
 
+## What the installed test verified
+
+The [v0.11.0 browser run](https://github.com/jainishkumar/ImmiRelay/actions/runs/52191552248) installed the extension in a disposable Chrome profile. With two fictional adults and one child, the representative example filled 44 controls, added two numbered rows and matched 44 controls again on a second pass. Separate applicant and representative examples checked navigation after an authorized Save and continue. The review suite displayed 36 household files with 71 people. The runner intercepted the portal pages locally. These results cannot confirm live IRCC compatibility, saving or filing readiness.
+
 ## Which tool should I open?
 
 | Your goal | Start here | What you can do |
@@ -119,15 +125,15 @@ Under **Documents**, mark each planning item as received, missing, not applicabl
 
 Choose **Form preview → Scan preview**. Compare the proposed answers with the selected person. Approve the matches, then choose **Simulate layout change** and **Introduce unknown question**. The six preview questions have known alternate labels. The seventh declaration should remain blank.
 
-![Form preview showing six matched fields and an unknown question left for review](brand/screens/practice.png)
+![Offline Form preview showing the sample principal applicant](brand/screens/practice.png)
 
 **Draft follow-up questions.** In Review & validate, select the intended person under Client follow-up. Review the suggested questions about missing dates and family or travel details. Copy them only after checking the recipient. Edits to the draft are temporary. The tool sends no messages.
 
 ### Watch the process
 
 - [LinkedIn demo](https://jainishkumar.github.io/ImmiRelay/media/demo.mp4) shows how a gap becomes a question.
-- [Earlier narrated installation walkthrough](https://jainishkumar.github.io/ImmiRelay/media/setup.mp4) covers the previous two-ZIP workflow, the answers-only export and the local form preview. Use the [current guide](https://jainishkumar.github.io/ImmiRelay/install.html) to install this single kit.
-- [Earlier installed extension test](https://jainishkumar.github.io/ImmiRelay/media/installed-test.mp4) is a silent recording from the [Chromium check](https://github.com/jainishkumar/ImmiRelay/actions/runs/51094055533). It shows the packaged extension page and the Morgan example. No live IRCC data was used.
+- [Narrated installation walkthrough](https://jainishkumar.github.io/ImmiRelay/media/setup.mp4) covers extracting the single kit, installing Portal Copilot and trying the offline practice file.
+- [Installed extension test](https://jainishkumar.github.io/ImmiRelay/media/installed-test.mp4) shows the Morgan practice case in the [tested Chromium build](https://github.com/jainishkumar/ImmiRelay/actions/runs/52191552248). The 29-second recording is silent. It does not show live IRCC entry.
 
 ## Offline intake
 
@@ -172,7 +178,7 @@ Add needed rows manually. Confirm explicit row numbers, the correct household me
 <details>
 <summary>See the one-field review screen with fictional details</summary>
 
-<img src="docs/media/field-review.png" width="335" alt="Portal Copilot shows the selected person, one checked field and the approval control on an offline fixture.">
+<img src="docs/media/field-review.png" width="660" alt="An offline test shows one field read back and thirteen controls skipped.">
 </details>
 
 **Updating and removing it.** Extract the new ZIP into a clean folder. Disable older versions under `chrome://extensions`, then load the new folder and verify its version. Use the matching offline intake and keep your original backups. Older tools cannot read all new fields. To uninstall, click Remove, handle files under the firm’s retention policy and turn off Developer mode if you no longer need it.
@@ -224,6 +230,7 @@ The app uses HTML, CSS, JavaScript and Web Crypto. No server, account or API key
 | [extension/](extension/) | Manifest V3 side panel, action handler and compatibility checks |
 | [website/](website/) | Shared navigation, page templates, styles and public page generator |
 | [docs/](docs/) | Generated GitHub Pages website and downloadable bundles |
+| [Video and brand pack](https://jainishkumar.github.io/ImmiRelay/media/ImmiRelay-Videos-and-Logos.zip) | The walkthroughs, social preview and Marine and Jade artwork |
 | [Logo kit](https://jainishkumar.github.io/ImmiRelay/ImmiRelay-Logos.zip) | Current transparent wordmarks, dark variants and icons |
 | [brand/](brand/) | ImmiRelay and Portal Copilot artwork and screenshots |
 | [tests/](tests/) | Synthetic test cases and browser checks |
@@ -250,7 +257,7 @@ python tests/test_browser.py
 python tests/release.py
 ```
 
-The [browser workflow](https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml) checks the packaged extension in an isolated Chromium profile. The earlier recording uses the Morgan household example. The [Pages deployment history](https://github.com/jainishkumar/ImmiRelay/deployments) tracks publication from the main branch’s docs folder.
+The [browser workflow](https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml) checks the packaged extension in an isolated Chromium profile. The offline recording uses the Morgan household example. The [Pages deployment history](https://github.com/jainishkumar/ImmiRelay/deployments) tracks publication from the main branch’s docs folder.
 
 ## Feedback and project information
 

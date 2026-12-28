@@ -13,7 +13,9 @@ function prStep(req) {
     const path=u.pathname.replace(/^\/en\/(?:rep\/)?applications?\//,'').replace(/\/$/,'');
     if(/(?:^|[-_/])(?:new|start|dashboard|login|logout|register|invite|create|withdraw|delete|review|attest|payment|pay|checkout|fee|sign|signature|declaration|submit|submission|submitted|consent|upload|documents|transmit|finalize|confirmation|complete|client)(?:$|[-_/])/i.test(path))return;
     const parts=path.split('/');
-    if(/^(?:profile|details|forms|imm-?(?:0008|5669|5406|5562))$/i.test(parts[0]))parts.shift();
+    // The live applicant dashboard links to /en/application/case/<draft-id>.
+    // Keep the same draft ID and protected-route restrictions after recognizing the prefix.
+    if(/^(?:case|profile|details|forms|imm-?(?:0008|5669|5406|5562))$/i.test(parts[0]))parts.shift();
     const id=parts.shift();
     if(!id||!(/^\d+$/.test(id)||/^[\da-f]{8}-[\da-f-]{20,48}$/i.test(id)||/^[a-z\d_-]{8,96}$/i.test(id)&&/\d/.test(id))||
        !parts.every(s=>/^(?:\d+|profile|details|overview|forms?|application|edit|section-?\d+|part-?\d+|page-?\d+|(?:imm-?)?(?:0008|5669|5406|5562)|family|personal|history|education|addresses|travel|contact|identity|dependants|dependents|spouse|principal|passport|applicant|mailing|background|personal-history|address-history|personal-details|additional-family-information|travel-history|national-identity-document|education-history|organizations|siblings|children|parents|details-of-family-members|dependant-?\d+|dependent-?\d+)$/i.test(s)))return;
@@ -130,7 +132,22 @@ function prStep(req) {
     e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
-  for(const el of all(controls,area)){
+  const pageControls=all(controls,area);
+  // A real portal dependant editor can repeat the principal applicant DOB ID.
+  // Never resolve duplicate HTML IDs by document order or the first matching node.
+  const controlIds=new Map();
+  for(const el of pageControls)if(el.id)controlIds.set(el.id,(controlIds.get(el.id)||0)+1);
+  if([...controlIds.values()].some(n=>n>1))
+    return fail('Duplicate visible control identifiers. Close the dependant editor or review this page manually.');
+  function controlLabel(el){
+    const aria=norm(el.getAttribute('aria-label'));
+    const labels=[...new Set([...(el.labels||[])].filter(visible).map(title).filter(Boolean))];
+    // Multiple identical visible labels (observed on live DOB) are equivalent;
+    // competing labels or ARIA disagreements are not.
+    if(labels.length>1||aria&&labels.length&&labels[0]!==aria)return '';
+    return labels[0]||(!el.labels?.length?aria:'');
+  }
+  for(const el of pageControls){
     if(el.type==='radio'){
       const box=el.closest('fieldset');
       if(radioPairs.has(box))continue;
@@ -151,10 +168,7 @@ function prStep(req) {
       fields.push({person,key,format:'radio',required:true});
       nodes.push(el);continue;
     }
-    const aria=norm(el.getAttribute('aria-label'));
-    let label=el.labels?.length===1&&visible(el.labels[0])?title(el.labels[0]):'';
-    if(!label&&!el.labels?.length&&aria)label=aria;
-    if(aria&&label!==aria)label='';
+    const label=controlLabel(el);
     let names=[],row,mailing=false,ambiguous=false;
     for(let node=el.parentElement;node&&node!==area;node=node.parentElement){
       if(!node.matches(groups))continue;

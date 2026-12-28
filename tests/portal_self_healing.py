@@ -274,7 +274,7 @@ def run():
         langanswers={'Principal applicant|mother_tongue':'Gujarati','Principal applicant|language_ability':'English','Principal applicant|language_test_answer':'Yes'}
         for html,route in [(lang,'page8'),(lang.replace('Language detail','Language proficiency').replace('nativeLanguage','newNative').replace('testing-yes','changedYes').replace('testing-no','changedNo'),'page12')]:
             open_fixture(html,'/en/application/case/'+DRAFT+'/imm0008/'+route)
-            sc=step();assert sc['blocked']==0 and len(sc['fields'])==3,sc
+            sc=step();assert sc.get('blocked')==0 and len(sc.get('fields',[]))==3,(route,sc)
             res=step(packet(sc,langanswers));assert res['changed']==3,res
             assert step(packet(step(),langanswers,'compare'))['matched']==3
         print('PASS real language fields and nested radio; moved page, renamed IDs and heading recovery');checks+=1

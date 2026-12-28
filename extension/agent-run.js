@@ -359,7 +359,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(page.fields.length)note(name+' · '+r.matched+' matched, '+r.changed+' entered'+(checking()?', '+empty.length+' blank':'')+'.');
   }
   const visited=new Set(),layoutRetries=new Map();
-  const signature=p=>JSON.stringify([p.form,p.fields]);
+  const signature=p=>JSON.stringify([p.form,p.depSection||'',p.fields]);
+  const nextDep={personal:'education',education:'language',language:'passport',passport:'national',national:'roster'};
   const routeKey=p=>p.url+'|'+signature(p);
   let expected='',growth=null;
   plan.personRetries||=new Map();
@@ -378,13 +379,23 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         plan.done.add(A.task({dest:transition.form}));
       }else if(page.rosterPage&&transition.person&&transition.form===page.form){
         const k=A.task({dest:page.form,owner:transition.person});
-        const entry=page.rosterPeople.find(r=>r.role===transition.person);
+        // The roster can render before the saved status is refreshed. Wait
+        // read-only for a bounded interval; never re-click the last Save.
+        let entry=page.rosterPeople.find(r=>r.role===transition.person);
+        if(page.depRoster&&transition.terminal&&entry?.status!=='complete'){
+          for(let i=0;i<8;i++){
+            await delay(500);page=await observe();
+            if(!page.depRoster||page.form!==transition.form)stop('The portal changed while checking the final dependant save.');
+            entry=page.rosterPeople.find(r=>r.role===transition.person);
+            if(entry?.status==='complete')break;
+          }
+        }
         if(!entry)stop('The returning person is not in the verified roster.');
         if(!transition.terminal||page.depRoster&&entry.status!=='complete'){
           plan.personDone.delete(k);
           if(!page.depRoster)stop('The person form returned before its final verified section. No person was marked complete.');
           const retries=(plan.personRetries.get(k)||0)+1;plan.personRetries.set(k,retries);
-          if(retries>1)stop('IRCC still shows Missing Information after rechecking '+transition.person+'. Check the last save, and cancel any Leave-page warning. No person was marked complete.');
+          if(retries>1)stop('IRCC still shows Missing Information after rechecking '+transition.person+'. The final save was not confirmed. Reopen the dependant to identify the unsaved section; cancel any Leave-page warning. No person was marked complete.');
           note('Self-healing · IRCC did not confirm completion for '+transition.person+'. Reopening that person once to verify saved answers.');
           // Recheck the actual controls from the beginning, not the previous
           // in-memory visited-state or assumed saved answers.
@@ -524,10 +535,24 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     }
     expected=action.dest||(action.kind==='back'?'Application forms':'');
     let advanced=false;
+    const depNext=fresh.depEditor&&nextDep[fresh.depSection];
     for(let n=0;n<52;n++){
       await delay(240);
       const t=await active();
       if(t.status==='loading')continue;
+      if(depNext){
+        if(![1,5,12,25,40,51].includes(n)&&t.url===fresh.url)continue;
+        const next=await observe();
+        if(next.depRoster&&next.form===fresh.form){
+          // A premature return is handled by verified roster recovery.
+          advanced=true;break;
+        }
+        if(!next.depEditor||next.sectionOwner!==fresh.sectionOwner||next.sectionPath!==fresh.sectionPath)stop('The dependant changed during navigation. No next action was taken.');
+        if(next.depSection===depNext){advanced=true;break;}
+        if(next.depSection!==fresh.depSection)stop('The dependant wizard skipped a section. Check the current screen; no further action was taken.');
+        // Same heading with changing controls is a render, not navigation.
+        continue;
+      }
       if(t.url!==fresh.url){advanced=true;break;}
       if([1,5,12,25,40,51].includes(n)){
         const next=await observe();

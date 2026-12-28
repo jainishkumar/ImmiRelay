@@ -197,6 +197,7 @@ function setupJourney({source,reset,esc,dl}) {
   function note(s){
     message=s;log.push(s);
     if(by('prstatus'))by('prstatus').textContent=s;
+    if(by('healingCount'))by('healingCount').textContent='Self-healing: '+plan.healed.size+' verified recoveries';
     if(by('prlog'))by('prlog').innerHTML=log.slice(-12).map(x=>'<li>'+esc(x)+'</li>').join('');
   }
   function pause(s){
@@ -207,7 +208,8 @@ function setupJourney({source,reset,esc,dl}) {
   const okay=s=>['Matched','Entered','Rechecked'].includes(s);
   function agentSummary(){
     const stat=[...report.values()];
-    return '<div class="measure">'+[['Checked',stat.filter(okay).length],['Reopened',plan.rechecked.size],['Rows added',plan.rows]].map(([label,n])=>'<div><b>'+n+'</b><small>'+label+'</small></div>').join('')+'</div>';
+    return '<div class="measure">'+[['Checked',stat.filter(okay).length],['Reopened',plan.rechecked.size],['Rows added',plan.rows]].map(([label,n])=>'<div><b>'+n+'</b><small>'+label+'</small></div>').join('')+'</div>'+
+      '<small id="healingCount">Self-healing: '+plan.healed.size+' verified recoveries</small>';
   }
   function answer(q){
     const who=people().filter(p=>/spouse|partner/i.test(q)?p.role==='Spouse / partner':/principal/i.test(q)?p.role==='Principal applicant':
@@ -360,7 +362,7 @@ function setupJourney({source,reset,esc,dl}) {
         try{IR.validateCase(record);}catch{if(old===undefined)delete q.target[q.key];else q.target[q.key]=old;err('Check the answer format.');}
         dirty=true;plan.question=null;note('Answer updated locally. Save a copy and resume.');paint();
       }else if(action==='report'){
-        const summary={version:chrome.runtime.getManifest().version,mode,pagesChecked:plan.screenCount,rowsAdded:plan.rows,localMatches:plan.matchedByModel,rechecked:plan.rechecked.size,forms:forms.map(form=>{
+        const summary={version:chrome.runtime.getManifest().version,mode,pagesChecked:plan.screenCount,rowsAdded:plan.rows,localMatches:plan.matchedByModel,verifiedRecoveries:plan.healed.size,rechecked:plan.rechecked.size,forms:forms.map(form=>{
           const states=[...report.entries()].filter(([k])=>k.startsWith(form+'|')).map(([,s])=>s);
           const available=people().flatMap(p=>IR.guide(record,form,p.id).filter(a=>a.value).map(a=>[form,p.role,a.key].join('|')));
           return {form,observed:seen.has(form),checked:states.filter(okay).length,

@@ -83,6 +83,40 @@ def run():
   s=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
   assert s.get('done'),s
   print('PASS partially rendered authorized hub waits; another draft is refused; completed hub resumes')
+  # Profile captions may be rendered as required labels, accessible names or
+  # a single-control fieldset. A new portal render can expose the caption late.
+  original=PROFILE
+  plain='<label for="language">Preferred language of correspondence</label>'
+  variants=[
+   ('required marker',original.replace(plain,'<label for="language">* Preferred language of correspondence (required):</label>')),
+   ('ARIA association',original.replace(plain,'<span id="language-caption">Preferred language of correspondence (required)</span>').replace('<select id="language"','<select aria-labelledby="language-caption" id="language"')),
+   ('fieldset legend',original.replace('<div id="box-language" >','<fieldset id="box-language">').replace(plain,'<legend>Preferred language of correspondence</legend>').replace('</select></div>','</select></fieldset>',1)),
+   ('multiline helper',original.replace(plain,'<label for="language">Preferred language of correspondence<br>Select English or French</label>')),
+  ]
+  req.update(draft=DRAFT,allowCreate=False)
+  def inspect():return page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+  for name,body in variants:
+   paths['/en/application/profile/'+DRAFT]=body
+   page.goto(HOST+'/en/application/profile/'+DRAFT)
+   s=inspect();assert s.get('action')=='correspondence',(name,s)
+   r=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',{**req,'token':s['token']})
+   assert r.get('acted')=='correspondence' and page.locator('#language').input_value()=='English',(name,r)
+   print('PASS profile self-healing caption:',name)
+  paths['/en/application/profile/'+DRAFT]=original.replace(plain,'<label hidden for="language">Preferred language of correspondence</label>')
+  page.goto(HOST+'/en/application/profile/'+DRAFT)
+  s=inspect();assert s.get('retryable') and 'not yet found' in s.get('error',''),s
+  page.locator('label[for=language]').evaluate('(e)=>e.hidden=false')
+  s=inspect();assert s.get('action')=='correspondence',s
+  page.locator('label[for=language]').evaluate('(e)=>e.innerText="Preferred language of correspondence (required)"')
+  r=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',{**req,'token':s['token']})
+  assert r.get('retryable') and 'No action was taken' in r.get('error','') and not page.locator('#language').input_value(),r
+  assert inspect().get('action')=='correspondence'
+  print('PASS delayed caption and changed inspection recover with no writes on stale page')
+  paths['/en/application/profile/'+DRAFT]=original.replace(plain,plain+sel('second-language','Preferred language of correspondence',['English','French']))
+  page.goto(HOST+'/en/application/profile/'+DRAFT)
+  s=inspect();assert s.get('retryable') and 'multiple (2)' in s.get('error','') and not page.locator('#language').input_value() and not page.locator('#second-language').input_value(),s
+  print('PASS genuinely ambiguous correspondence controls remain untouched')
+  paths['/en/application/profile/'+DRAFT]=original
   # Existing title prevents another creation.
   paths['/en/application/dashboard']=DASH.replace('</main>',f'<a href="/en/application/case/{DRAFT}">View {TITLE}</a></main>')
   page.goto(HOST+'/en/application/dashboard');req.update(draft='',allowCreate=True)

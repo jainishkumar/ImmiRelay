@@ -135,6 +135,8 @@ function prStep(req) {
   const appEducation=principalSection(7,'Education/occupation detail')||depHead('Education/occupation details');
   const languageSignature=all('fieldset > legend',area).some(h=>title(h)==='Native language/mother tongue')&&all('fieldset > legend',area).some(h=>title(h)==='Are you able to communicate in English and/or French?')&&all('fieldset',area).some(f=>norm(f.innerText.trim().split('\n')[0])==='Have you taken a test from a designated testing agency to assess your English or French skills?');
   const appLanguage=principalSection(8,'Language detail')||depHead('Language Details')||!!verifiedForm&&form==='IMM 0008'&&languageSignature&&(depEditor||/^\/en\/(?:rep\/)?application\/case\/\d+\/imm0008\/page[1-9]\d?$/i.test(location.pathname));
+  const depSection=depEditor?(appPersonal?'personal':appEducation?'education':appLanguage?'language':appPassport?'passport':appNational?'national':''):'';
+  if(depEditor&&!depSection)return fail('The dependant section is still loading. Wait for its verified heading.');
   const depRoster=principalSection(9,'Dependants');
   let depAllComplete=false,depOwner='';
   if(depRoster){
@@ -616,6 +618,13 @@ function prStep(req) {
       if((depRoster&&depAllComplete||rosterFormComplete)&&e.tagName==='BUTTON'&&title(e)==='Complete and return to application')actions.push({kind:'finish',dest:'Application forms',e,owner:'',table:''});
       continue; // No roster completion/declaration/submit button is exposed.
     }
+    if(depEditor){
+      // Live dependant wizard is a same-URL multi-step form. Intermediate
+      // Continue buttons are not the final save. Never use its back links.
+      const expected=depSection==='national'?'Save and continue':'Continue';
+      if(!anchor&&title(e)===expected)actions.push({kind:'save',dest:'',e,owner:'',table:''});
+      continue;
+    }
     if(hub){
       if(liveHub){
         // Do not treat the sidebar or PDF, declaration, payment or upload controls as form actions.
@@ -667,7 +676,7 @@ function prStep(req) {
   }
   const contactEmailMatch=appContact&&req.contactEmail?all('header, [role=banner]').flatMap(h=>h.innerText.match(/Signed in as\s+[^\s]+/ig)||[]).some(x=>x.replace(/^Signed in as\s+/i,'').trim().toLowerCase()===req.contactEmail.trim().toLowerCase()):null;
   const accountEmailVisible=appContact&&all('header, [role=banner]').some(h=>/Signed in as\s+[^\s@]+@[^\s]+/i.test(h.innerText));
-  const description={role,form,draft,fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,depSection,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
@@ -820,6 +829,19 @@ function prStep(req) {
   }
   const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
   if(conflicts.length||blank.length||req.operation==='compare')return result();
+  // The live dependant wizard persisted values entered with an ordinary
+  // focus/input/change/blur sequence. A DOM value alone is not proof that its
+  // form model has committed the control. Complete the visible control's
+  // normal focus lifecycle (including date masks) before checking readback.
+  const focusField=e=>{e.focus({preventScroll:true});return e.isConnected&&visible(e)&&unlocked(e)&&safe();};
+  const finishField=e=>{
+    if(!e.isConnected)return;
+    e.blur();
+    // The side panel may own browser focus. Angular's untouched state is
+    // observable in the DOM; invoke the ordinary blur event only if native
+    // blur did not reach that still-untouched control.
+    if(e.classList.contains('ng-untouched'))e.dispatchEvent(new FocusEvent('blur',{bubbles:false}));
+  };
   if(req.operation==='fill'){
     if(blocked.length)return fail('A field is unclear. Review this section manually.');
     // A dependent region menu can appear only after its country is set.
@@ -836,13 +858,13 @@ function prStep(req) {
       if(!valid()||!unlocked(e)||!(blankOf(e,fields[i])||e.type==='checkbox'&&!e.checked&&v==='No'))return {...result(),interrupted:true};
       if(e.type==='checkbox'){
         if(v!=='No'||e.checked)return {...result(),interrupted:true};
-        e.click();if(getValue(e)!==v)return {...result(),interrupted:true};
+        if(!focusField(e))return {...result(),interrupted:true};e.click();finishField(e);if(getValue(e)!==v)return {...result(),interrupted:true};
         verified.push(i);changed++;if(!valid())return {...result(),layoutChanged:true};continue;
       }
       if(e.type==='radio'){
         const chosen=radioPairs.get(e.closest('fieldset'))[v];
         if(!chosen||!unlocked(chosen))return {...result(),interrupted:true};
-        chosen.click();
+        if(!focusField(chosen))return {...result(),interrupted:true};chosen.click();finishField(chosen);
         if(getValue(e)!==v)return {...result(),interrupted:true};
         verified.push(i);changed++;if(!valid())return {...result(),layoutChanged:true};continue;
       }
@@ -872,6 +894,13 @@ function prStep(req) {
     // Preserve Angular/router event handling and its own save lifecycle.
     // Forced location.assign performs a document unload and can discard the unsaved draft.
     action.e.click();
-  }else action.e.click();
+  }else{
+    // Move focus to the real navigation button like an ordinary user click.
+    // If this commits/changes a previously inspected answer, do not navigate
+    // until the controller re-verifies the screen.
+    action.e.focus({preventScroll:true});
+    if(!valid()||!same(previous.values,values())||!unlocked(action.e))return fail('The page changed when the save control received focus. Current entries were not discarded.');
+    action.e.click();
+  }
   return {moved:true};
 }

@@ -50,7 +50,7 @@ jobs:
           with ZipFile('Portal-Copilot-v0.12.1-dev.zip','w',compression=ZIP_DEFLATED) as z:
               for name in files:
                   data=json.dumps(m,indent=2).encode() if name=='manifest.json' else (root/name).read_bytes()
-                  if name in ('app.js','copilot.js'):data=data.replace(b'0.11.1',b'0.12.1-dev')
+                  if name in ('app.js','copilot.js','desk.js'):data=data.replace(b'0.11.1',b'0.12.1-dev')
                   z.writestr('Portal-Copilot/'+name,data)
               z.writestr('DEVELOPMENT-PREVIEW.txt','Offline regression candidate only. Live installed extension four-form entry and independent security assessment are pending. Do not use for filing or submit any test application. No client data is included. Disable the old unpacked extension before loading this candidate. Extract the ZIP and choose the Portal-Copilot folder containing manifest.json. Check Chrome shows 0.12.1.')
           with ZipFile('Portal-Copilot-v0.12.1-dev.zip') as z:

@@ -108,6 +108,18 @@ def run():
         open_fixture(html,'/en/application/case/'+DRAFT+'/submission')
         assert step().get('error')
         print('PASS same-draft navigation only; protected submission and cross-draft links denied');checks+=1
+        # Observed IRCC travel page uses pageId only, with a submit-type
+        # Save and continue button. Never treat general submission as save.
+        travel=form('Supplementary information - Your travels',
+            group('Principal applicant',group('Trip 1',field('live_trip','Destination (city, country)')))+
+            '<button type="submit">Save and continue</button><button type="submit">Submit application</button>')
+        path='/en/application/case/'+DRAFT+'/imm5562?pageId=page2'
+        open_fixture(travel,path)
+        scan=step();assert scan.get('form')=='IMM 5562' and scan.get('blocked')==0,scan
+        assert len(scan['actions'])==1 and scan['actions'][0]['kind']=='save',scan
+        for suffix in ['&submit=true','&pageId=page3','&documentId=123','&formId=123']:
+            open_fixture(travel,path+suffix);assert step().get('error'),suffix
+        print('PASS verified travel route, exact save control, rejected unexpected query and submission');checks+=1
         assert not unexpected,unexpected
         ctx.close();browser.close()
         print('PASS',checks,'offline fixture scenarios; no external requests, no real applicant data.')

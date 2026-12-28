@@ -8,8 +8,17 @@ function prStep(req) {
   const host='https://prson-srpel.apps.cic.gc.ca';
   function route(href){
     const u=new URL(href);
-    if(u.origin!==host||u.username||u.password||u.search||u.hash||
+    if(u.origin!==host||u.username||u.password||u.hash||
       !/^\/en\/(?:rep\/)?applications?\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\/?$/i.test(u.pathname))return;
+    // Live 5406/5669 person pages use precisely these opaque identifiers.
+    if(u.search){
+      if(!/^\/en\/(?:rep\/)?application\/case\/\d+\/imm(?:5406|5669)$/i.test(u.pathname))return;
+      const params=[...u.searchParams];
+      if(params.length!==3||new Set(params.map(([k])=>k)).size!==3||
+        !/^page[1-9]\d?$/i.test(u.searchParams.get('pageId')||'')||
+        !/^\d{1,20}$/.test(u.searchParams.get('documentId')||'')||
+        !/^[a-f0-9]{24}$/i.test(u.searchParams.get('formId')||''))return;
+    }
     const path=u.pathname.replace(/^\/en\/(?:rep\/)?applications?\//,'').replace(/\/$/,'');
     if(/(?:^|[-_/])(?:new|start|dashboard|login|logout|register|invite|create|withdraw|delete|review|attest|payment|pay|checkout|fee|sign|signature|declaration|submit|submission|submitted|consent|upload|documents|transmit|finalize|confirmation|complete|client)(?:$|[-_/])/i.test(path))return;
     const parts=path.split('/');
@@ -46,8 +55,11 @@ function prStep(req) {
   if(mains.length>1)return fail('Multiple application areas. Choose one form.');
   const area=mains[0]||document.body;
   const headings=all(head,area);
-  const critical=()=>all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*Background\s*\/\s*Declaration\b/ig,'')))||
-    all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h)));
+  const liveHub= /^\/en\/(?:rep\/)?application\/case\/\d+$/i.test(location.pathname)&&
+    headings.some(h=>/^digital forms for provincial nominee program \(pnp\)$/i.test(title(h)))&&
+    /application status:\s*initiated/i.test(area.innerText)&&/category you.re applying under:\s*provincial nominee program \(pnp\)/i.test(area.innerText);
+  const critical=()=>!liveHub&&(all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*\(?Background\s*\/\s*Declaration\)?/ig,'')))||
+    all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h))));
   if(critical())return fail('Protected step. Review this page yourself. No further action taken.');
   const validation=()=>all('[aria-invalid=true],[role=alert],.invalid-feedback,.error-message',area)
     .some(e=>e.getAttribute('aria-invalid')==='true'||!!title(e));
@@ -57,10 +69,17 @@ function prStep(req) {
   const formHeads=headings.filter(e=>ids(title(e)).length);
   const formIds=formHeads.flatMap(e=>ids(title(e)));
   const profile=!formIds.length&&headings.some(e=>/^your profile$/i.test(title(e)))&&/\bprincipal applicant\b/i.test(area.innerText);
-  const hub=headings.some(h=>h.matches('h1,h2')&&/^(?:application (?:details|forms|summary)|your application|permanent residence application|online forms|digital forms|non[- ]express entry pnp)$/i.test(title(h)))&&!all(controls,area).length;
-  const form=hub?'Application forms':profile?'Your profile':formIds.length===1&&forms.includes(formIds[0])?formIds[0]:null;
-  if(!form)return fail('No single supported IMM form or application overview. Open the relevant form.');
+  const hub=liveHub||headings.some(h=>h.matches('h1,h2')&&/^(?:application (?:details|forms|summary)|your application|permanent residence application|online forms|digital forms|non[- ]express entry pnp)$/i.test(title(h)))&&!all(controls,area).length;
   const urlForm=location.pathname.match(/\/(?:imm-?)?(0008|5406|5669|5562)(?:\/|$)/i);
+  const formHeading=title(headings.find(h=>h.matches('h1')));
+  const observed={'IMM 0008':/^generic application form for canada \(imm 0008\)$/i,'IMM 5406':/^additional family information$/i,
+    'IMM 5669':/^schedule a \(background\/declaration\)$/i,'IMM 5562':/^supplementary information [-–] your travels$/i};
+  const routeForm=urlForm?'IMM '+urlForm[1]:'';
+  const verifiedForm=routeForm&&observed[routeForm]?.test(formHeading);
+  const form=hub?'Application forms':profile?'Your profile':verifiedForm?routeForm:formIds.length===1&&forms.includes(formIds[0])?formIds[0]:null;
+  if(!form)return fail('No single supported IMM form or application overview. Open the relevant form.');
+  const intro=!!verifiedForm&&!all(controls,area).length&&headings.some(h=>/^before you get started$/i.test(title(h)))&&
+    all('a,button',area).filter(e=>/^continue$/i.test(title(e))).length===1;
   if(!hub&&urlForm&&form!=='IMM '+urlForm[1])return fail('The heading and route indicate different forms.');
   const who=s=>{
     s=s.replace(/^(?:section|part) [a-z0-9]+\s*[-–:.]\s*/i,'').replace(/^the /i,'');
@@ -132,7 +151,7 @@ function prStep(req) {
     e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
-  const pageControls=all(controls,area);
+  const pageControls=hub||intro?[]:all(controls,area);
   // A real portal dependant editor can repeat the principal applicant DOB ID.
   // Never resolve duplicate HTML IDs by document order or the first matching node.
   const controlIds=new Map();
@@ -216,7 +235,7 @@ function prStep(req) {
     nodes.push(el);
   }
   if(regionWaiting&&!fields.some(f=>f.key==='mail_country'))return fail('Select the mailing country manually and check the province.');
-  if(!hub&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
+  if(!hub&&!intro&&!fields.length)return fail('This section has no safely matched controls. Complete it manually, then resume on the next page.');
   const actions=[];
   for(const e of all('a[href],button[type=button]',area)){
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
@@ -226,6 +245,16 @@ function prStep(req) {
     if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t)continue;
     let kind='',dest='',table='',owner='';
     if(hub){
+      if(liveHub){
+        // Do not treat the sidebar or PDF, declaration, payment or upload controls as form actions.
+        const row=e.closest('tr,[role=row]');
+        const f=ids(t);
+        if(e.tagName==='BUTTON'&&row&&f.length===1&&forms.includes(f[0])&&
+            /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(t)&&ids(title(row)).every(x=>x===f[0])&&
+            /\b(?:in progress|not started|ready to submit)\b/i.test(title(row)))
+          actions.push({kind:'form',dest:f[0],e,owner:'',table:''});
+        continue;
+      }
       const named=t.match(/^((?:(?:open|edit|continue|view)\s+)?IMM\s*-?\s*\d{4})\s+[-–—·:]\s+(.+)$/i);
       if(named){
         owner=who(named[2]);
@@ -263,7 +292,7 @@ function prStep(req) {
     }
     if(kind)actions.push({kind,dest,e,owner,table});
   }
-  const description={role,form,draft,fields,regionWaiting,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,fields,regionWaiting,intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table})=>({kind,dest,owner,table,button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);

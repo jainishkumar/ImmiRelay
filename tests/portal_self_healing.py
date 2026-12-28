@@ -243,6 +243,28 @@ def run():
         assert page.locator('#passportNumber').input_value()=='X12345678'
         assert step(packet(step(),p,'compare'))['matched']==4
         print('PASS coded issuing country, exact date masks, and refuses an overlength ID without truncation');checks+=1
+        # Actual IMM 0008 page7: verified principal-only route and the two
+        # education/occupation fieldsets. IDs can change; exact labels and
+        # groups must still agree. Unknown extras stop before any writes.
+        education=form('Generic application form for Canada (IMM 0008)',
+            '<h2>Education/occupation detail</h2>'+group('Education information',
+            '<label for="educationLevel">Highest level of education</label><select id="educationLevel" aria-required="true"><option value="0: null">Select</option><option value="7: B">Bachelor’s Degree</option><option value="8: M">Master’s Degree</option></select>'+field('numberOfYear','Number of years of education in total'))+
+            group('Occupation information',field('currentOccupation','Current occupation')+field('intendedOccupation','Intended occupation'))+'<button>Save and continue</button>')
+        edpath='/en/application/case/'+DRAFT+'/imm0008/page7'
+        ed={'Principal applicant|education_level_choice':'Bachelor’s Degree','Principal applicant|education_total_years':'17','Principal applicant|occupation':'Example Assistant','Principal applicant|intended_occupation':'Example Technician'}
+        for html in (education,education.replace('educationLevel','renamed_level').replace('numberOfYear','renamed_years').replace('currentOccupation','renamed_current').replace('intendedOccupation','renamed_intended')):
+            open_fixture(html,edpath)
+            scan=step();assert scan['blocked']==0 and len(scan['fields'])==4,scan
+            res=step(packet(scan,ed));assert res['changed']==4,res
+            assert step(packet(step(),ed,'compare'))['matched']==4
+        print('PASS actual education and occupation section, coded choices and all renamed IDs');checks+=1
+        open_fixture(education.replace('</main>',field('extra','Unknown legal declaration')+'</main>'),edpath)
+        scan=step();assert scan['blocked']>0,scan
+        res=step(packet(scan,ed));assert res.get('error') and not page.locator('#numberOfYear').input_value(),res
+        print('PASS extra unknown education control prevents all writes');checks+=1
+        open_fixture(education.replace('Number of years of education in total','Other unspecified years'),edpath)
+        assert 'Education/occupation controls' in step().get('error','')
+        print('PASS missing education mapping is identified by section and never guessed');checks+=1
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.
         for value,expected in [('2: 02','conflicts'),('0: null','blank')]:

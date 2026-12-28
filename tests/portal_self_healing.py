@@ -295,8 +295,8 @@ def run():
         open_fixture(personal_dep,dep_path)
         scope={'roster':listed,'owner':'Spouse / partner','ownerPath':dep_path}
         sc=step(scope);assert sc.get('sectionOwner')=='Spouse / partner' and sc['blocked']==0,sc
-        a={'Spouse / partner|surname':'Sample','Spouse / partner|given':'Taylor','Spouse / partner|dob':'1991-03-04'}
-        res=step({**scope,**packet(sc,a,'compare')});assert res['matched']==3 and len(res['inherited'])==3,res
+        locked_dep_answers={'Spouse / partner|surname':'Sample','Spouse / partner|given':'Taylor','Spouse / partner|dob':'1991-03-04'}
+        res=step({**scope,**packet(sc,locked_dep_answers,'compare')});assert res['matched']==3 and len(res['inherited'])==3,res
         open_fixture(personal_dep.replace('1991/03/04','1991/03/05'),dep_path);assert step(scope).get('error')
         open_fixture(personal_dep.replace('<option selected>Spouse</option>','<option selected>Child</option>'),dep_path);assert step(scope).get('error')
         print('PASS verified locked spouse identity, inherited answers and relationship discrepancy stops');checks+=1
@@ -308,6 +308,31 @@ def run():
         res=step({**scope,**packet(sc,answers)});assert res['changed']==3,res
         assert step({**scope,**packet(step(scope),answers,'compare')})['matched']==3
         print('PASS same-route dependant language, no ambiguous owner, exact Continue only and correct spouse answers');checks+=1
+        travel_b=form('Supplementary information - Your travels','<h2>Section B: Your spouse or common-law partner</h2><input id="haveNotTravelled" type="checkbox"><label for="haveNotTravelled">Did not travel</label><button type="submit">Save and continue</button>')
+        open_fixture(travel_b,'/en/application/case/'+DRAFT+'/imm5562?pageId=page3')
+        roster_scope={'roster':listed};sc=step(roster_scope);assert sc.get('blocked')==0 and sc['fields'][0]['person']=='Spouse / partner',sc
+        res=step({**roster_scope,**packet(sc,{'Spouse / partner|travel_answer':'No'})});assert res['changed']==1,res
+        travel_c=form('Supplementary information - Your travels','<h2>Section C: Your dependant children 18 years or older</h2><input id="haveNotTravelled" type="checkbox"><label for="haveNotTravelled">Did not travel</label>'+field('trip-givenName-0','Given name(s)')+'<button type="submit">Complete and return to application</button><button type="submit">Submit application</button>')
+        open_fixture(travel_c,'/en/application/case/'+DRAFT+'/imm5562?pageId=page4')
+        sc=step(roster_scope);assert sc.get('blocked')==0 and not sc['fields'] and [a['kind'] for a in sc['actions']]==['finish'],sc
+        assert step({'roster':listed+[{'role':'Dependent 1','dob':'1990-01-01','given':'Adult','surname':'Child'}]}).get('error')
+        print('PASS spouse travel/no trips and empty adult-child section; refuses unverified adult-child entries and submission');checks+=1
+        limits_travel=form('Supplementary information - Your travels','<h2>Section A: Principal applicant (yourself)</h2>'+group('Trip 1',field('trip-length-0','Length (for example: 6 days)')+field('trip-purpose-0','Purpose of travel (for example: business)'))+'<button type="submit">Save and continue</button>')
+        open_fixture(limits_travel,'/en/application/case/'+DRAFT+'/imm5562?pageId=page2')
+        ta={'Principal applicant|travel.0.duration':'approximately 10+ hours','Principal applicant|travel.0.purpose':'Family visit- Grandfather’s Surgery'}
+        sc=step();assert [f['limit'] for f in sc['fields']]==[16,31],sc
+        res=step(packet(sc,ta));assert res['changed']==2 and len(res['adapted'])==2,res
+        assert page.locator('#trip-length-0').input_value()=='Approx. 10+ hrs' and page.locator('#trip-purpose-0').input_value()=="Visit for grandfather's surgery"
+        assert step(packet(step(),ta,'compare'))['matched']==2
+        print('PASS Angular-only travel length limits; preserve meaning rather than truncate');checks+=1
+        fam_path='/en/application/case/'+DRAFT+'/imm5406?documentId=12345&formId='+'b'*24+'&pageId=page4'
+        fam_scope={'roster':listed,'owner':'Spouse / partner','ownerRef':'12345|'+'b'*24}
+        fam=form('Additional family information','<h2>Section C: Siblings</h2>'+group('Siblings 1',field('relationship0','Relationship')+field('fullName0','Full name')+field('countryOfBirth0','Country/territory of birth'))+'<button type="button">Add another</button><button type="submit">Save and continue</button>')
+        open_fixture(fam,fam_path);assert step({'roster':listed,'owner':'Spouse / partner','ownerRef':'12345|'+'c'*24}).get('error')
+        sc=step(fam_scope);assert sc.get('blocked')==0 and all(f['person']=='Spouse / partner' for f in sc['fields']),sc
+        fa={'Spouse / partner|siblings.0.relation':'Brother','Spouse / partner|siblings.0.name':'Example Sibling','Spouse / partner|siblings.0.birth_country':'India'}
+        res=step({**fam_scope,**packet(sc,fa)});assert res['changed']==3,res
+        print('PASS real sibling row mapping across query-page changes, rejects mismatched person document');checks+=1
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.
         for value,expected in [('2: 02','conflicts'),('0: null','blank')]:

@@ -29,12 +29,10 @@ function setupJourney({source,reset,esc,dl}) {
     return '<div class="row">'+button('rep','Representative portal')+button('own','Applicant portal')+'</div>';
   }
   function home(){
-    return card('<h3>1 &nbsp; Open your portal</h3><p>Open a separate Chrome window for your own role. Sign in and click the Copilot icon on the applicant dashboard to start a new English PNP draft, or on an existing draft to resume. You can skip this if the draft is already open.</p>'+navigation()+
-      '<small>The new window shares your Chrome profile. It does not transfer the case. Sign-in and representative client invitations stay with you. Applicant draft creation requires a separate confirmation.</small>')+
-      card('<h3>2 &nbsp; Open the case once</h3><p>Choose an encrypted case or reviewed answers file without attachments. Review on this device before connecting to the portal.</p>'+
+    return card('<h3>Open the case</h3><p>Choose an encrypted case or reviewed answers file without attachments. Review on this device before connecting to the portal.</p>'+
         '<label>ImmiRelay file<input id="prfile" type="file" accept=".immirelay"></label>'+password('prpass','Case passphrase')+
         button('open','Open and review','primary')+'<small>Have a client return? Decrypt it in ImmiRelay.html first. For a case with attachments, export answers only.</small>')+
-        button('close','Back');
+        '<details><summary>Need to open the PR portal?</summary><p>Sign in, then click the Copilot icon on the intended draft or dashboard. Representative entry is not live verified.</p>'+navigation()+'</details>';
   }
   function setupReady(){
     if(!record||record.demo||record.program!=='pnp')return false;
@@ -140,7 +138,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Local PR agent</b><small>Non-Express Entry PNP &nbsp; / &nbsp; Preview</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · 0.12.4 dev</small></div>';
     if(!record)body=home();
     else{
       const issues=findings(),questions=reviewQuestions();
@@ -256,7 +254,10 @@ function setupJourney({source,reset,esc,dl}) {
     const q=plan.question;
     if(!q)return '';
     const context='<small>'+esc(q.form+' · '+q.f.person)+'</small>';
-    if(q.input)return '<div class="learn">'+context+'<label>'+esc(q.label)+'<input autocomplete="off" id="prExtra" maxlength="500" type="'+(['date','month'].includes(q.type)?q.type:'text')+'"></label><p>Use the applicant’s confirmed answer. This changes your local working copy.</p>'+button('confirmAnswer','Update local answer')+'</div>';
+    if(q.input){
+      const input=q.options?.length?'<select id="prExtra"><option value="">Confirm the answer</option>'+q.options.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select>':'<input autocomplete="off" id="prExtra" maxlength="500" type="'+(['date','month'].includes(q.type)?q.type:'text')+'">';
+      return '<div class="learn">'+context+'<label>'+esc(q.label)+input+'</label><p>Use the applicant’s confirmed answer. This changes your local working copy.</p>'+button('confirmAnswer','Update local answer')+'</div>';
+    }
     return '<div class="learn">'+context+'<h4>Which answer belongs here?</h4><p>“'+esc(q.f.caption)+'”</p><label>Intake field<select id="proposal"><option value="">Choose after checking</option>'+
       q.choices.map(c=>'<option value="'+esc(c.k)+'">'+esc(c.a.label)+(q.selected===c.k?' · suggested':'')+'</option>').join('')+
       '</select></label><div id="candidate"></div><small>Check the exact page wording and value. Approval applies only to this question, person and row during this case.</small>'+button('map','Confirm match')+'</div>';
@@ -377,5 +378,18 @@ function setupJourney({source,reset,esc,dl}) {
     finally{if(epoch===current)busy=false;}
   });
   chrome.tabs?.onActivated?.addListener(()=>{if(running)pause('Active tab changed. Run paused.');});
+  if(document.body.dataset.prOnly==='true'){
+    let lastInteraction=Date.now();
+    for(const event of ['pointerdown','keydown','input'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{passive:true});
+    setInterval(()=>{if(record&&!running&&!busy&&Date.now()-lastInteraction>=15*60*1000){reset();lastInteraction=Date.now();}},30000);
+  }
   return {wipe};
+}
+
+// Dedicated PR side panel. No unrelated workspace or AI worksheet loads.
+if(document.body.dataset.prOnly==='true'){
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const dl=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
+  const panel=setupJourney({source:()=>null,reset:()=>{panel.wipe();document.querySelector('#runLauncher button').click();},esc,dl});
+  document.querySelector('#runLauncher button').click();
 }

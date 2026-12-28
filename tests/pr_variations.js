@@ -4,6 +4,15 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
 (async()=>{
  const record=IR.empty(),person=record.adults[0];assert.equal(prDerivedAnswer(record,person,'spouse_given').value,'');assert.equal(prDerivedAnswer(record,person,'previous_residence_answer').value,'');
  assert.equal(prDerivedAnswer(record,person,'passport_valid').value,'');
+ person.data.education_level='Bachelor of Example Studies (BES); 17 whole years recorded for portal.';
+ Object.assign(person.data,{primary_years:'5',secondary_years:'7',college_years:'4',other_years:'1'});
+ assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'Bachelor’s Degree');
+ assert.equal(prDerivedAnswer(record,person,'education_total_years').value,'17');
+ person.data.other_years='2';assert.equal(prDerivedAnswer(record,person,'education_total_years').value,'');
+ person.data.education_level='Some education, uncertain level';assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'');
+ person.data.education_level='Master’s Degree';assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'Master’s Degree');
+ person.data.education_level='None';assert.equal(prDerivedAnswer(record,person,'education_level_choice').value,'None');
+ console.log('PASS verified education levels, total-year agreement, and no guess on conflicting or ambiguous credentials');
  person.data.national_id_expiry='No expiry shown';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'');
  person.data.national_id_portal_no_expiry='3000-01-01';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'3000-01-01');
  person.data.national_id_expiry='2031-01-02';assert.equal(prDerivedAnswer(record,person,'national_id_expiry').value,'2031-01-02');

@@ -36,7 +36,6 @@
     ['documents', 'Documents'],
     ['review', 'Review & validate'],
     ['guide', 'Filing assistant'],
-    ['practice', 'Form preview'],
   ];
   if (online) nav.splice(0, 1);
   const allPeople = () => [...c.adults, ...c.children];
@@ -200,7 +199,6 @@
         'Choose the application pathway and household. The intake adapts to the family and selected program.',
       ) +
       '<div class="card"><div class="cardhead"><h2>Application profile</h2>' +
-      button('Open example', 'demo', 'small') +
       '</div><div class="grid">' +
       '<div class="field span2"><label>Case reference / client label</label><input id="label" value="' +
       esc(c.label) +
@@ -235,7 +233,7 @@
       '</div><div class="banner">Before entering client information, confirm your firm has approved this workflow and you have authority to collect it. Use a trusted device. Save an encrypted copy before closing.</div><div class="bottom">' +
       button('Create / update case', 'applysetup', 'primary') +
       '</div></div>' +
-      '<div class="grid"><div class="card"><h2>Client intake</h2><p class="muted">One profile for each applicant, partner and dependant. Includes timelines, family members and program-specific questions.</p></div><div class="card"><h2>Filing assistant</h2><p class="muted">Review answers by person and form in the app or Portal Copilot. Copy a verified answer at a time. Form preview is local. You control entry in the official portal.</p></div></div>'
+      '<div class="grid"><div class="card"><h2>Client intake</h2><p class="muted">One profile for each applicant, partner and dependant. Includes timelines, family members and program-specific questions.</p></div><div class="card"><h2>Filing assistant</h2><p class="muted">Review answers by person and form, then export a reviewed, encrypted answers-only case for Portal Copilot.</p></div></div>'
     );
   }
   const chooseSection = (sections, active) =>
@@ -659,7 +657,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.8.2<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.12.4-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel ? copilotLogo() : esc(c.label)) +
       '</strong><small>' +
       esc(label()) +
@@ -667,13 +665,10 @@
       button('Open case', 'open', 'small') +
       (panel
         ? ''
-        : button('Save encrypted', 'save', 'small primary') + button('Share answers', 'share', 'small')) +
+        : button('Save encrypted', 'save', 'small primary') + button('Export Copilot answers', 'share', 'small')) +
       button('Clear session', 'clear', 'small') +
       (panel ? button('Example', 'demo', 'small') : '') +
       '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
-      (office&&caseLoaded&&c.program==='pnp'&&view!=='office'&&globalThis.PracticeSession?
-        '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 18px;margin-bottom:20px;background:#e1f7ef;border:1px solid #b5e2d7;border-radius:12px;color:#0c233b"><div><b>Offline practice</b><br>Watch the agent fill and recheck this household on simulated PR screens. No login needed.</div>'+
-        button('Test all 4 forms','fourtest','btn primary')+'</div>':'')+
       body +
       '</div></main></div>';
     document.querySelectorAll('.field').forEach((node, i) => {

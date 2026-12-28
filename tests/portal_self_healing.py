@@ -155,6 +155,9 @@ def run():
         open_fixture(form(chead,'<h2>Contact information</h2>'),cpath)
         assert 'still loading' in step().get('error','')
         print('PASS heading-only contact page requests bounded read-only recovery, not manual entry');checks+=1
+        open_fixture(form(chead,'<h2>Personal details</h2>'),'/en/application/case/'+DRAFT+'/imm0008/page3')
+        assert 'still loading' in step().get('error','')
+        print('PASS first reported Personal details heading-only pause is retryable');checks+=1
         def radio_pair(name,id1,id2,labels=('Yes','No'),checked='',disabled=False):
             return ''.join(f'<input type="radio" name="{name}" id="{i}" '+('checked ' if i==checked else '')+('disabled ' if disabled else '')+f'><label for="{i}">{escape(l)}</label>' for i,l in zip((id1,id2),labels))
         def dropdown(id,label,options,selected='',disabled=False):
@@ -176,6 +179,8 @@ def run():
             '<fieldset><div><span>Do you want us to contact you using the email address used for this account?</span>'+radio_pair('emailContact','contactYes','contactNo')+'</div></fieldset>'+
             '<div id="emailPlaceholder"></div><button id="saveContact" disabled>Save and continue</button><button type="submit">Submit application</button>'+
             '<script>document.getElementById("primaryNA").addEventListener("change",()=>{const e=document.getElementById("PrimaryCountryCode");e.value="1";e.disabled=true;});document.getElementById("contactNo").addEventListener("change",()=>{document.getElementById("emailPlaceholder").innerHTML=\'<fieldset><legend>If not, please provide the email address we can use to contact you.</legend><label for="Email">Email</label><input id="Email" type="email"></fieldset>\';document.getElementById("Email").addEventListener("input",()=>{document.getElementById("saveContact").disabled=false;});});</script>')
+        # IRCC applies a display mask immediately at input (no validation error).
+        contact=contact.replace('</main>','<script>document.getElementById("PrimaryNumber").addEventListener("input",e=>{const d=e.target.value.replace(/[^0-9]/g,"");if(d.length===10)e.target.value=d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6);});</script></main>')
         contact_answers={'mail_box':'','mail_unit':'20','mail_no':'500','mail_street':'Example Road','mail_city':'Hamilton','mail_country':'Canada','mail_region':'Ontario','mail_postal':'A1A 1A1','mail_district':'','res_same':'Yes','phone_region':'Canada/US','phone_type':'Cellular','phone_country_code':'1','phone_local_number':'5551234567','phone_extension':'','alternate_region':'','alternate_type':'','alternate_country_code':'','alternate_number':'','alternate_extension':'','fax_region':'','fax_country_code':'','fax_number':'','fax_extension':'','email_contact_answer':'No','email':'qa@example.invalid'}
         answers={'Principal applicant|'+k:v for k,v in contact_answers.items()}
         open_fixture(contact,cpath)
@@ -190,9 +195,32 @@ def run():
         proof=step(packet(sc,answers,'compare'));assert proof['matched']==14 and not proof['conflicts'] and not proof['blank'],proof
         assert page.locator('#PrimaryCountryCode').input_value()=='1' and page.locator('#PrimaryCountryCode').is_disabled()
         assert page.locator('#Email').input_value()=='qa@example.invalid'
+        assert page.locator('#PrimaryNumber').input_value()=='555-123-4567'
+        phone_i=next(i for i,f in enumerate(sc['fields']) if f['key']=='phone_local_number')
+        assert phone_i in proof['adapted'],proof
+        # Resume an already masked number without altering it.
+        res=step(packet(step(),answers))
+        assert not res.get('interrupted') and not res['conflicts'] and res['changed']==0,res
+        # A changed digit is a real conflict; don't accept it as formatting.
+        page.locator('#PrimaryNumber').fill('555-123-4568')
+        res=step(packet(step(),answers))
+        assert res['conflicts'] and res['changed']==0,res
+        assert page.locator('#PrimaryNumber').input_value()=='555-123-4568'
+        print('PASS masked number resumes with preserved digits; wrong digit is rejected without overwrite');checks+=1
         assert page.locator('#AlternateNumber').input_value()=='' and page.locator('#FaxNumber').input_value()==''
         assert len(sc['actions'])==1 and sc['actions'][0]['kind']=='save',sc
         print('PASS exact contact structure, inherited mailing data, optional alternate/fax, country-code and email redraw, read-back; no submit action');checks+=1
+        # A mask that changes a digit must stop subsequent writes.
+        wrong_mask=contact.replace('d.slice(6);','d.slice(6,9)+"8";')
+        open_fixture(wrong_mask,cpath)
+        for attempt in range(6):
+            res=step(packet(step(),answers))
+            if res.get('rejected') is not None:break
+            assert res.get('layoutChanged'),res
+        else:raise AssertionError('Wrong-digit readback was not refused')
+        assert res['rejection']=='readback' and page.locator('#PrimaryNumber').input_value()=='555-123-4568',res
+        assert not page.locator('#contactNo').is_checked()
+        print('PASS post-write digit mismatch stops before subsequent fields');checks+=1
         # Unknown controls may not be treated as alternate/optional just
         # because they are on the verified contact route.
         open_fixture(contact.replace('</main>',field('unknownContact','Additional personal declaration code')+'</main>'),cpath)

@@ -42,7 +42,7 @@
   if (online) nav.splice(0, 1);
   const allPeople = () => [...c.adults, ...c.children];
   const cur = () => allPeople().find((p) => p.id === personId) || c.adults[0];
-  const label = () => S.programs.find((p) => p.id === c.program)?.title || 'Other';
+  const label = () => R.pathwayTitle(c);
   const dl = (blob, name) => {
     let u = URL.createObjectURL(blob),
       a = document.createElement('a');
@@ -212,19 +212,19 @@
       esc(c.label) +
       '" placeholder="e.g. Client initials / reference"></div>' +
       '<div class="field span2"><label>Application category</label><select id="program">' +
-      S.programs
+      R.pathwayOptions()
         .map(
           (p) =>
             '<option value="' +
             p.id +
             '"' +
-            (c.program === p.id ? ' selected' : '') +
+            (R.pathwayValue(c) === p.id ? ' selected' : '') +
             '>' +
             esc(p.title) +
             '</option>',
         )
         .join('') +
-      '</select><div class="hint">This is an intake planning selector, not a confirmation of eligibility or an open immigration pathway.</div></div>' +
+      '</select><div class="hint">Exact portal categories are listed. Automatic live form entry is currently available only for Non-Express Entry PNP; other routes are intake planning and manual review.</div></div>' +
       '<div class="field"><label>Relationship status</label><select id="marital">' +
       ['Single', 'Married', 'Common-law', 'Separated', 'Divorced', 'Widowed', 'Annulled']
         .map((x) => '<option' + (c.marital === x ? ' selected' : '') + '>' + x + '</option>')
@@ -664,7 +664,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.13.14-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.14.0-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
       (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+
@@ -1095,9 +1095,10 @@
           if(!$('#count').value.trim())throw Error('Enter the number of dependants, or zero.');
           let count = Number($('#count').value);
           if (!Number.isInteger(count) || count < 0 || count > 30) throw Error('Enter 0–30 dependants.');
+          const selected=R.pathwayChoice($('#program').value), pathwayChanged=R.pathwayValue(c)!==$('#program').value;
           let partner = $('#partner').value === 'yes';
           if (['Married', 'Common-law'].includes($('#marital').value) && !partner) {
-            if($('#program').value!=='family')throw Error('Include a partner profile for this relationship status.');
+            if(selected.program!=='family')throw Error('Include a partner profile for this relationship status.');
             if(!confirm('Confirm no additional spouse/partner applicant profile is needed. Record a sponsoring spouse separately in Sponsor and file details. Do not omit other family members who must be disclosed.'))return;
           }
           if (
@@ -1106,13 +1107,13 @@
           )
             return;
           if (
-            ((c.partner && !partner) || count < c.children.length || c.program !== $('#program').value) &&
+            ((c.partner && !partner) || count < c.children.length || pathwayChanged) &&
             c.attachments.length
           )
             throw Error('Remove attached files before changing the program or removing people.');
-          if(office?.active()?.invitation&&c.program!==$('#program').value){show('This case has an issued invitation. Create a new case for a different program.');return;}
+          if(office?.active()?.invitation&&pathwayChanged){show('This case has an issued invitation. Create a new case for a different program.');return;}
           if (
-            c.program !== $('#program').value &&
+            pathwayChanged &&
             (Object.keys(c.modules).length || Object.keys(c.documents).length)
           ) {
             if (!confirm('Changing pathway clears program answers and document statuses. Continue?'))
@@ -1122,7 +1123,7 @@
           }
           resetView();
           R.configure(c, {
-            program: $('#program').value,
+            ...selected,
             marital: $('#marital').value,
             partner,
             count,

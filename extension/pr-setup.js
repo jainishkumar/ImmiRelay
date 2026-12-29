@@ -266,7 +266,7 @@ async function drivePRSetup({record,title,pin,bind,live,note,save,setup,heal=()=
   }
   async function send(token,doc,createAuthorization=false){
     const t=await active();
-    if(t.status==='loading')return {error:'Page still loading.'};
+    if(t.status==='loading')return {error:'Page still loading.',retryable:true,beforeAction:true};
     const [out]=await chrome.scripting.executeScript({target:{tabId:t.id,...(doc?{documentIds:[doc]}:{})},func:prSetupStep,
       args:[{title,roster,confirmed:true,draft:setup.draft||'',allowCreate:!setup.createClicked||createAuthorization,allowSave:save,token}]});
     live();if(!out?.documentId||!out.result)throw Error('The document changed. Check the page manually.');
@@ -312,7 +312,7 @@ async function drivePRSetup({record,title,pin,bind,live,note,save,setup,heal=()=
     if(result.error){
       // This explicit response can only arise BEFORE mutation for a stale
       // inspection token. Re-inspect; no confirmed or uncertain click repeats.
-      if(result.retryable&&result.error==='The portal changed since inspection. No action was taken.'&&stale++<12){
+      if(result.retryable&&(result.beforeAction||result.error==='The portal changed since inspection. No action was taken.')&&stale++<12){
         if(creating)setup.createClicked=false; // explicit pre-write rejection
         last='';note('Self-healing · profile changed during inspection; matching again without repeating a click.');await wait(400);continue;
       }

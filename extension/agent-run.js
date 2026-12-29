@@ -2,7 +2,7 @@
 'use strict';
 function newPRPlan(){
   return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),
-    goal:null,lengthLimits:new Map(),personDone:new Set(),personRetries:new Map(),pendingTransition:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
+    goal:null,lengthLimits:new Map(),personDone:new Set(),personRetries:new Map(),pendingTransition:null,pendingOpen:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
 // Local transformations for portal split fields. Stop on ambiguous formats.
 // No case-specific constants or inferred personal details.
@@ -348,6 +348,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const A=PRAgent,roster=[...record.adults,...record.children];
   const stop=s=>{throw Error(s);};
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
+  if(record.demo||record.program!=='pnp')stop('Only a reviewed real Non-Express Entry PNP case may use live form entry. Synthetic and unverified pathways stay offline.');
   const formFor=(page,f)=>f.sourceForm||(page.form==='Your profile'?A.forms[0]:page.form);
   const id=(page,f)=>[page.form,f.person,f.key].join('|');
   const lengthKey=(page,f)=>page.form+'|'+f.key.replace(/\.\d+\./g,'.#.');
@@ -415,7 +416,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   async function send(arg={},doc){
     const t=await active();
     if(t.status==='loading')stop('Page still loading. Wait for it to settle, then resume.');
-    const req={...arg,transitionRead:!arg.operation&&(settling||!!plan.pendingTransition),owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,lengthRules:Object.fromEntries(plan.lengthLimits),vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length,govAnswer:p.data.gov_answer||'',govRows:(p.rows.gov||[]).length,milAnswer:p.data.mil_answer||'',milRows:(p.rows.mil||[]).length}))};
+    const req={...arg,transitionRead:!arg.operation&&(settling||!!plan.pendingTransition||!!plan.pendingOpen),owner:plan.goal?.owner||'',ownerPath:plan.goal?.targetPath||'',ownerRef:plan.goal?.ownerRef||'',completedPeople:[...plan.personDone],contactEmail:record.adults[0]?.data.email||'',rules:PR_ROW_RULES,limits:A.limits,lengthRules:Object.fromEntries(plan.lengthLimits),vocabulary:A.vocabulary,draft:pin?.draft||'',role:pin?.role||'',roster:roster.map(p=>({role:p.role,given:p.data.given||'',surname:p.data.surname||'',dob:p.data.dob||'',relation:p.role==='Spouse / partner'?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):p.data.relationship||'',accompanying:p.data.accompanying||'',childrenAnswer:p.data.children_answer||'',siblingsAnswer:p.data.siblings_answer||'',childRows:(p.rows.children||[]).length,siblingRows:(p.rows.siblings||[]).length,orgAnswer:p.data.org_answer||'',orgRows:(p.rows.org||[]).length,govAnswer:p.data.gov_answer||'',govRows:(p.rows.gov||[]).length,milAnswer:p.data.mil_answer||'',milRows:(p.rows.mil||[]).length}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId,...(doc?{documentIds:[doc]}:{})},func:prStep,args:[req]});
     live();
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
@@ -425,8 +426,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   }
   async function observe(doc){
     let page,recoveredLoad=false,dismissed=false;
-    const transition=!!pin&&(settling||!!plan.pendingTransition);
-    const attempts=transition?40:20;
+    const transition=!!pin&&(settling||!!plan.pendingTransition||!!plan.pendingOpen);
+    const attempts=transition?80:40;
     for(let attempt=0;attempt<attempts;attempt++){
       try{
         page=await send({},doc);
@@ -591,22 +592,27 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const signature=p=>JSON.stringify([p.form,p.depSection||'',p.fields.map(({limit,detectedLimit,...f})=>f)]);
   const nextDep={personal:'education',education:'language',language:'passport',passport:'national',national:'roster'};
   const routeKey=p=>p.url+'|'+signature(p);
-  let expected='',growth=null;
+  let expected=plan.pendingOpen?.dest||'',growth=null;
   plan.personRetries||=new Map();
-  for(let step=0;step<400;step++){
+  // Large households and extensive histories need more than the small-case
+  // budget. A finite per-run cap remains, and no uncertain action is replayed.
+  const rowBudget=roster.reduce((n,p)=>n+Object.values(p.rows||{}).reduce((m,rows)=>m+(Array.isArray(rows)?rows.length:0),0),0);
+  const stepBudget=Math.min(2500,Math.max(400,100+roster.length*35+rowBudget*3));
+  for(let step=0;step<stepBudget;step++){
     let page=await observe();
     // Opening a form can briefly render the previous overview again.
     // Read only until the expected form is visible; never click twice.
     if(expected&&A.forms.includes(expected)&&page.form==='Application forms'){
       settling=true;
       note('Waiting for '+expected+' to open on the same draft…');
-      for(let n=0;n<40&&page.form==='Application forms';n++){
+      for(let n=0;n<80&&page.form==='Application forms';n++){
         await delay(500);page=await observe();
       }
       if(page.form===expected){plan.healed.add('open-form|'+page.draft+'|'+expected);note('Self-healing · verified the delayed '+expected+' screen.');}
     }
     settling=false;
     if(expected&&page.form!==expected)stop('The requested form did not open on the same draft. No navigation was repeated. Confirm the current form before resuming.');
+    if(plan.pendingOpen&&page.form===plan.pendingOpen.dest)plan.pendingOpen=null;
     expected='';
     const hub=page.form==='Application forms';
     if(!hub&&!page.rosterPage)verifyReviewFindings(page);
@@ -665,14 +671,28 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(changed){visited.clear();page=await observe(page.doc);}
     }
     if(growth){
-      A.verifyGrowth(growth.before,page,growth.job);
-      const before=await send({...packet(page),operation:'compare'},page.doc);
+      // Angular may momentarily redraw existing rows with empty values or
+      // delay the new row's controls. Re-observe only, never click Add again.
       const oldIds=new Set(growth.before.fields.map(f=>id(growth.before,f)));
-      // Newly added controls may lack reviewed answers. That is a new-row
-      // finding, not evidence that any previously verified record changed.
-      const oldProblem=[...before.conflicts,...before.blank].some(i=>oldIds.has(id(page,page.fields[i])));
-      if(oldProblem||growth.matched.some(k=>!before.verified.some(i=>id(page,page.fields[i])===k)))
-        stop('A previously verified record changed while adding a row. Check the existing record before continuing.');
+      let problem='',verified=false;
+      for(let n=0;n<20;n++){
+        if(page.url!==growth.before.url||page.draft!==growth.before.draft||page.role!==growth.before.role||page.form!==growth.before.form)
+          stop('The application changed while adding a row. No second action was attempted.');
+        try{
+          A.verifyGrowth(growth.before,page,growth.job);
+          const before=await send({...packet(page),operation:'compare'},page.doc);
+          const oldProblem=[...before.conflicts,...before.blank].some(i=>oldIds.has(id(page,page.fields[i])));
+          if(oldProblem||growth.matched.some(k=>!before.verified.some(i=>id(page,page.fields[i])===k)))
+            throw Error('A previously verified record changed while adding a row. Check the existing record before continuing.');
+          verified=true;break;
+        }catch(e){
+          problem=e.message;
+          if(!/new row did not match|previously verified record changed|still loading|document changed|no document|frame.*(?:removed|detached)/i.test(problem))throw e;
+          if(n===19)break;
+          await delay(500);page=await observe();
+        }
+      }
+      if(!verified)stop(problem);
       note('Self-healing · previous records verified after adding a new row. Checking the new row separately.');
       plan.rows++;growth=null;continue;
     }
@@ -829,6 +849,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(['save','finish'].includes(action.kind)&&!save)stop('Save requires your approval. Review the page and save it yourself or grant permission on resume.');
     if(!job)note('Opening '+(action.dest||({back:'application forms',save:'the next saved section',next:'the next section',link:'the next page'})[action.kind])+(action.owner?' · '+action.owner:'')+'…');
     await delay(175);
+    if(hub&&action.kind==='form')plan.pendingOpen={dest:action.dest};
     if(!hub&&!job)plan.pendingTransition={form:page.form,kind:action.kind,person:!page.rosterPage&&plan.goal?.kind==='person'?plan.goal.owner:'',terminal:!!page.personTerminal&&['save','next'].includes(action.kind)};
     let move;
     try{
@@ -843,13 +864,13 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         if(retry>3)throw e;
         settling=true;const samePage=await observe(page.doc);settling=false;
         if(routeKey(samePage)!==mark)stop('The screen changed while waiting for a portal dialog. No navigation was repeated.');
-        plan.pendingTransition=null;growth=null;visited.delete(mark);continue;
+        plan.pendingTransition=null;plan.pendingOpen=null;growth=null;visited.delete(mark);continue;
       }
       // A navigation click may destroy its own source document before the
       // response returns. Re-observe only; never send the click a second time.
       if(/verified navigation control is not ready; no navigation was attempted|page changed when the save control received focus|page changed\. Check the current screen and resume/i.test(e.message)){
         const retry=(actionRetries.get(mark)||0)+1;actionRetries.set(mark,retry);
-        if(retry<=5){plan.pendingTransition=null;growth=null;visited.delete(mark);await delay(600);continue;}
+        if(retry<=5){plan.pendingTransition=null;plan.pendingOpen=null;growth=null;visited.delete(mark);await delay(600);continue;}
       }
       if(!/frame.*(?:removed|detached)|no document|document changed|page still loading/i.test(e.message))throw e;
       note('Self-healing · waiting for the result of the last action; no second click.');
@@ -858,12 +879,12 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     expected=action.dest||(action.kind==='back'?'Application forms':'');
     let advanced=false;
     const depNext=fresh.depEditor&&nextDep[fresh.depSection];
-    for(let n=0;n<52;n++){
+    for(let n=0;n<126;n++){
       await delay(240);
       const t=await active();
       if(t.status==='loading')continue;
       if(depNext){
-        if(![1,5,12,25,40,51].includes(n)&&t.url===fresh.url)continue;
+        if(![1,5,12,25,40,51,75,100,125].includes(n)&&t.url===fresh.url)continue;
         const next=await observe();
         if(next.depRoster&&next.form===fresh.form){
           // A premature return is handled by verified roster recovery.
@@ -876,7 +897,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         continue;
       }
       if(t.url!==fresh.url){advanced=true;break;}
-      if([1,5,12,25,40,51].includes(n)){
+      if([1,5,12,25,40,51,75,100,125].includes(n)){
         const next=await observe();
         if(next.doc!==fresh.doc||signature(next)!==signature(fresh)){advanced=true;break;}
       }

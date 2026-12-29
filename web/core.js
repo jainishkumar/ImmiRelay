@@ -19,7 +19,30 @@
     documents: {},
     attachments: [],
   });
-  function configure(c, { program, marital, partner, count, label }) {
+  // Preserve legacy case files, but store the exact selected portal branch in
+  // new cases. A broad planning category is never silently treated as a route.
+  const pathway = c => S.pathways.find(p => p.id === (c.pathway || (c.program === 'pnp' ? 'pnp' : '')));
+  const pathwayValue = c => pathway(c)?.id === 'pnp' ? 'pnp' : c.pathway ? 'pathway:'+c.pathway : c.program;
+  const pathwayTitle = c => pathway(c)?.title || S.programs.find(p=>p.id===c.program)?.title || 'Other';
+  function pathwayOptions(){
+    return [...S.pathways.map(p=>({id:p.id==='pnp'?'pnp':'pathway:'+p.id,title:p.title})),
+      ...S.programs.filter(p=>p.id!=='pnp').map(p=>({id:p.id,title:p.title+' (planning only)'}))];
+  }
+  function pathwayChoice(value){
+    if(value==='pnp')return {program:'pnp',pathway:'pnp'};
+    if(String(value).startsWith('pathway:')){
+      const p=S.pathways.find(p=>p.id===value.slice(8));
+      if(!p)throw Error('Unknown portal pathway.');
+      return {program:p.program,pathway:p.id};
+    }
+    if(!S.programs.some(p=>p.id===value))throw Error('Unknown planning category.');
+    return {program:value};
+  }
+  function configure(c, { program, pathway: exact, marital, partner, count, label }) {
+    if(exact!==undefined&&!S.pathways.some(p=>p.id===exact&&p.program===program))throw Error('Pathway and program do not match.');
+    if(exact!==undefined)c.pathway=exact;
+    else if(c.program!==program||c.pathway)c.pathway=undefined;
+    if(c.pathway===undefined)delete c.pathway;
     c.program = program;
     c.marital = marital;
     c.partner = partner;
@@ -81,9 +104,9 @@
   }
   function applicableAdult(p, c) {
     const sections=c.program==='prcard'
-      ? S.adult.filter(x=>['identity','contact','travel'].includes(x.id))
+      ? S.adult.filter(x=>['identity','contact','travel'].includes(x.id)).map(x=>({...x,form:'Program-specific'}))
       : S.adult.filter(s=>s.id!=='profile'||(p===c.adults[0]&&c.program==='pnp'));
-    return sections.map(s=>s.id==='identity'?{...s,fields:s.fields.filter(f=>f.scope!=='pnp-spouse'||(c.program==='pnp'&&p.role==='Spouse / partner'))}:s);
+    return sections.map(s=>s.id==='identity'?{...s,fields:s.fields.filter(f=>f.scope!=='pnp-spouse'||(c.program!=='prcard'&&p.role==='Spouse / partner'))}:s);
   }
   function adultChild(p) {
     if (!p.data.dob) return false;
@@ -223,6 +246,17 @@
           S.adult.filter((s) => !['identity', 'profile'].includes(s.id)),
         );
     }
+    // Required program-only fields are reviewed separately from applicant
+    // fields; the sponsor/referral partner is never a second applicant.
+    for(const mid of moduleList(c)){
+      const sec=S.modules[mid],data=c.modules[mid]?.data||{},p=c.adults[0];
+      for(const f of sec.fields.filter(f=>f.r)){
+        total++;
+        if(String(data[f.k]||'').trim()&&data[f.k]!=='Unsure'&&
+           (f.k!=='authorized_referral_partner'||data[f.k]==='Yes'))done++;
+        else out.push({person:personName(p),personId:p.id,section:sec.title,sectionId:mid,message:f.l+' — confirm the required answer',form:sec.form||'Program-specific'});
+      }
+    }
     return { items: out, total, done, percent: total ? Math.round((done / total) * 100) : 0 };
   }
   function moduleList(c) {
@@ -230,7 +264,7 @@
     if (c.partner || c.marital !== 'Single') list.push('relationship_core');
     if (c.children.length || c.marital === 'Common-law') list.push('custody');
     return [
-      ...new Set([...list, ...(S.programs.find((p) => p.id === c.program)?.modules || []), 'extra']),
+      ...new Set([...list, ...(pathway(c)?.moduleOverride || S.programs.find((p) => p.id === c.program)?.modules || []), ...(pathway(c)?.modules || []), 'extra']),
     ];
   }
   // Only the Non-Express Entry PNP intake uses this plan. Keep case-specific
@@ -372,6 +406,7 @@
       'schema',
       'id',
       'program',
+      'pathway',
       'label',
       'marital',
       'partner',
@@ -391,6 +426,7 @@
         validText(c.label, 160) &&
         S.programs.some((p) => p.id === c.program),
     );
+    check(c.pathway===undefined||S.pathways.some(p=>p.id===c.pathway&&p.program===c.program));
     check(
       ['Single', 'Married', 'Common-law', 'Separated', 'Divorced', 'Widowed', 'Annulled'].includes(
         c.marital,
@@ -783,6 +819,7 @@
     followUp,
     empty,
     configure,
+    pathway, pathwayValue, pathwayTitle, pathwayOptions, pathwayChoice,
     personName,
     educationAnswers,
     historyStart,

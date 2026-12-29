@@ -3,7 +3,7 @@
 // a signed encrypted .immivault backup preserves the case queue offline.
 globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,clearCase,onSaved}) {
   const $=s=>document.querySelector(s);
-  const templateName='intake-v0.13.14-dev.html';
+  const templateName='intake-v0.14.0-dev.html';
   const hosted=globalThis.IMMIRELAY_HOSTED?.intake||'';
   let firm,pending,entries=[],self=null,epoch=0,screen='open',link='',offline='',destination='',busy=false,dirty=false;
   const btn=(a,label,primary=false,disabled=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-office="'+esc(a)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
@@ -41,7 +41,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
     return '<section class="case-strip"><div><strong>'+esc(liveName(e))+'</strong><small>'+esc(IR.personName(e.record.adults[0]))+' · '+(e.record.adults.length+e.record.children.length)+' household members</small></div>'+caseBadge(e)+'</section>';
   }
   function chooseCases(next){
-    return entries.length?'<div class="case-list">'+entries.map(e=>'<div class="case-row"><div><strong>'+esc(liveName(e))+'</strong><small>'+esc(IR.personName(e.record.adults[0]))+' · '+esc(PR_SCHEMA.programs.find(p=>p.id===e.record.program)?.title||'PR case')+'</small></div>'+caseBadge(e)+btn('select|'+e.record.id+'|'+next,'Open')+'</div>').join('')+'</div>':'<div class="empty-state"><h3>No cases yet</h3><p>Create a case to start an intake invitation.</p></div>';
+    return entries.length?'<div class="case-list">'+entries.map(e=>'<div class="case-row"><div><strong>'+esc(liveName(e))+'</strong><small>'+esc(IR.personName(e.record.adults[0]))+' · '+esc(IR.pathwayTitle(e.record))+'</small></div>'+caseBadge(e)+btn('select|'+e.record.id+'|'+next,'Open')+'</div>').join('')+'</div>':'<div class="empty-state"><h3>No cases yet</h3><p>Create a case to start an intake invitation.</p></div>';
   }
   function officeView(){
     const key=inp('keyFile','Encrypted firm key (.immikey)','file','accept=".immikey"');
@@ -53,7 +53,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
     return title('Firm workspace','Your cases, invitations and review progress.')+
       '<section class="card officeIdentity">'+logo(p)+'<div><strong>'+esc(p.firm)+'</strong><small>'+esc([p.consultant,p.licence,p.email].filter(Boolean).join(' · '))+'</small></div>'+btn('lock','Lock workspace')+'</section>'+
       '<div class="workspace-metrics"><div class="card"><span>Cases</span><strong>'+entries.length+'</strong></div><div class="card"><span>Awaiting intake</span><strong>'+entries.filter(e=>['prepared','sent'].includes(e.status)).length+'</strong></div><div class="card"><span>In review</span><strong>'+entries.filter(e=>['received','review'].includes(e.status)).length+'</strong></div><div class="card"><span>Approved / exported</span><strong>'+entries.filter(e=>e.approval).length+'</strong></div></div>'+
-      '<article class="card"><div class="cardhead"><h2>Client cases</h2><span class="muted">'+(dirty?'Unsaved workspace changes':'Encrypted backup required to restore cases')+'</span></div><div class="case-create">'+inp('caseLabel','Internal case reference','text','maxlength="80" placeholder="e.g. PR-2027-001"')+'<div class="field"><label for="caseProgram">Program</label><select id="caseProgram">'+PR_SCHEMA.programs.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('')+'</select></div>'+btn('caseNew','Create case',true)+'</div>'+chooseCases('review')+'</article>'+
+      '<article class="card"><div class="cardhead"><h2>Client cases</h2><span class="muted">'+(dirty?'Unsaved workspace changes':'Encrypted backup required to restore cases')+'</span></div><div class="case-create">'+inp('caseLabel','Internal case reference','text','maxlength="80" placeholder="e.g. PR-2027-001"')+'<div class="field"><label for="caseProgram">Program</label><select id="caseProgram">'+IR.pathwayOptions().map(p=>'<option value="'+esc(p.id)+'">'+esc(p.title)+'</option>').join('')+'</select></div>'+btn('caseNew','Create case',true)+'</div>'+chooseCases('review')+'</article>'+
       '<article class="card"><h2>Workspace backup</h2><p>Case data is held in memory. Download the encrypted case vault after changes. To restore your cases, unlock the same firm key and open its vault. The key file alone does not contain cases.</p><div class="returnRow">'+inp('vaultFile','Encrypted case vault (.immivault)','file','accept=".immivault"')+btn('vaultOpen','Restore vault')+btn('vaultSave','Save encrypted vault',true)+'</div>'+note+'</article>';
   }
   function invitations(){
@@ -149,7 +149,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
       if(!firm)return;
       if(a==='caseNew'){
         if(entries.length>=50)throw Error('Workspace limit is 50 cases. Save a separate vault.');
-        const record=IR.empty();record.label=$('#caseLabel').value.trim()||'Case-'+record.id.slice(0,8);record.program=$('#caseProgram').value;IR.validateCase(record);
+        const record=IR.empty();record.label=$('#caseLabel').value.trim()||'Case-'+record.id.slice(0,8);Object.assign(record,IR.pathwayChoice($('#caseProgram').value));IR.validateCase(record);
         const e=entry(record);entries.push(e);dirty=true;select(e,record.program==='pnp'?'invitations':'setup');return;
       }
       if(a==='select'){

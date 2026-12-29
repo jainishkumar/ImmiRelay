@@ -181,7 +181,6 @@ def run():
   page.get_by_text('Start a new applicant PNP draft',exact=True).click()
   assert page.locator('[data-run=newPR]').is_disabled()
   page.locator('#confirmCase').check()
-  page.locator('#allowSave').check()
   page.locator('#setupTitle').fill('PR-Profile-Test')
   page.locator('#setupSpouse').select_option('Yes')
   page.locator('#confirmCreate').check()
@@ -194,6 +193,55 @@ def run():
   assert page.locator('[data-run=fill]').is_disabled()
   assert not requests,requests
   print('PASS side-panel setup-only path requires approval and does not enter forms with missing answers (mock controller)')
+  # Streamlined workflow: no separate review action or optional navigation
+  # toggles. The actual driver is covered by navigation_candidate.js;
+  # these assertions check what the side panel sends and renders.
+  page.close();page=ctx.new_page()
+  page.goto(HOST+'/en/application/dashboard')
+  page.route(HOST+'/en/application/copilot-48.png',lambda route:route.fulfill(path=str(ROOT/'extension/copilot-48.png'),content_type='image/png'))
+  page.set_content('<div id="journey" hidden></div><div id="runLauncher"><button>Local PR agent</button></div><div id="app"></div><div id="launch"></div>')
+  for filename in ['schema.js','core.js','agent.js','agent-run.js','journey.js']:
+   page.add_script_tag(content=(ROOT/'extension'/filename).read_text())
+  page.evaluate('''() => {
+    const record=IR.empty();
+    IR.configure(record,{program:'pnp',marital:'Single',partner:false,count:0,label:'Synthetic run'});
+    Object.assign(record.adults[0].data,{given:'Jordan',surname:'Example',dob:'1990-01-02',marital:'Single'});
+    // Isolate UI behavior from the separately tested intake validator.
+    IR.issues=()=>({items:[]});
+    window.runCalls=[];
+    window.drivePR=async ({bind,plan,review,save,addRows,revisit})=>{
+      window.runCalls.push([review,save,addRows,revisit]);
+      bind({id:123,draft:'424242',role:'applicant'});
+      if(window.runCalls.length===1)throw Error('Synthetic temporary pause');
+      for(const form of ['IMM 0008','IMM 5406','IMM 5669','IMM 5562'])plan.done.add(form+'|');
+      plan.completed=true;
+      return 'All four recognized digital forms completed. Nothing was submitted.';
+    };
+    setupJourney({source:()=>record,reset:()=>{},esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),dl:()=>{}});
+  }''')
+  page.locator('#runLauncher button').click()
+  assert page.locator('[data-run=compare],#verifyPages,#allowRows,#allowSave,#prAsk').count()==0
+  assert page.locator('[data-run=fill]').count()==1
+  assert page.locator('[data-run=fill]').is_disabled()
+  assert page.evaluate('()=>window.runCalls.length')==0
+  page.locator('#confirmCase').check()
+  page.get_by_role('button',name='Run PR agent',exact=True).click()
+  page.wait_for_function("document.querySelector('#prstatus')?.textContent.includes('Synthetic temporary pause')")
+  assert page.locator('#confirmCase').is_checked()
+  assert page.get_by_role('button',name='Resume PR agent',exact=True).is_enabled()
+  assert page.locator('[data-run=compare]').count()==0
+  page.get_by_role('button',name='Resume PR agent',exact=True).click()
+  page.wait_for_function("document.querySelector('#prstatus')?.textContent.includes('All four recognized')")
+  assert page.get_by_text('Draft completed',exact=True).count()==1
+  assert page.locator('[data-run=fill],[data-run=compare],[data-run=newPR],#confirmCase').count()==0
+  assert page.locator('#pauseHistory').text_content().count('Synthetic temporary pause')==1
+  assert page.locator('.measure > div:nth-child(2) b').text_content()=='4'
+  assert page.evaluate('()=>window.runCalls')==[[False,True,True,False],[False,True,True,False]]
+  page.get_by_role('button',name='Disconnect draft',exact=True).click()
+  assert not page.locator('#confirmCase').is_checked()
+  assert page.locator('[data-run=fill]').is_disabled()
+  assert not requests,requests
+  print('PASS one run action; approval required, preserved on technical pause, automatic save/rows/readback path, completed state, and disconnect resets approval')
   ctx.close();browser.close()
 
 if __name__=='__main__':run()

@@ -52,6 +52,30 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  person.rows.addresses.pop();
  person.rows.education[0].to='';
  assert.equal(prFamilyAnswer(record,person,'education.0.to_month','IMM 5669').value,'');
+ // Legacy composite source rows with explicit occupation qualifiers and
+ // named institutions can be separated without inventing an employer.
+ person.rows.personal=[
+  {...ongoing,activity:'Manager, full-time (40 hrs/week), Example Restaurant, Example Owner.',organization:''},
+  {...ongoing,activity:'Biology studies, Example University.',organization:''},
+  {...ongoing,activity:'Self-employed home visits.',organization:''},
+  {...ongoing,activity:'Caregiver, part-time (15 hrs/week), Example Person.',organization:''},
+  {...ongoing,activity:'Employment, full-time, working remotely',organization:''},
+  {...ongoing,activity:'Settling in Canada, searching for work.',organization:''},
+  {...ongoing,activity:'Study, fulltime.',location:'Example College, Pune, Maharashtra-411001, India Example University',organization:''},
+  {...ongoing,activity:'Physiotherapy services and actively seeking employment',organization:''},
+  {...ongoing,activity:'Worker, full-time, Example Clinic',organization:'Different Hospital'}
+ ];
+ const f=(i,k)=>prFamilyAnswer(record,person,'personal.'+i+'.'+k,'IMM 5669').value;
+ assert.equal(f(0,'activity'),'Manager, full-time (40 hrs/week)');assert.equal(f(0,'organization'),'Example Restaurant, Example Owner');
+ assert.equal(f(1,'activity'),'Biology studies');assert.equal(f(1,'organization'),'Example University');
+ assert.equal(f(2,'organization'),'Self-employed');
+ assert.equal(f(3,'organization'),'Example Person');
+ assert.equal(f(4,'organization'),'');
+ assert.equal(f(5,'organization'),'N/A');
+ assert.equal(f(6,'city_country'),'Pune, India');assert.equal(f(6,'organization'),'Example College / Example University');
+ assert.equal(f(7,'organization'),'');
+ assert.equal(f(8,'organization'),'Different Hospital');
+ console.log('PASS deterministic history entry splitting, self-employment, explicit settlement, institution geography and unresolved employer protection');
  person.rows.personal=savedPersonal;person.rows.education[0].to=savedEducationTo;
  console.log('PASS blank=present personal and current address end months, exact ended dates, no missing/future/ambiguous dates guessed');
  console.log('PASS Schedule A history split, no guessed complex address, verified government None');

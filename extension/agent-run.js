@@ -161,11 +161,59 @@ function prFamilyAnswer(record,member,key,form){
     return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
   }
   if(form==='IMM 5669'&&['org_answer','gov_answer','mil_answer'].includes(key))return {section:'Schedule A · history',label:key.replaceAll('_',' '),value:trim(d[key]),key};
+  // Normalize composite history entries without changing the intake. Only
+  // use explicit delimiters, known captions and stated names. Never invent a
+  // company or alter legal status just to make a field shorter.
+  function personalParts(x){
+    let activity=trim(x.activity),organization=trim(x.organization),location=trim(x.location);
+    const orgWord=/\b(?:college|university|school|institute|academy|hospital|clinic|centre|center|company|corporation|inc\.?|ltd\.?|limited|llc|restaurant|pizza|caf[eé]|shop|store|employer)\b/i;
+    const stripPeriod=v=>trim(v).replace(/\.$/,'');
+    const named=v=>stripPeriod(v).replace(/^employer\s*[:–-]?\s*/i,'').trim();
+    const workload=/^(?:\d+(?:[–-]\d+)?\+?\s*(?:hrs?|hours)\s*\/\s*week)\.?$/i;
+    const existing=organization.split(';').map(trim).filter(Boolean);
+    if(existing.length>1&&existing.slice(1).every(s=>workload.test(s)))organization=existing[0];
+    // A workload-only cell is not an organisation. An explicit employer
+    // or school in the composite activity can supply the missing value.
+    const noOrg=!organization||workload.test(organization);
+    const job=activity.match(/^(.+?),\s*((?:full|part)[ -]time(?:\s*\([^)]*\))?)\s*,\s*(.+)$/i);
+    const jobWithNamedOrg=!job&&activity.match(/^(.+?),\s*((?:full|part)[ -]time)\s+(.+)$/i);
+    const study=activity.match(/^(.+?\b(?:program|studies|training|study|education)),\s*(.+)$/i);
+    const candidate=job||jobWithNamedOrg&&orgWord.test(jobWithNamedOrg[3])&&jobWithNamedOrg;
+    if(candidate){
+      const employer=named(candidate[3]);
+      // After an explicit employment-time qualifier and separator the
+      // remaining text is supplied employer context. If the separate cell
+      // contains another organisation, preserve it instead of overwriting.
+      const explicitName=orgWord.test(candidate[3])||/^employer\s*[:–-]?\s*\S/i.test(candidate[3])||
+        /\b(?:caregiver|care worker|personal support worker|home support|PSW)\b/i.test(candidate[1])&&/^\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){1,4}$/u.test(employer);
+      if(employer&&explicitName&&(noOrg||orgWord.test(employer)&&!orgWord.test(organization))){
+        organization=employer;activity=stripPeriod(candidate[1])+', '+candidate[2];
+      }else if(employer&&organization.toLowerCase()===employer.toLowerCase()){
+        activity=stripPeriod(candidate[1])+', '+candidate[2];
+      }
+    }else if(study&&orgWord.test(study[2])&&noOrg){
+      organization=stripPeriod(study[2]);activity=stripPeriod(study[1]);
+    }
+    if(!organization&&/^self[ -]employed\b/i.test(activity))organization='Self-employed';
+    if(!organization&&/^settling in\b.*\b(?:searching for work|seeking employment)\b/i.test(activity)&&!/\b(?:employed|working as|employer|studying|student)\b/i.test(activity))organization='N/A';
+    // Indian geography in a legacy combined field may explicitly contain
+    // city, state and country plus school/hospital text. Accept only a
+    // recognized state with the exact country, and separate named institutions.
+    const state='(?:Andhra Pradesh|Assam|Bihar|Chandigarh|Delhi|Goa|Gujarat|Haryana|Himachal Pradesh|Jammu and Kashmir|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Odisha|Punjab|Rajasthan|Tamil Nadu|Telangana|Uttar Pradesh|Uttarakhand|West Bengal)';
+    const geo=location.match(new RegExp('^(?:(.+),\\s*)?([^,]+?)(?:[- ]\\d{6})?,\\s*('+state+')(?:[- ]\\d{6})?,\\s*India(?:[.]|\\s+Indian)?(?:\\s+(.+))?$','i'));
+    if(geo&&(!geo[1]||orgWord.test(geo[1]))&&(!geo[4]||orgWord.test(geo[4]))){
+      location=trim(geo[2])+', '+geo[3]+', India';
+      const institutions=[geo[1],geo[4]].map(trim).filter(Boolean);
+      if(institutions.length&&!organization)organization=institutions.join(' / ');
+    }
+    return {activity,organization,location};
+  }
   const history=key.match(/^(personal|org|gov|mil|addresses)\.(\d+)\.([a-z_]+)$/);
   if(form==='IMM 5669'&&history){
     const [,table,i,col]=history,x=(rows[table]||[])[Number(i)]||{};
-    const city=cityCountry(x.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(x.location))?trim(x.location):'');
-    const values={from_month:x.from,to_month:x.to,activity:x.activity,city_country:x.city_country||city,status:x.status,organization:x.organization,name:x.organization_name,organization_type:x.organization_type,role:x.role,jurisdiction:x.jurisdiction,department_name:x.department_name,country:x.country,branch:x.branch,rank:x.rank,reason_end:x.reason_end,combat_details:x.combat_details};
+    const parts=table==='personal'?personalParts(x):{location:x.location,activity:x.activity,organization:x.organization};
+    const city=cityCountry(parts.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(parts.location))?trim(parts.location):'');
+    const values={from_month:x.from,to_month:x.to,activity:parts.activity,city_country:x.city_country||city,status:x.status,organization:parts.organization,name:x.organization_name,organization_type:x.organization_type,role:x.role,jurisdiction:x.jurisdiction,department_name:x.department_name,country:x.country,branch:x.branch,rank:x.rank,reason_end:x.reason_end,combat_details:x.combat_details};
     // The intake explicitly labels the personal/address To column
     // "blank = present". IRCC's history FAQ (qnum=015, top=4) directs
     // ongoing activities/addresses to use today's date or signing date.
@@ -187,7 +235,7 @@ function prFamilyAnswer(record,member,key,form){
       const parts=ca||india?a:[];
       Object.assign(values,{street:x.street||parts[0],city:x.city||parts[1],region:x.region||parts[2],postal:x.postal||parts[3],country:x.country||parts[4]});
     }
-    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,ongoingEnd};
+    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,ongoingEnd,historySplit:table==='personal'&&(col==='activity'&&parts.activity!==trim(x.activity)||col==='organization'&&parts.organization!==trim(x.organization)||col==='city_country'&&parts.location!==trim(x.location))};
   }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
   if(form==='IMM 5669'&&schedule){
@@ -381,7 +429,12 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       const f=page.fields[i],key='ongoing-month|'+id(page,f);
       if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified current-month representation of the ongoing '+(field(page,f)?.section||'history')+' entry. Original intake remains open-ended.');}
     }
-    for(const i of (r.adapted||[]).filter(i=>!(r.lengthAdapted||[]).includes(i)&&!ongoingVerified.includes(i))){
+    const historyVerified=(r.verified||[]).filter(i=>field(page,page.fields[i])?.historySplit);
+    for(const i of historyVerified){
+      const f=page.fields[i],key='history-split|'+id(page,f);
+      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified separated personal-history field: '+(field(page,f)?.label||f.key)+'.');}
+    }
+    for(const i of (r.adapted||[]).filter(i=>!(r.lengthAdapted||[]).includes(i)&&!ongoingVerified.includes(i)&&!historyVerified.includes(i))){
       const f=page.fields[i],key='format|'+id(page,f);
       if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified compatible portal format: '+(field(page,f)?.label||f.key)+'.');}
     }

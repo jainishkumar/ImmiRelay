@@ -10,7 +10,7 @@ ROSTER=[
  {'role':'Principal applicant','surname':'Example','given':'Jordan','dob':'1990-01-02','profile':{'correspondence_lang':'English','mail_box':'','mail_unit':'7','mail_no':'123','mail_street':'Fictional Road','mail_city':'Ottawa','mail_country':'Canada','mail_region':'Ontario','mail_postal':'A1A 1A1','mail_district':'','res_same':'Yes'}},
  {'role':'Spouse / partner','surname':'Sample','given':'Taylor','dob':'1991-03-04','relation':'Spouse','accompanying':'Yes'}
 ]
-BASE='<style>main,fieldset,div,section{padding:6px}label,input,select{display:block}</style><nav><a href="/en/application/dashboard">My applications</a></nav>'
+BASE='<meta charset="utf-8"><style>main,fieldset,div,section{padding:6px}label,input,select{display:block}</style><nav><a href="/en/application/dashboard">My applications</a></nav>'
 def document(body):return BASE+'<main>'+body+'</main>'
 def inp(k,l,req=False,val='',placeholder='',double=False):
  return f'<label for="{k}">{l}</label>'+ (f'<label for="{k}">{l}</label>' if double else '')+f'<input id="{k}" value="{val}" placeholder="{placeholder}" '+('required' if req else '')+'>'
@@ -110,10 +110,10 @@ def run():
    HUB.replace(title_field,'<span>Application title:</span><span> '+TITLE.replace('-', '–')+' </span><a href="#">Rename</a>'),
    HUB.replace(status_field,'<strong>Application status:</strong><span> Initiated </span><button>View details</button>')
   ]
-  for shape in shapes:
+  for index,shape in enumerate(shapes):
    paths['/en/application/case/'+DRAFT]=shape;page.goto(HOST+'/en/application/case/'+DRAFT)
    scan=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
-   assert scan.get('done'),scan
+   assert scan.get('done'),(index,scan,page.locator('main').inner_text())
   for shape in [HUB.replace(title_field,title_field+'-Different'),HUB.replace(title_field,title_field+'</div><div>Application title: PR-Different'),HUB.replace(title_field,title_field+' unknown adjoining text')]:
    paths['/en/application/case/'+DRAFT]=shape;page.goto(HOST+'/en/application/case/'+DRAFT)
    scan=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)

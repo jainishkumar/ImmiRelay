@@ -13,7 +13,7 @@ function prPanelRoute(tab){
     if(!u.search&&/^\/en\/application\/profile\/\d+\/?$/.test(u.pathname))
       return {kind:'profile',key:tab.id+'|'+u.pathname,id:tab.id};
     const m=u.pathname.match(/^\/en\/(rep\/)?applications?\/case\/(\d+)(?:\/(imm(?:0008|5406|5669|5562))(?:\/[a-z0-9_-]+)*)?\/?$/i);
-    if(m)return {kind:'existing',key:tab.id+'|'+(m[1]||'')+m[2],id:tab.id};
+    if(m)return {kind:'existing',key:tab.id+'|'+(m[1]||'')+m[2],id:tab.id,draft:(m[1]?'rep/':'')+m[2],role:m[1]?'representative':'applicant'};
   }catch{}
   return unsupported;
 }
@@ -273,6 +273,10 @@ function setupJourney({source,reset,esc,dl}) {
         // authorized run and retained across technical pauses.
         const title='PR-'+crypto.randomUUID().replace(/-/g,'').slice(0,20).toUpperCase();
         setup={title,tab:active.id,draft:'',createClicked:false,finished:false};
+      }else{
+        // Freeze the explicitly selected tab and draft before the first DOM
+        // inspection; the controller must independently verify both.
+        pin={id:active.id,draft:active.draft,role:active.role};
       }
     }
     if(!starting&&setup&&!setup.finished){message='Resume the application setup first, or disconnect after checking the existing draft.';paint();return;}

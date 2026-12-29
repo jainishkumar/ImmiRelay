@@ -217,7 +217,7 @@ def run():
   assert page.locator('[data-run=newPR]').is_disabled()
   assert page.evaluate('()=>window.setupCalls')==[]
   page.locator('#caseCorrections summary').click()
-  page.get_by_label('Spouse / partner · Will this spouse or partner accompany the principal applicant to Canada?',exact=True).select_option('No')
+  page.locator('#caseCorrections label').filter(has_text='Will this spouse or partner accompany the principal applicant to Canada?').locator('select').select_option('No')
   page.get_by_role('button',name='Recheck answers',exact=True).click()
   page.locator('#confirmCase').check()
   assert page.locator('[data-run=newPR]').is_enabled()
@@ -243,7 +243,8 @@ def run():
     window.runCalls=[];
     window.activeRoute='/en/application/case/424242';
     globalThis.chrome={tabs:{query:async()=>[{id:123,url:location.origin+window.activeRoute}],onActivated:{addListener(fn){window.routeChanged=fn;}}}};
-    window.drivePR=async ({bind,plan,review,save,addRows,revisit})=>{
+    window.drivePR=async ({bind,plan,review,save,addRows,revisit,pin})=>{
+      if(pin?.draft!=='424242'||pin.id!==123||pin.role!=='applicant')throw Error('Wrong active draft pin');
       window.runCalls.push([review,save,addRows,revisit]);
       bind({id:123,draft:'424242',role:'applicant'});
       if(window.runCalls.length===1)throw Error('Synthetic temporary pause');

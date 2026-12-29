@@ -664,6 +664,32 @@ def run():
         res=step({**fam_scope,**packet(step(fam_scope),a2)});assert res['changed']==1 and len(res['inherited'])==6,res
         open_fixture(ad.replace(field('from0','From (YYYY/MM)'),'') ,ap);assert step(fam_scope).get('error')
         print('PASS inherited address values, exact month, no overwrite and missing field protection');checks+=1
+        # Same inherited building, with separately stored apartment. The
+        # original reviewed full street is preserved, and no locked field
+        # is ever edited. Require the full row and exact independent profile.
+        unit_answers={**a2,'Spouse / partner|addresses.0.street':'45- 123 Example St W','Spouse / partner|addresses.0.region':'Ontario','Spouse / partner|addresses.0.postal':'A1A1A1'}
+        unit_profile={'unit':'45','number':'123','street':'Example Street West','city':'Hamilton','region':'Ontario','country':'Canada','postal':'A1A 1A1'}
+        unit_layout=ad.replace('123 Example St','123 Example Street West')
+        def unit_packet(scan,answers,proof):
+            return {**fam_scope,**packet(scan,answers),'addressProfiles':[proof if f['key']=='addresses.0.street' else None for f in scan['fields']]}
+        open_fixture(unit_layout,ap);sc=step(fam_scope)
+        res=step(unit_packet(sc,unit_answers,unit_profile))
+        assert res['changed']==1 and len(res['inheritedUnit'])==1 and not res['conflicts'],res
+        assert page.locator('#street0').is_disabled() and page.locator('#street0').input_value()=='123 Example Street West'
+        for layout,answers,proof in [
+            (unit_layout,unit_answers,None),
+            (unit_layout,unit_answers,{**unit_profile,'unit':'46'}),
+            (unit_layout,unit_answers,{**unit_profile,'number':'124'}),
+            (unit_layout.replace('A1A 1A1','B2B 2B2'),unit_answers,unit_profile),
+            (unit_layout.replace('disabled value="123 Example Street West"','value="123 Example Street West"'),unit_answers,unit_profile),
+            (unit_layout.replace('2026/12','2026/11'),unit_answers,unit_profile),
+            (unit_layout,{**unit_answers,'Spouse / partner|addresses.0.street':'46-123 Example St W'},unit_profile)
+        ]:
+            open_fixture(layout,ap);sc=step(fam_scope)
+            res=step(unit_packet(sc,answers,proof))
+            assert res['conflicts'] and not res['changed'] and not res['inheritedUnit'],res
+        print('PASS inherited unit projection with full profile proof; wrong unit, building, postal, month, editable street and absent proof stop');checks+=1
+
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.
         for value,expected in [('2: 02','conflicts'),('0: null','blank')]:

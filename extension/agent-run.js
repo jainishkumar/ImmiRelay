@@ -226,14 +226,52 @@ function prFamilyAnswer(record,member,key,form){
     const addressClear=table!=='addresses'||Number(i)===0&&(rows.addresses||[]).filter(r=>Object.hasOwn(r,'to')&&(!trim(r.to)||/^present$/i.test(trim(r.to)))).length===1;
     const ongoingEnd=col==='to_month'&&['personal','addresses'].includes(table)&&validFrom&&isOpen&&addressClear;
     if(ongoingEnd)values.to_month=month;
+    let addressProfile=null;
     if(table==='addresses'){
-      // Only split the explicit conventional five-part format. A street or
-      // locality containing additional commas is not silently reassigned.
+      // Parse only recognized, explicitly supplied postal/region/country
+      // tails. Preserve every leading street/locality component; never
+      // guess a city from the last word of an undelimited street.
+      const caRegion=/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Northwest Territories|Nunavut|Ontario|Prince Edward Island|Quebec|Saskatchewan|Yukon)$/i;
+      const caPostal=/^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i;
+      const inRegion=/^(?:Andhra Pradesh|Assam|Bihar|Chandigarh|Delhi|Goa|Gujarat|Haryana|Himachal Pradesh|Jammu and Kashmir|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Odisha|Punjab|Rajasthan|Tamil Nadu|Telangana|Uttar Pradesh|Uttarakhand|West Bengal)$/i;
+      const inPostal=/^(?:PIN(?: CODE)?\s*:\s*)?(\d{6})$/i;
       const a=trim(x.address).split(',').map(trim);
-      const ca=a.length===5&&a[4]==='Canada'&&/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$/.test(a[2])&&/^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i.test(a[3])&&a.every(Boolean);
-      const india=a.length===5&&a[4]==='India'&&/^(?:Gujarat|Maharashtra|Punjab|Delhi|Haryana|Rajasthan|Madhya Pradesh|Uttar Pradesh|Tamil Nadu|Karnataka|Kerala|Andhra Pradesh|Telangana|West Bengal|Bihar|Odisha)$/i.test(a[2])&&/^\d{6}$/.test(a[3])&&a.every(Boolean);
-      const parts=ca||india?a:[];
-      Object.assign(values,{street:x.street||parts[0],city:x.city||parts[1],region:x.region||parts[2],postal:x.postal||parts[3],country:x.country||parts[4]});
+      let derived={};
+      if(a.length>=4&&a.every(Boolean)&&/^Canada$/i.test(a.at(-1))&&caPostal.test(a.at(-2))&&caRegion.test(a.at(-3))){
+        const country=a.at(-1),postal=a.at(-2),region=a.at(-3),front=a.slice(0,-3);
+        if(front.length>=2){derived={street:front.slice(0,-1).join(', '),city:front.at(-1),region,postal,country};}
+        else{
+          const cities=new Set();
+          if(trim(x.city))cities.add(trim(x.city));
+          for(const r of rows.addresses||[]){
+            if(r===x)continue;
+            const v=trim(r.address).split(',').map(trim);
+            if(v.length>=5&&/^Canada$/i.test(v.at(-1))&&caPostal.test(v.at(-2))&&caRegion.test(v.at(-3))&&v.at(-3).toLowerCase()===region.toLowerCase())cities.add(v.at(-4));
+            if(trim(r.city)&&trim(r.country).toLowerCase()==='canada'&&trim(r.region).toLowerCase()===region.toLowerCase())cities.add(trim(r.city));
+          }
+          const matches=[...cities].filter(city=>front[0].toLowerCase().endsWith(' '+city.toLowerCase())).map(city=>({city,street:front[0].slice(0,-city.length).trim()})).filter(z=>/\b(?:street|st|road|rd|drive|dr|avenue|ave|boulevard|blvd|crescent|cres|court|ct|lane|ln|way|place|pl|terrace|terr|circle|cir)\.?(?:\s+(?:north|south|east|west|[nsew]))?$/i.test(z.street));
+          if(matches.length===1)derived={...matches[0],region,postal,country};
+        }
+      }else if(a.length>=5&&a.every(Boolean)&&/^India$/i.test(a.at(-1))){
+        const tail=a.slice(-3,-1),region=tail.find(v=>inRegion.test(v)),postal=tail.find(v=>inPostal.test(v))?.match(inPostal)?.[1],front=a.slice(0,-3);
+        if(region&&postal&&front.length>=2&&tail.length===2){
+          // The last explicitly comma-delimited locality is the city/
+          // district as supplied; preserve preceding towns, house names,
+          // landmarks and street components rather than dropping them.
+          derived={street:front.slice(0,-1).join(', '),city:front.at(-1),region,postal,country:a.at(-1)};
+        }
+      }
+      for(const k of ['street','city','region','postal','country'])values[k]=trim(x[k])||derived[k]||'';
+      // A locked current-address projection can omit the profile's
+      // separate apartment/unit. Supply only an independently reviewed
+      // profile address, not a guessed unit. The injected adapter checks
+      // all row siblings and the exact full source before accepting it.
+      const principal=record.adults.find(p=>p.role==='Principal applicant'),profile=principal?.data||{};
+      if(Number(i)===0&&isOpen&&addressClear&&col==='street'&&profile.res_same==='Yes'&&
+         (member===principal||record.partner&&member.role==='Spouse / partner')&&
+         ['mail_unit','mail_no','mail_street','mail_city','mail_region','mail_postal','mail_country'].every(k=>trim(profile[k]))){
+        addressProfile={unit:trim(profile.mail_unit),number:trim(profile.mail_no),street:trim(profile.mail_street),city:trim(profile.mail_city),region:trim(profile.mail_region),country:trim(profile.mail_country),postal:trim(profile.mail_postal)};
+      }
     }
     // Explicit institution abbreviations in the same person's reviewed
     // history can compact a matching institution name, without inventing
@@ -251,7 +289,7 @@ function prFamilyAnswer(record,member,key,form){
         if(evidence.some(v=>re.test(v)))organizationAliases.push({name,short:acronym});
       }
     }
-    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,ongoingEnd,organizationAliases,historySplit:table==='personal'&&(col==='activity'&&parts.activity!==trim(x.activity)||col==='organization'&&parts.organization!==trim(x.organization)||col==='city_country'&&parts.location!==trim(x.location))};
+    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,ongoingEnd,organizationAliases,addressProfile,historySplit:table==='personal'&&(col==='activity'&&parts.activity!==trim(x.activity)||col==='organization'&&parts.organization!==trim(x.organization)||col==='city_country'&&parts.location!==trim(x.location))};
   }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
   if(form==='IMM 5669'&&schedule){
@@ -419,11 +457,12 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return page;
   }
   function packet(page){
-    const missing=[],mappings=[],organizationAliases=[];
+    const missing=[],mappings=[],organizationAliases=[],addressProfiles=[];
     const answers=page.fields.map((f,i)=>{
       mappings.push(f.mapping||'');
       const a=field(page,f);
       organizationAliases.push(a?.organizationAliases||[]);
+      addressProfiles.push(a?.addressProfile?{...a.addressProfile,unitChecked:plan.required.has('IMM 0008|Principal applicant|mail_unit')||plan.required.has('Your profile|Principal applicant|mail_unit')}:null);
       if(f.key==='questionnaire_details'&&!a?.value&&Array.from({length:11},(_,j)=>'q'+(j+1)).some(k=>roster.find(p=>p.role===f.person)?.data[k]==='Yes')){missing.push(i);return '';}
       if(a?.value==='Present'&&f.ongoing&&!f.required)return '';
       if(!a||a.value==='Unsure'||a.value==='Present'||f.key==='national_id'&&!['Yes','No'].includes(a.value)){
@@ -431,9 +470,16 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       }
       return a.value.trim();
     });
-    return {answers,missing,mappings,organizationAliases,token:page.token};
+    return {answers,missing,mappings,organizationAliases,addressProfiles,token:page.token};
   }
   function saveResult(page,r,writing){
+    plan.unitReview||=new Set();
+    for(const i of r.inheritedUnit||[]){
+      const f=page.fields[i],k=id(page,f),checked=plan.required.has('IMM 0008|Principal applicant|mail_unit')||plan.required.has('Your profile|Principal applicant|mail_unit');
+      if(checked)plan.unitReview.delete(k);else plan.unitReview.add(k);
+      const proof='unit-projection|'+k;
+      if(!plan.healed.has(proof)){plan.healed.add(proof);note('Self-healing · locked current street matches the reviewed profile building. Apartment is stored separately; '+(checked?'profile unit verified this run.':'verify the upstream profile apartment in final review.'));}
+    }
     const name=page.form+' · '+[...new Set(page.fields.map(f=>f.person))].join(', ');
     const mark=(i,status)=>report.set(id(page,page.fields[i]),status);
     for(const i of r.inherited||[]){
@@ -726,7 +772,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         const audit=plan.phase==='recheck'?' Rechecked '+plan.rechecked.size+' of '+plan.required.size+' previously matched fields.':'';
         if(left.length)stop('The next required form '+left[0]+' has no uniquely verified Start/Edit control after rechecking the same overview. Remaining unverified: '+left.join(', ')+'. Earlier verified entries are preserved. No final submission.');
         plan.completed=true;
-        return 'All four recognized digital forms completed and returned to the application overview.'+audit+' Review the draft. Nothing was submitted.';
+        return 'All four recognized digital forms completed and returned to the application overview.'+audit+(plan.unitReview?.size?' The locked inherited street matches the profile building; verify the separately stored apartment/unit in the profile before final submission.':'')+' Review the draft. Nothing was submitted.';
       }
       if(fresh.liveHub&&!checking()&&fresh.hubReady.includes(action.dest)&&!plan.done.has(A.task(action)))
         note('Reopening '+action.dest+' to verify saved answers; the portal status alone is not a Copilot completion.');

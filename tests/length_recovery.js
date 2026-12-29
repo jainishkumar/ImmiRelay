@@ -58,3 +58,30 @@ assert(!fn(org,'North A B Jones College of Physiotherapy / Eastern Bay Universit
 assert(!fn(org,'North A B Jones College of Physiotherapy / Eastern Bay University',{organizationAliases:[{name:'Eastern Bay University',short:'DBU'}]}).some(v=>v.length<=27));
 assert(!fn(activity,'Unknown invented very long unusual job title with no meaning').some(v=>v.length<=21));
 console.log('PASS '+cases.length+' length scenarios across activity, occupation, status, employer, institution, education, location and travel; protected factual fields remain untouched');
+// Exercise the exact injected address comparison with mocked control values;
+// no real applicant data, no browser or network required.
+const addressStart=s.indexOf('  const addressText='),addressEnd=s.indexOf('  const invalidField=',addressStart);
+assert(addressStart>=0&&addressEnd>addressStart);
+const addressCheck=vm.runInNewContext('(scope)=>{const {fields,nodes,req}=scope;const scheduleH=true,appContact=false,unlocked=n=>!n.locked,getValue=n=>n.value,inheritedUnit=new Set();'+s.slice(addressStart,addressEnd)+';return {sameAnswer,inheritedUnit};}');
+const profile={unit:'45',number:'123',street:'Example Street West',city:'Hamilton',region:'Ontario',postal:'A1A 1A1',country:'Canada'};
+const values=['45- 123 Example St W','Hamilton','Ontario','A1A1A1','Canada','2026-12'];
+const live=['123 Example Street West','Hamilton','ON','A1A 1A1','Canada','2026/12'];
+const keys=['street','city','region','postal','country','to_month'];
+const checkAddress=(a=values,b=live,p=profile,editable=false,row='0')=>{
+ const fields=keys.map(key=>({key:'addresses.'+row+'.'+key,person:'Principal applicant',currentAddressEnd:key==='to_month'}));
+ const nodes=b.map((value,i)=>({value,locked:!(editable&&i===0)}));
+ return addressCheck({fields,nodes,req:{answers:a,addressProfiles:[p]}});
+};
+let c=checkAddress();assert(c.sameAnswer(0,live[0],values[0]));assert(c.inheritedUnit.has(0));
+for(const [a,b,p,editable,row] of [
+ [values,live,null], [values,live,{...profile,unit:'46'}],
+ [values,['124 Example Street West',...live.slice(1)],profile],
+ [values,live.map((v,i)=>i===3?'B2B 2B2':v),profile],
+ [values,live.map((v,i)=>i===5?'2026/11':v),profile],
+ [values,live,profile,true], [values,live,profile,false,'1'],
+ [['46-123 Example St W',...values.slice(1)],live,profile]
+]){
+ c=checkAddress(a,b,p,editable,row);assert(!c.sameAnswer(0,b[0],a[0]));assert(!c.inheritedUnit.size);
+}
+c=checkAddress();assert(c.sameAnswer(2,'ON','Ontario'));assert(c.sameAnswer(3,'A1A 1A1','A1A1A1'));assert(!c.sameAnswer(3,'A1A 1A2','A1A1A1'));
+console.log('PASS inherited address projection, independent unit/building evidence, region and postal equivalence, negative address protections');

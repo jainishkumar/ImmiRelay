@@ -31,6 +31,23 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  person.rows.addresses[0].address='123 Example St Hamilton, ON, A1A 1A1, Canada';
  assert.equal(prFamilyAnswer(record,person,'addresses.0.city','IMM 5669').value,'');
  person.rows.addresses[0].city='Hamilton';assert.equal(prFamilyAnswer(record,person,'addresses.0.city','IMM 5669').value,'Hamilton');
+ const originalAddressRows=person.rows.addresses;
+ person.rows.addresses=[
+   {from:'2024-09',to:'',address:'45- 123 Example St W, Hamilton, ON, A1A 1A1, Canada'},
+   {from:'2023-01',to:'2024-09',address:'87 Demo Drive Hamilton, ON, B2B 2B2, Canada'},
+   {from:'2021-01',to:'2023-01',address:'12, Sample House, Demo Society, Example Town, Example District, PIN: 388120, Gujarat, India'}
+ ];
+ Object.assign(person.data,{res_same:'Yes',mail_unit:'45',mail_no:'123',mail_street:'Example Street West',mail_city:'Hamilton',mail_region:'Ontario',mail_country:'Canada',mail_postal:'A1A 1A1'});
+ const adr=(i,k)=>prFamilyAnswer(record,person,'addresses.'+i+'.'+k,'IMM 5669');
+ assert.equal(adr(0,'street').addressProfile.unit,'45');
+ assert.equal(adr(1,'street').value,'87 Demo Drive');assert.equal(adr(1,'city').value,'Hamilton');
+ assert.equal(adr(2,'street').value,'12, Sample House, Demo Society, Example Town');
+ assert.equal(adr(2,'city').value,'Example District');assert.equal(adr(2,'postal').value,'388120');assert.equal(adr(2,'region').value,'Gujarat');
+ assert.equal(adr(1,'street').addressProfile,null);
+ person.data.res_same='No';assert.equal(adr(0,'street').addressProfile,null);
+ person.rows.addresses=originalAddressRows;
+ console.log('PASS reviewed composite addresses, reversed postal/region, explicit city evidence and current-profile unit scope');
+
  person.rows.personal=[{from:'2023-01',to:'2024-01',activity:'Student',location:'Hamilton, ON, Canada',status:'Student',organization:'Example University'}];
  assert.equal(prFamilyAnswer(record,person,'personal.0.city_country','IMM 5669').value,'Hamilton, Canada');
  person.data.gov_answer='No';assert.equal(prFamilyAnswer(record,person,'gov_answer','IMM 5669').value,'No');

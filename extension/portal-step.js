@@ -833,15 +833,65 @@ function prStep(req) {
     if(resolved.has(unique))return fail('Two controls map to the same answer. Inspect this page.');
     resolved.add(unique);
   }
-  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],lengthAdapted=[],limitFailures={},repairs=new Map();
+  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],lengthAdapted=[],limitFailures={},repairs=new Map(),inheritedUnit=new Set();
   // The portal can add display punctuation after an input event. Compare
   // only documented field-specific equivalents, not arbitrary strings or
   // IDs. No acceptance if a digit, date component or selected region differs.
+  // Canadian address equivalence is narrowly scoped to known postal
+  // representations. Never drop a house number, unit, or locality.
+  const addressText=v=>String(v||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+  const caProvince=v=>{
+    const names={'alberta':'ab','british columbia':'bc','manitoba':'mb','new brunswick':'nb','newfoundland and labrador':'nl','nova scotia':'ns','northwest territories':'nt','nunavut':'nu','ontario':'on','prince edward island':'pe','quebec':'qc','saskatchewan':'sk','yukon':'yt'};
+    const t=addressText(v);return names[t]||t;
+  };
+  const caStreet=v=>{
+    const suffix={street:'st',road:'rd',drive:'dr',avenue:'ave',boulevard:'blvd',crescent:'cres',court:'ct',lane:'ln',place:'pl',terrace:'terr',circle:'cir'};
+    const direction={north:'n',south:'s',east:'e',west:'w'};
+    return addressText(v).replace(/^(\w+)\s*-\s*(\d)/,'$1-$2').replace(/\b(street|st|road|rd|drive|dr|avenue|ave|boulevard|blvd|crescent|cres|court|ct|lane|ln|place|pl|terrace|terr|circle|cir)\.?(?:\s+(north|south|east|west|[nsew])\.?)?$/,(m,a,b)=>(suffix[a]||a)+(b?' '+(direction[b]||b):''));
+  };
+  const addressEqual=(col,a,b,canadian)=>{
+    if(!addressText(a)||!addressText(b))return false;
+    if(canadian&&col==='street')return caStreet(a)===caStreet(b);
+    if(canadian&&col==='region')return caProvince(a)===caProvince(b);
+    if(canadian&&col==='postal'){
+      const canon=x=>/^[a-z]\d[a-z] ?\d[a-z]\d$/i.test(addressText(x))?addressText(x).replace(/ /g,''):'';
+      return !!canon(a)&&canon(a)===canon(b);
+    }
+    return addressText(a)===addressText(b);
+  };
   const sameAnswer=(i,actual,expected)=>{
     if(actual===expected)return true;
     const f=fields[i],k=f.key;
     const linked=key=>fields.findIndex(x=>x.person===f.person&&x.key===key);
     const scope=(key,value)=>{const n=linked(key);return n>=0&&req.answers[n]===value&&getValue(nodes[n])===value;};
+    const addressMatch=scheduleH&&k.match(/^addresses\.(\d+)\.(street|city|region|postal|country)$/);
+    if(addressMatch){
+      const [,row,col]=addressMatch,prefix='addresses.'+row+'.';
+      const sibling=part=>linked(prefix+part);
+      const country=sibling('country');
+      const canadian=country>=0&&addressText(req.answers[country])==='canada'&&addressText(getValue(nodes[country]))==='canada';
+      if(addressEqual(col,actual,expected,canadian))return true;
+      // Section H's current street is a locked projection of the profile.
+      // Accept its building-only representation only with explicit unit
+      // evidence from the reviewed profile and matching locked siblings.
+      const p=req.addressProfiles?.[i];
+      if(row==='0'&&col==='street'&&canadian&&!unlocked(nodes[i])&&p&&
+          ['unit','number','street','city','region','postal','country'].every(x=>addressText(p[x]))&&
+          addressText(p.country)==='canada'&&
+          caStreet(expected)===caStreet(p.unit+'-'+p.number+' '+p.street)&&
+          caStreet(actual)===caStreet(p.number+' '+p.street)){
+        const end=sibling('to_month');
+        const consistent=['city','region','postal','country'].every(part=>{
+          const j=sibling(part);
+          return j>=0&&!unlocked(nodes[j])&&addressEqual(part,getValue(nodes[j]),req.answers[j],true)&&addressEqual(part,req.answers[j],p[part],true);
+        });
+        const month=x=>/^\d{4}[-/](?:0[1-9]|1[0-2])$/.test(x)?x.replace('/','-'):'';
+        if(consistent&&end>=0&&!unlocked(nodes[end])&&fields[end].currentAddressEnd&&month(req.answers[end])&&month(getValue(nodes[end]))===month(req.answers[end])){
+          inheritedUnit.add(i);return true;
+        }
+      }
+      return false;
+    }
     const contactNumbers={phone_local_number:['phone_region','phone_country_code'],alternate_number:['alternate_region','alternate_country_code'],fax_number:['fax_region','fax_country_code']};
     if(appContact&&contactNumbers[k]){
       const [region,code]=contactNumbers[k];
@@ -1168,14 +1218,14 @@ function prStep(req) {
       }
     }
     if(f.key==='uci'&&/^\d{4}-\d{4}$|^\d{2}-\d{4}-\d{4}$/.test(v)){v=v.replaceAll('-','');adapted.push(i);}
-    if(f.limit>0&&v.length>f.limit){blank.push(i);limitFailures[i]=f.limit;continue;}
+    if(f.limit>0&&v.length>f.limit&&!(scheduleH&&!empty&&!unlocked(el)&&sameAnswer(i,getValue(el),v)&&!invalidField(el))){blank.push(i);limitFailures[i]=f.limit;continue;}
     if(!empty){
       if(!sameAnswer(i,getValue(el),v))conflicts.push(i);else if(invalidField(el)){blank.push(i);if(f.limit&&getValue(el).length>f.limit)limitFailures[i]=f.limit;}else{matched++;verified.push(i);if(getValue(el)!==v)adapted.push(i);if(!unlocked(el))inherited.push(i);}
     }else if(!unlocked(el)||(f.limit>0&&v.length>f.limit)||/[\x00-\x1f]/.test(v)){
       blank.push(i);if(f.limit>0&&v.length>f.limit)limitFailures[i]=f.limit;
     }else pending.push([i,v]);
   }
-  const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
+  const result=()=>({matched,changed,conflicts,blank,verified,inherited,inheritedUnit:[...inheritedUnit].filter(i=>verified.includes(i)),limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
   // A genuinely missing source answer in Section D should not prevent
   // other independently verified fields from being entered in the draft.
   // Never fill around a conflicting existing value or incompatible format.

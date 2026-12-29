@@ -63,7 +63,8 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
   {...ongoing,activity:'Settling in Canada, searching for work.',organization:''},
   {...ongoing,activity:'Study, fulltime.',location:'Example College, Pune, Maharashtra-411001, India Example University',organization:''},
   {...ongoing,activity:'Physiotherapy services and actively seeking employment',organization:''},
-  {...ongoing,activity:'Worker, full-time, Example Clinic',organization:'Different Hospital'}
+  {...ongoing,activity:'Worker, full-time, Example Clinic',organization:'Different Hospital'},
+  {...ongoing,activity:'Worker, full-time, Example Clinic',organization:'Example Person'}
  ];
  const f=(i,k)=>prFamilyAnswer(record,person,'personal.'+i+'.'+k,'IMM 5669').value;
  assert.equal(f(0,'activity'),'Manager, full-time (40 hrs/week)');assert.equal(f(0,'organization'),'Example Restaurant, Example Owner');
@@ -74,7 +75,7 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  assert.equal(f(5,'organization'),'N/A');
  assert.equal(f(6,'city_country'),'Pune, India');assert.equal(f(6,'organization'),'Example College / Example University');
  assert.equal(f(7,'organization'),'');
- assert.equal(f(8,'organization'),'Different Hospital');
+ assert.equal(f(8,'organization'),'Different Hospital');assert.equal(f(9,'organization'),'Example Person');
  console.log('PASS deterministic history entry splitting, self-employment, explicit settlement, institution geography and unresolved employer protection');
  person.rows.personal=savedPersonal;person.rows.education[0].to=savedEducationTo;
  console.log('PASS blank=present personal and current address end months, exact ended dates, no missing/future/ambiguous dates guessed');

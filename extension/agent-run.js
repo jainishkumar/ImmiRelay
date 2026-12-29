@@ -186,7 +186,7 @@ function prFamilyAnswer(record,member,key,form){
       // contains another organisation, preserve it instead of overwriting.
       const explicitName=orgWord.test(candidate[3])||/^employer\s*[:–-]?\s*\S/i.test(candidate[3])||
         /\b(?:caregiver|care worker|personal support worker|home support|PSW)\b/i.test(candidate[1])&&/^\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){1,4}$/u.test(employer);
-      if(employer&&explicitName&&(noOrg||orgWord.test(employer)&&!orgWord.test(organization))){
+      if(employer&&explicitName&&noOrg){
         organization=employer;activity=stripPeriod(candidate[1])+', '+candidate[2];
       }else if(employer&&organization.toLowerCase()===employer.toLowerCase()){
         activity=stripPeriod(candidate[1])+', '+candidate[2];

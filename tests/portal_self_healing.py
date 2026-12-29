@@ -484,7 +484,7 @@ def run():
         composite['Spouse / partner|education.0.institution']='New Hope College of Physiotherapy, '+loc
         composite['Spouse / partner|education.0.city_country']='Pune, India'
         def composite_packet(scan,ans,operation='fill',location=loc):
-            return {**fam_scope,**packet(scan,ans,operation),'institutionLocations':[location if f['key']=='education.0.institution' else '' for f in scan['fields']]}
+            return {**fam_scope,**packet(scan,ans,operation),'institutionLocations':[location if f['key'] in ('education.0.institution','education.0.city_country') else '' for f in scan['fields']]}
         open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
         res=step(composite_packet(sc,composite));assert res['changed']==7 and res['lengthAdapted'],res
         val=page.locator('#nameOfInstitution0').input_value();assert len(val)<=24 and 'EBU' in val and 'New Hope' in val,val
@@ -497,6 +497,34 @@ def run():
         open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
         res=step(composite_packet(sc,composite,location='Wrong City, Maharashtra-411001, India Eastern Bay University (EBU)'));assert res['blank'] and not res['changed'],res
         print('PASS composite education length repair, exact source location required, university identifier retained, saved representation rechecked');checks+=1
+        # Legacy short school descriptions, already saved before upgrading.
+        # Require matching dates, location, credential and study. Restore
+        # richer verified source without rewriting unrelated controls.
+        open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
+        res=step(composite_packet(sc,composite));assert res['changed']==7,res
+        page.locator('#nameOfInstitution0').fill('New Hope Physio')
+        res=step(composite_packet(step(fam_scope),composite));assert res['changed']==1 and res['legacyRepaired'],res
+        assert page.locator('#nameOfInstitution0').input_value()==val
+        page.locator('#nameOfInstitution0').fill('New Hope Physio')
+        page.locator('#from0').fill('2018/09')
+        res=step(composite_packet(step(fam_scope),composite));assert res['conflicts'] and not res['changed'],res
+        assert page.locator('#nameOfInstitution0').input_value()=='New Hope Physio'
+        # Same school and date history, with prior school-only label and
+        # a town explicitly present beside the district in source location.
+        school_loc='National Highway, near bridge, Demo Town, Example District, Gujarat 388120, India'
+        school={**ed2,'Spouse / partner|education.0.institution':'Example High School 228, '+school_loc,'Spouse / partner|education.0.city_country':'Example District, India'}
+        open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
+        res=step(composite_packet(sc,school,location=school_loc));assert res['changed']==7,res
+        page.locator('#nameOfInstitution0').fill('Example High School')
+        page.locator('#cityAndCountry0').fill('Demo Town, India')
+        res=step(composite_packet(step(fam_scope),school,location=school_loc));assert res['changed']==1 and res['legacyRepaired'],res
+        assert '228' in page.locator('#nameOfInstitution0').input_value() and page.locator('#cityAndCountry0').input_value()=='Demo Town, India'
+        res=step(composite_packet(step(fam_scope),school,'compare',location=school_loc));assert res['matched']==7,res
+        page.locator('#nameOfInstitution0').fill('Example High School')
+        page.locator('#cityAndCountry0').fill('Different Town, India')
+        res=step(composite_packet(step(fam_scope),school,location=school_loc));assert res['conflicts'] and not res['changed'],res
+        print('PASS legacy school abbreviation resume, full row proof, school number restored, explicit prior locality preserved and genuine changes rejected');checks+=1
+
 
 
         # Reported live 17-character diploma validator is hidden in the HTML.

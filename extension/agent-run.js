@@ -166,7 +166,7 @@ function prFamilyAnswer(record,member,key,form){
     const city=cityCountry(geographic)||(/^([^,]+),\s*([^,]+)$/.test(geographic)?geographic:'');
     const values={from_month:x.from,to_month:x.to,institution:x.institution,city_country:trim(x.city_country)||city,...edu};
     return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,
-      institutionLocation:col==='institution'&&city&&(!trim(x.city_country)||trim(x.city_country).toLowerCase()===city.toLowerCase())?location:''};
+      institutionLocation:['institution','city_country'].includes(col)&&city&&(!trim(x.city_country)||trim(x.city_country).toLowerCase()===city.toLowerCase())?location:''};
   }
   if(form==='IMM 5669'&&['org_answer','gov_answer','mil_answer'].includes(key))return {section:'Schedule A · history',label:key.replaceAll('_',' '),value:trim(d[key]),key};
   // Normalize composite history entries without changing the intake. Only
@@ -531,6 +531,10 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         plan.healed.add(key);
         note('Self-healing · inherited read-only answer verified: '+(field(page,f)?.label||f.key)+'.');
       }
+    }
+    for(const i of r.legacyRepaired||[]){
+      const f=page.fields[i],key='legacy-institution|'+id(page,f);
+      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified prior school abbreviation on the same education record and restored the fuller reviewed institution identifier.');}
     }
     for(const i of r.lengthAdapted||[]){
       const f=page.fields[i],key='length|'+id(page,f);

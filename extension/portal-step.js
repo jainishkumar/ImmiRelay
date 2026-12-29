@@ -847,7 +847,7 @@ function prStep(req) {
     if(resolved.has(unique))return fail('Two controls map to the same answer. Inspect this page.');
     resolved.add(unique);
   }
-  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],lengthAdapted=[],limitFailures={},repairs=new Map(),inheritedUnit=new Set();
+  let matched=0,changed=0,conflicts=[],blank=[],pending=[],verified=[],inherited=[],adapted=[],lengthAdapted=[],limitFailures={},repairs=new Map(),inheritedUnit=new Set(),legacyRepaired=new Set();
   // The portal can add display punctuation after an input event. Compare
   // only documented field-specific equivalents, not arbitrary strings or
   // IDs. No acceptance if a digit, date component or selected region differs.
@@ -879,6 +879,11 @@ function prStep(req) {
   const sameAnswer=(i,actual,expected)=>{
     if(actual===expected)return true;
     const f=fields[i],k=f.key;
+    if(scheduleC&&/^education\.\d+\.(?:institution|city_country)$/.test(k)){
+      const canon=x=>String(x||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+      if(canon(actual)&&canon(actual)===canon(expected))return true;
+    }
+
     const linked=key=>fields.findIndex(x=>x.person===f.person&&x.key===key);
     const scope=(key,value)=>{const n=linked(key);return n>=0&&req.answers[n]===value&&getValue(nodes[n])===value;};
     const addressMatch=scheduleH&&k.match(/^addresses\.(\d+)\.(street|city|region|postal|country)$/);
@@ -1057,7 +1062,7 @@ function prStep(req) {
       const loc=String(context.cityCountry||'').split(',').map(x=>x.trim()),parts=plain.split(',').map(x=>x.trim());
       const region=/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|Prince Edward Island|Quebec|Saskatchewan)$/i;
       const sameText=(a,b)=>a&&b&&a.toLowerCase()===b.toLowerCase();
-      let source=plain;
+      let source=plain;const legacy=[];
       if(loc.length===2&&parts.length>=3&&parts.length<=4&&loc.every(Boolean)&&sameText(parts[1],loc[0])&&sameText(parts.at(-1),loc[1])&&(parts.length===3||loc[1]==='Canada'&&region.test(parts[2]))&&parts[0]){
         source=parts[0];add(source);
       }
@@ -1079,15 +1084,37 @@ function prStep(req) {
         const city=regional?partsOfLocation.at(-3):n===2?partsOfLocation[0]:'';
         if(start>=1&&n>=2&&partsOfLocation.every(Boolean)&&partsOfLocation.every((v,i)=>sameText(v,partsOfName[start+i]))&&sameText(city,loc[0])&&sameText(country,loc[1])&&(!tail||regional)){
           const name=partsOfName.slice(0,start).join(', ');
-          if(name){source=name+(tail?' / '+tail[2]:'');add(source);}
+          if(name){
+            source=name+(tail?' / '+tail[2]:'');add(source);
+            // An earlier saved school-only representation may omit the
+            // affiliated university or a terminal number from a combined
+            // name/address cell. These are REPAIR proofs only, never
+            // candidates for new entry. Restore the richer reviewed value
+            // only when the rest of this same education row verifies.
+            if(tail&&/\b(?:University|College|Institute|Institution|Academy)\b/i.test(tail[2])){
+              const prior=name.match(/^(.+?)\s+college of (physiotherapy|engineering|technology|education|nursing|medicine|science|business)$/i);
+              if(prior){const words={physiotherapy:'Physio',engineering:'Eng',technology:'Tech',education:'Educ',nursing:'Nurs',medicine:'Med',science:'Sci',business:'Bus'};legacy.push(prior[1]+' '+words[prior[2].toLowerCase()]);}
+              legacy.push(name);
+            }
+            const trailingNumber=name.match(/^(.+\b(?:school|college|institute))\s+(\d{1,5})$/i);
+            // Numbered branches, hyphenated school identifiers and other
+            // ambiguous names do not qualify. For a plain trailing number
+            // immediately followed by an explicitly named street, recover
+            // only by restoring the number in the fuller source candidate.
+            if(!tail&&trailingNumber&&/\b(?:highway|road|rd|street|st|avenue|ave|lane|drive|dr)\b/i.test(partsOfLocation[0])&&!/\b(?:branch|number|no\.?|campus)\b/i.test(trailingNumber[1]))legacy.push(trailingNumber[1]);
+            if(!tail&&/\bvidya\s*mandir$/i.test(name))legacy.push(name.replace(/\bvidya\s*mandir$/i,'Vidya'));
+          }
         }
       }
+      if(institution&&context.legacyRecovery)return legacy;
       compact(source,orgWords,true);
+      if(institution)compact(source,{school:'Sch',college:'Coll',university:'Univ',institute:'Inst'},true);
       // Named school types can use conventional, reversible abbreviations
       // while preserving brand, proper-name words, campus and school number.
       if(institution){
         const shortSchool=source.replace(/\bhigh school\b/gi,'HS').replace(/\bsecondary school\b/gi,'Sec Sch').replace(/\bprimary school\b/gi,'Primary Sch').replace(/\bvidya\s*mandir\b/gi,'V.M.');
         add(shortSchool);compact(shortSchool,{...orgWords,school:'Sch',college:'Clg'},true);
+        if(/\bvidya\s*mandir\b/i.test(source))add(source.replace(/\bvidya\s*mandir\b/gi,'VM'));
       }
       // Some legacy intakes put a list of non-employer activities in this
       // field. Compact ONLY a fully understood list: do not discard a
@@ -1183,6 +1210,19 @@ function prStep(req) {
     }
     if(locality){
       add(plain.replace(/,\s+/g,','));
+      // Recognize a previously saved town/locality explicitly present next
+      // to the district in the reviewed Indian location. Never invent
+      // geography, and don't select an alternate locality for a blank field.
+      if(context.existingOnly&&/^education\.\d+\.city_country$/.test(key)&&context.institutionLocation){
+        const p=String(context.institutionLocation).split(',').map(v=>v.trim());
+        const m=plain.match(/^([^,]+),\s*India$/i);
+        const region=/^(?:Andhra Pradesh|Assam|Bihar|Chandigarh|Delhi|Goa|Gujarat|Haryana|Himachal Pradesh|Jammu and Kashmir|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Odisha|Punjab|Rajasthan|Tamil Nadu|Telangana|Uttar Pradesh|Uttarakhand|West Bengal)(?:[ -]+\d{6})?$/i;
+        const localityName=p.at(-4)||'';
+        if(m&&p.length>=4&&/^India$/i.test(p.at(-1))&&region.test(p.at(-2))&&p.at(-3)?.toLowerCase()===m[1].toLowerCase()&&
+           /^[\p{L}][\p{L}\p{M}.'() -]{1,60}$/u.test(localityName)&&! /\b(?:near|opp(?:osite)?|road|rd|street|st|highway|lane|drive|avenue|circle|bridge|building|house|school|college|university|hospital|society|apartment|unit|floor)\b/i.test(localityName)){
+          add(localityName+', India');add(localityName+',India');
+        }
+      }
       const countries={'United States of America':'USA','United States':'USA','United Kingdom':'UK','United Arab Emirates':'UAE'};
       const m=plain.match(/^(.+),\s*([^,]+)$/);
       if(m&&countries[m[2]]){add(m[1]+', '+countries[m[2]]);add(m[1]+','+countries[m[2]]);}
@@ -1262,12 +1302,33 @@ function prStep(req) {
     // Use known or live-discovered limits; on restart also recognize an
     // already saved equivalent even when the warning is no longer visible.
     if(el.type==='text'||el.tagName==='TEXTAREA'){
-      const sibling=col=>{const k=f.key.replace(/\.[^.]+$/,'.'+col);const j=fields.findIndex(x=>x.person===f.person&&x.key===k);return j>=0?req.answers[j]:'';};
-      const variants=descriptiveVariants(f.key,v,{cityCountry:sibling('city_country'),organization:sibling('organization'),activity:sibling('activity'),organizationAliases:req.organizationAliases?.[i]||[],institutionLocation:req.institutionLocations?.[i]||''});
+      const siblingIndex=col=>{const k=f.key.replace(/\.[^.]+$/,'.'+col);return fields.findIndex(x=>x.person===f.person&&x.key===k);};
+      const sibling=col=>req.answers[siblingIndex(col)]||'';
+      const context={cityCountry:sibling('city_country'),organization:sibling('organization'),activity:sibling('activity'),organizationAliases:req.organizationAliases?.[i]||[],institutionLocation:req.institutionLocations?.[i]||'',existingOnly:!empty};
+      const variants=descriptiveVariants(f.key,v,context);
+      // Resume a known older school representation only on a proven same
+      // row. The fuller replacement restores the source's identifier/number
+      // rather than treating an incomplete old answer as fully verified.
+      if(scheduleC&&/^education\.\d+\.institution$/.test(f.key)&&!empty&&unlocked(el)&&req.operation==='fill'){
+        const normName=z=>String(z).normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+        const prior=getValue(el),older=descriptiveVariants(f.key,v,{...context,legacyRecovery:true});
+        const sameRow=['from_month','to_month','city_country','credential_type','field_of_study'].every(col=>{
+          const j=siblingIndex(col);
+          if(j<0||!req.answers[j]||blankOf(nodes[j],fields[j])||invalidField(nodes[j]))return false;
+          const actual=getValue(nodes[j]),expected=req.answers[j];
+          return sameAnswer(j,actual,expected)||descriptiveVariants(fields[j].key,expected,{institutionLocation:req.institutionLocations?.[j]||'',existingOnly:true}).some(x=>normName(x)===normName(actual));
+        });
+        const fuller=variants.find(x=>x&&(!f.limit||x.length<=f.limit));
+        if(fuller&&sameRow&&older.some(x=>normName(x)===normName(prior))&&normName(fuller)!==normName(prior)&&
+           !variants.some(x=>normName(x)===normName(prior)&&(!f.limit||x.length<=f.limit))){
+          repairs.set(i,prior);pending.push([i,fuller]);adapted.push(i);legacyRepaired.add(i);continue;
+        }
+      }
       if(variants.length>1){
         const acceptable=variants.filter(x=>!f.limit||x.length<=f.limit);
         const prior=getValue(el);
-        if(!empty&&acceptable.includes(prior)&&!invalidField(el)){
+        const compatiblePrior=acceptable.includes(prior)||scheduleC&&/^education\.\d+\.(?:institution|city_country)$/.test(f.key)&&acceptable.some(x=>x.trim().replace(/\s+/g,' ').toLowerCase()===prior.trim().replace(/\s+/g,' ').toLowerCase());
+        if(!empty&&compatiblePrior&&(!f.limit||prior.length<=f.limit)&&!invalidField(el)){
           v=prior;if(v!==raw){adapted.push(i);lengthAdapted.push(i);}
         }else if(f.limit&&v.length>f.limit&&acceptable.length){
           v=acceptable[0];adapted.push(i);lengthAdapted.push(i);
@@ -1285,7 +1346,7 @@ function prStep(req) {
       blank.push(i);if(f.limit>0&&v.length>f.limit)limitFailures[i]=f.limit;
     }else pending.push([i,v]);
   }
-  const result=()=>({matched,changed,conflicts,blank,verified,inherited,inheritedUnit:[...inheritedUnit].filter(i=>verified.includes(i)),limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
+  const result=()=>({matched,changed,conflicts,blank,verified,inherited,inheritedUnit:[...inheritedUnit].filter(i=>verified.includes(i)),limitFailures,legacyRepaired:[...legacyRepaired].filter(i=>verified.includes(i)),adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
   // A genuinely missing source answer in Section D should not prevent
   // other independently verified fields from being entered in the draft.
   // Never fill around a conflicting existing value or incompatible format.

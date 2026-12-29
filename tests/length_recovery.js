@@ -75,12 +75,30 @@ for(const [name,loc,city,max] of samples){
 }
 assert(!fn(ekey,'Example College, Different University, Pune, Maharashtra-411001, India',{cityCountry:'Pune, India',institutionLocation:'Pune, Maharashtra-411001, India'}).some(x=>x==='Example College'));
 console.log('PASS composite education names, geographic repeat proof, literal affiliation acronym, school-number preservation, incompatible location protection');
+const affLoc='Pune, Maharashtra-411001, India Eastern Bay University (EBU)',affName='New Hope College of Physiotherapy, '+affLoc;
+const affCtx={cityCountry:'Pune, India',institutionLocation:affLoc};
+assert(fn(ekey,affName,{...affCtx,legacyRecovery:true}).includes('New Hope Physio'));
+assert(!fn(ekey,affName,affCtx).includes('New Hope Physio'));
+assert(!fn(ekey,affName,{...affCtx,cityCountry:'Wrong City, India',legacyRecovery:true}).includes('New Hope Physio'));
+const schoolLoc='National Highway, near bridge, Demo Town, Example District, Gujarat 388120, India',schoolName='Example High School 228, '+schoolLoc;
+const schoolCtx={cityCountry:'Example District, India',institutionLocation:schoolLoc};
+assert(fn(ekey,schoolName,{...schoolCtx,legacyRecovery:true}).includes('Example High School'));
+assert(!fn(ekey,schoolName,schoolCtx).includes('Example High School'));
+assert(fn(ekey,schoolName,schoolCtx).find(v=>v.length<=24).includes('228'));
+assert(!fn(ekey,'Branch Primary School-4, '+schoolLoc,{...schoolCtx,legacyRecovery:true}).includes('Branch Primary School'));
+assert(fn('education.0.city_country','Example District, India',{institutionLocation:schoolLoc,existingOnly:true}).includes('Demo Town, India'));
+assert(!fn('education.0.city_country','Example District, India',{institutionLocation:schoolLoc}).includes('Demo Town, India'));
+assert(!fn('education.0.city_country','Wrong District, India',{institutionLocation:schoolLoc,existingOnly:true}).includes('Demo Town, India'));
+assert(!fn('education.0.city_country','Example District, India',{institutionLocation:'Example Road, Example District, Gujarat, India',existingOnly:true}).includes('Example Road, India'));
+assert(fn(ekey,'Knowledge Example High School College, Pune, Maharashtra, India',{cityCountry:'Pune, India',institutionLocation:'Pune, Maharashtra, India'}).includes('Knowledge Example High Sch Coll'));
+console.log('PASS legacy school-only repair candidates are separate from new entry, preserve school numbers and match only explicit source locality');
+
 console.log('PASS '+cases.length+' length scenarios across activity, occupation, status, employer, institution, education, location and travel; protected factual fields remain untouched');
 // Exercise the exact injected address comparison with mocked control values;
 // no real applicant data, no browser or network required.
 const addressStart=s.indexOf('  const addressText='),addressEnd=s.indexOf('  const invalidField=',addressStart);
 assert(addressStart>=0&&addressEnd>addressStart);
-const addressCheck=vm.runInNewContext('(scope)=>{const {fields,nodes,req}=scope;const scheduleH=true,appContact=false,unlocked=n=>!n.locked,getValue=n=>n.value,inheritedUnit=new Set();'+s.slice(addressStart,addressEnd)+';return {sameAnswer,inheritedUnit};}');
+const addressCheck=vm.runInNewContext('(scope)=>{const {fields,nodes,req}=scope;const scheduleH=true,scheduleC=false,appContact=false,unlocked=n=>!n.locked,getValue=n=>n.value,inheritedUnit=new Set();'+s.slice(addressStart,addressEnd)+';return {sameAnswer,inheritedUnit};}');
 const profile={unit:'45',number:'123',street:'Example Street West',city:'Hamilton',region:'Ontario',postal:'A1A 1A1',country:'Canada'};
 const values=['45- 123 Example St W','Hamilton','Ontario','A1A1A1','Canada','2026-12'];
 const live=['123 Example Street West','Hamilton','ON','A1A 1A1','Canada','2026/12'];

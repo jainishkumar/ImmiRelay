@@ -371,8 +371,13 @@
     return btoa(s);
   };
   const un64 = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0));
+  async function passwordKey(password) {
+    const bytes=enc.encode(password);
+    try{return await crypto.subtle.importKey('raw',bytes,'PBKDF2',false,['deriveKey']);}
+    finally{bytes.fill(0);}
+  }
   async function key(password, salt, usage) {
-    let m = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+    const m=typeof password==='string'?await passwordKey(password):password;
     return crypto.subtle.deriveKey(
       { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 },
       m,
@@ -549,6 +554,9 @@
   async function seal(c, password) {
     if (typeof password !== 'string' || password.trim().length < 12 || password.length > 256)
       throw Error('Use a passphrase of 12 to 256 characters.');
+    return sealWithKey(c,await passwordKey(password));
+  }
+  async function sealWithKey(c, secret) {
     validateCase(c);
     const raw = enc.encode(JSON.stringify(c));
     check(raw.length <= 42 * 1024 * 1024);
@@ -557,7 +565,7 @@
     const ciphertext = new Uint8Array(
       await crypto.subtle.encrypt(
         { name: 'AES-GCM', iv, additionalData: enc.encode('immirelay-v1') },
-        await key(password, salt, 'encrypt'),
+        await key(secret, salt, 'encrypt'),
         raw,
       ),
     );
@@ -568,13 +576,15 @@
       ciphertext: b64(ciphertext),
     });
   }
-  async function unseal(input, password, answersOnly = false) {
+  async function unseal(input,password,answersOnly=false) {
+    return unsealWithKey(input,password,answersOnly);
+  }
+  async function unsealWithKey(input, secret, answersOnly = false) {
     try {
       check(
         typeof input === 'string' &&
           input.length <= 60 * 1024 * 1024 &&
-          typeof password === 'string' &&
-          password.length <= 256,
+          (typeof secret==='string'&&secret.length<=256||typeof secret==='object'&&secret?.algorithm?.name==='PBKDF2'&&secret.extractable===false),
       );
       const x = JSON.parse(input);
       keys(x, ['format', 'salt', 'iv', 'ciphertext']);
@@ -591,7 +601,7 @@
       check(salt.length === 16 && iv.length === 12 && x.ciphertext.length >= 24);
       const buf = await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv, additionalData: enc.encode('immirelay-v1') },
-        await key(password, salt, 'decrypt'),
+        await key(secret, salt, 'decrypt'),
         un64(x.ciphertext),
       );
       const c = JSON.parse(dec.decode(buf));
@@ -604,6 +614,19 @@
           : 'Unable to open case. Check the passphrase, file integrity and case version.',
       );
     }
+  }
+  // Keep only a non-extractable, in-memory derivation key for this
+  // explicitly unlocked case. Each saved copy gets fresh salt and IV.
+  // No plaintext passphrase, storage, transmission, or cross-case reuse.
+  async function openCaseSession(input,password,answersOnly=false) {
+    if(typeof password!=='string'||password.length>256)throw Error('Check the case passphrase.');
+    const secret=await passwordKey(password);
+    const record=await unsealWithKey(input,secret,answersOnly);
+    const id=record.id;
+    return {record,save:async next=>{
+      if(next.id!==id||answersOnly&&next.attachments?.length)throw Error('Open the matching case before saving.');
+      return sealWithKey(next,secret);
+    }};
   }
   // Drafts include questions only. No answer values or identification numbers.
   function followUp(c, personId) {
@@ -975,6 +998,7 @@
     checklist, conditions, extras, readyStates,
     seal,
     unseal,
+    openCaseSession,
     guide,
     match,
     b64,

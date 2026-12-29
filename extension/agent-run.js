@@ -422,7 +422,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(!frame?.documentId||!frame.result)stop('The document changed. Check the page before resuming.');
     const r=frame.result;
     if(r.error){const e=Error(r.error);e.code=r.code||'';e.beforeAction=r.beforeAction===true;throw e;}
-    return {...r,doc:frame.documentId,url:t.url};
+    // The tab URL can lag SPA navigation. Never label a read of a wizard
+    // as an overview using a URL sampled before the script executed.
+    if(!arg.operation&&r.observedUrl&&r.observedUrl!==t.url)
+      stop('The portal route is still loading. Re-read the current document.');
+    return {...r,doc:frame.documentId,url:r.observedUrl||t.url};
   }
   async function observe(doc){
     let page,recoveredLoad=false,dismissed=false;
@@ -436,8 +440,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         // On a live case route, never use generic fallback links or conclude
         // that no forms remain until the initiated PNP table is verified.
         const caseOverview=/^https:\/\/prson-srpel\.apps\.cic\.gc\.ca\/en\/(?:rep\/)?application\/case\/\d+\/?(?:[?#].*)?$/i.test(page.url);
-        if(caseOverview&&page.form==='Application forms'&&!page.liveHub)
-          stop('The same application overview is still loading its digital form table.');
+        const liveForm=page.url.match(/^https:\/\/prson-srpel\.apps\.cic\.gc\.ca\/en\/(?:rep\/)?application\/case\/\d+\/imm(0008|5406|5669|5562)(?:[/?]|$)/i);
+        if(page.form==='Application forms'&&(!caseOverview||!page.liveHub))
+          stop('The actual portal section is still loading. Wait for the verified form or overview.');
+        if(liveForm&&page.form!=='IMM '+liveForm[1])
+          stop('The current form route is still loading. Wait for its verified heading.');
         if(!pin){pin={id:tabId,role:page.role,draft:page.draft};bind(pin);}
         if(page.successNotice){
           if(!dismissed){
@@ -615,13 +622,19 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     if(plan.pendingOpen&&page.form===plan.pendingOpen.dest)plan.pendingOpen=null;
     expected='';
     const hub=page.form==='Application forms';
+    // A reopened wizard is not proof of form completion. Revalidate
+    // the current form, including any completion flag from a stale run.
+    if(!hub&&A.forms.includes(page.form)&&plan.done.delete(A.task({dest:page.form}))){
+      for(const k of [...plan.personDone])if(k.startsWith(page.form+'|'))plan.personDone.delete(k);
+      note('Self-healing · corrected stale completion for '+page.form+'; verifying the current screen instead.');
+    }
     if(!hub&&!page.rosterPage)verifyReviewFindings(page);
     // A transition is evidence, never a click alone. Keep the pending
     // transition through Pause/Resume, but do not repeat an uncertain click.
     const transition=plan.pendingTransition;
     if(transition){
       if(hub&&transition.form!=='Application forms'){
-        if(transition.kind!=='finish'&&page.liveHub)stop('The portal returned before the recognized form completion action. No form was marked complete.');
+        if(transition.kind!=='finish'||!page.liveHub)stop('The portal returned before the recognized form completion action. No form was marked complete.');
         if(page.liveHub&&!page.hubReady.includes(transition.form)){
           for(let n=0;n<40;n++){await delay(500);page=await observe();if(page.form!=='Application forms')stop('The form changed during completion verification.');if(page.hubReady.includes(transition.form))break;}
           if(!page.hubReady.includes(transition.form))stop(transition.form+' did not reach Ready to submit. Review the saved form before continuing.');

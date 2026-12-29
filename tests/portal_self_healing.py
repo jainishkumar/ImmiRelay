@@ -248,6 +248,19 @@ def run():
             '<label for="city5">City/Town</label><select id="city5"></select>'+
             '<button>Save and continue</button><button>Submit application</button>'+
             '<script>document.getElementById("prov5").addEventListener("change",()=>{const c=document.getElementById("city5");c.disabled=false;c.add(new Option("Select","0: null"));c.add(new Option("Hamilton, ON","14: 448"));});</script>')
+        # Reported regression: Angular first renders the exact header and
+        # "Application details", before any input. Never call it the hub.
+        page2='/en/application/case/'+DRAFT+'/imm0008/page2'
+        for empty in [form('Generic application form for Canada (IMM 0008)','<h2>Application details</h2>'),
+                      form('Application details',''),
+                      form('Generic application form for Canada (IMM 0008)','<h2>Application details</h2><label for="corr5">Correspondence</label><select id="corr5"><option>English</option></select>')]:
+            open_fixture(empty,page2)
+            pending=step({'draft':DRAFT,'role':'applicant','transitionRead':True})
+            assert 'still loading' in pending.get('error','') and not pending.get('liveHub'),pending
+        open_fixture(BASE+'<main>'+hub+'</main>',page2)
+        wrong=step({'draft':DRAFT,'role':'applicant','transitionRead':True})
+        assert 'still loading' in wrong.get('error','') and not wrong.get('liveHub'),wrong
+        print('PASS heading-only, partial controls and stale overview DOM on IMM 0008 page2 never become a hub');checks+=1
         open_fixture(details,'/en/application/case/'+DRAFT+'/imm0008/page2')
         a={'Principal applicant|correspondence_lang':'English','Principal applicant|interview_lang':'English',
            'Principal applicant|interpreter_requested':'No','Principal applicant|intended_province':'Ontario','Principal applicant|intended_city':'Hamilton'}

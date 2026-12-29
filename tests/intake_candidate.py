@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import os, sys, json
 out=Path(sys.argv[1]).resolve()
 hosted="--hosted" in sys.argv
-base="https://jainishkumar.github.io/ImmiRelay/preview/v0.15.1/"
+base="https://jainishkumar.github.io/ImmiRelay/preview/v0.15.2/"
 with TemporaryDirectory() as tmp, sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or pw.chromium.executable_path,args=['--no-sandbox'])
     ctx=browser.new_context(offline=not hosted,accept_downloads=True)
@@ -22,7 +22,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     def page():
         q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.on('dialog',lambda d:d.accept());return q
     office=page()
-    office.goto(base+'ImmiRelay.html' if hosted else (out/'ImmiRelay-v0.15.1-dev.html').as_uri())
+    office.goto(base+'ImmiRelay.html' if hosted else (out/'ImmiRelay-v0.15.2-dev.html').as_uri())
     office.locator('[data-action="office"]').first.click()
     office.locator('[data-office="new"]').click()
     office.locator('#firmName').fill('Synthetic Test Firm')
@@ -126,6 +126,20 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     side.locator('[data-run="open"]').click()
     side.get_by_role('heading',name='Jordan Example').wait_for(timeout=30000)
     assert 'Jordan' in side.locator('#journey').inner_text()
+    # Same unlocked case can be saved twice without creating a second
+    # passphrase. New encryption salt/IV, existing file password works.
+    case_password='Fictional-Case-Passphrase-152'
+    office.get_by_role('button',name='Save case',exact=True).click()
+    office.locator('#password').fill(case_password);office.locator('#confirmPassword').fill(case_password)
+    with office.expect_download() as d: office.get_by_role('button',name='Encrypt & download',exact=True).click()
+    first=Path(tmp)/'first.immirelay';d.value.save_as(first)
+    office.get_by_role('button',name='Save case',exact=True).click()
+    assert office.locator('#password,#confirmPassword').count()==0
+    with office.expect_download() as d: office.get_by_role('button',name='Encrypt & download',exact=True).click()
+    second=Path(tmp)/'second.immirelay';d.value.save_as(second)
+    assert json.loads(first.read_text())['salt']!=json.loads(second.read_text())['salt']
+    assert office.evaluate("async ([a,b,p])=>(await IR.unseal(a,p)).id===(await IR.unseal(b,p)).id",[first.read_text(),second.read_text(),case_password])
+    print('PASS same-case repeated encrypted save: no new password, fresh salt, original passphrase')
     office.locator('[data-action="office"]').first.click()
     with office.expect_download() as d: office.get_by_role('button',name='Save encrypted vault',exact=True).click()
     vault=Path(tmp)/'case.immivault';d.value.save_as(vault);assert 'Synthetic case' not in vault.read_text()

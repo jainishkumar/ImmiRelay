@@ -29,10 +29,10 @@ function setupJourney({source,reset,esc,dl}) {
   const password=(id,title)=>'<label>'+title+'<input type="password" id="'+id+'" maxlength="256" autocomplete="off"></label>';
   const list=a=>'<ul>'+a.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>';
   const err=s=>{throw new Error(s);};
-  let record,edits=[],pin,setup,epoch=0,running=false,busy=false,dirty=false,authorized=false,mode='',log=[],pauses=[],report=new Map(),seen=new Set(),message='',route=prPanelRoute(null),routeRead=0;
+  let record,caseSession=null,edits=[],pin,setup,epoch=0,running=false,busy=false,dirty=false,authorized=false,mode='',log=[],pauses=[],report=new Map(),seen=new Set(),message='',route=prPanelRoute(null),routeRead=0;
   function wipe(){
     resetPlan();
-    ++epoch;running=busy=dirty=authorized=false;record=pin=setup=null;mode=message='';route=prPanelRoute(null);++routeRead;log=[];pauses=[];edits=[];report.clear();seen.clear();
+    ++epoch;running=busy=dirty=authorized=false;record=pin=setup=caseSession=null;mode=message='';route=prPanelRoute(null);++routeRead;log=[];pauses=[];edits=[];report.clear();seen.clear();
     root.replaceChildren();root.hidden=true;start.hidden=false;launch.hidden=app.hidden=false;
   }
   function people(){return [...record.adults,...record.children];}
@@ -175,7 +175,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>27 pathways · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.15.1')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>27 pathways · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.15.2')+' dev</small></div>';
     if(!record)body=home();
     else if(record.demo||record.program!=='pnp'){
       const q=IR.pathwayQuestions(record),v=IR.issues(record),branch=IR.pathway(record);
@@ -190,7 +190,9 @@ function setupJourney({source,reset,esc,dl}) {
         (!running&&(!setup||setup.finished)&&(issues.length||later.length)?corrections():'')+
         (!issues.length&&!later.length?'<small>Core checks passed. Confirm all answers against the source documents.</small>':'')+
         (questions.length?'<details open><summary>'+questions.length+' cross-checks for the reviewer</summary>'+list(questions)+'<small>Confirm possible discrepancies against the records. Correct the source and reopen if needed.</small></details>':'')+
-        (dirty?'<details open><summary>Save edits before closing</summary>'+password('prnew','New passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase')+button('export','Save encrypted copy')+'</details>':''));
+        (dirty?'<details open><summary>Save edits before closing</summary>'+
+          (caseSession?'<p>Use the same case passphrase for this corrected encrypted copy. No need to create another password during this session.</p>':password('prnew','Case passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase'))+
+          button('export','Save encrypted copy')+'</details>':''));
       const setupPending=!!(setup&&!setup.finished);
       const statusTitle=running?'Running PR agent':plan.completed?'Draft completed':setupPending?'Application setup paused':pin?'PR agent paused':route.kind==='new'?'New PR application':route.kind==='existing'?'Existing PR draft':'Connect to PR Portal';
       const canStart=setupPending||(!pin&&route.kind==='new');
@@ -332,10 +334,10 @@ function setupJourney({source,reset,esc,dl}) {
         by('prpass').value='';
         if(!file||!file.name.toLowerCase().endsWith('.immirelay')||file.size>60*1024*1024)err('Choose one encrypted .immirelay file without attachments.');
         busy=true;
-        const c=await IR.unseal(await file.text(),pass,true);
+        const session=await IR.openCaseSession(await file.text(),pass,true),c=session.record;
         if(current!==epoch)return;
         if(!IR.pathway(c))err('Choose an exact supported intake pathway.');
-        record=c;authorized=false;paint();await refreshRoute();
+        caseSession=session;record=c;authorized=false;paint();await refreshRoute();
       }else if(action==='practice'){
         const result=IR.practiceWorkflow(record,{fault:'label',document});
         by('practiceResult').innerHTML='<h4>'+ (result.completed?'Offline checks passed':'Offline checks need review')+'</h4><p>'+result.checked+' answers read back · '+result.recovered.length+' format/label recoveries · '+result.findings.length+' findings · '+result.failures.length+' matching failures. No portal actions.</p>'+list([...result.failures,...result.findings]);
@@ -349,10 +351,15 @@ function setupJourney({source,reset,esc,dl}) {
         if(updates.length){dirty=true;authorized=false;plan.question=null;report.clear();seen.clear();}
         paint();
       }else if(action==='export'){
-        const p=by('prnew').value;
-        if(p!==by('prrepeat').value)err('Passphrases must match.');
         busy=true;
-        const data=await IR.seal(record,p);
+        let data;
+        if(caseSession)data=await caseSession.save(record);
+        else{
+          const p=by('prnew').value;
+          if(p!==by('prrepeat').value)err('Passphrases must match.');
+          data=await IR.seal(record,p);
+          caseSession=await IR.openCaseSession(data,p,true);
+        }
         if(current!==epoch)return;
         dl(new Blob([data],{type:'application/octet-stream'}),'Reviewed-'+crypto.randomUUID().slice(0,8)+'.immirelay');
         dirty=false;paint();

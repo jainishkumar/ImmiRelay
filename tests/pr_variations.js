@@ -2,6 +2,15 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 for(const path of ['extension/schema.js','extension/core.js','extension/portal-step.js','extension/agent-run.js','web/relay.js','web/keys.js'])vm.runInThisContext(fs.readFileSync(path,'utf8'),{filename:path});
 (async()=>{
+ const initial=IR.empty(),pass='fictional-only-password-123',sealed=await IR.seal(initial,pass);
+ const session=await IR.openCaseSession(sealed,pass,true);
+ session.record.label='Updated example';
+ const updated=await session.save(session.record),a=JSON.parse(sealed),b=JSON.parse(updated);
+ assert.notEqual(a.salt,b.salt);assert.notEqual(a.iv,b.iv);
+ assert.equal((await IR.unseal(updated,pass,true)).label,'Updated example');
+ await assert.rejects(()=>session.save(IR.empty()),/matching case/);
+ await assert.rejects(()=>IR.openCaseSession(updated,'wrong-password',true),/Unable to open/);
+ console.log('PASS session save uses the existing case passphrase, fresh salt and IV, and refuses other cases or wrong passwords');
  const record=IR.empty(),person=record.adults[0];assert.equal(prDerivedAnswer(record,person,'spouse_given').value,'');assert.equal(prDerivedAnswer(record,person,'previous_residence_answer').value,'');
  assert.equal(prDerivedAnswer(record,person,'passport_valid').value,'');
  person.data.languages='Both';person.data.test='IELTS General, 2025-01-02';assert.equal(prDerivedAnswer(record,person,'language_ability').value,'Both');assert.equal(prDerivedAnswer(record,person,'language_test_answer').value,'Yes');

@@ -30,7 +30,7 @@
     simUnknown = false,
     simValues = {},
     toastTimer;
-  let clearWorkspace=null;
+  let clearWorkspace=null,caseSession=null;
   const nav = [
     ['setup', 'Case setup'],
     ['intake', 'Client intake'],
@@ -625,6 +625,7 @@
     );
   }
   function resetView() {
+    caseSession=null;
     clearTimeout(toastTimer);
     $('.toast')?.remove();
     query = '';
@@ -664,7 +665,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.15.1-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.15.2-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
       (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+
@@ -886,6 +887,7 @@
     closeModal();
     modal = document.createElement('div');
     modal.className = 'modalveil';
+    const reuse=mode==='save'&&caseSession?.record.id===c.id;
     modal.innerHTML =
       '<div class="modal" role="dialog" aria-modal="true"><h2>' +
       (mode !== 'open'
@@ -897,14 +899,14 @@
       (mode === 'share'
         ? 'Downloads an encrypted copy with answers for everyone in this case. It excludes attachments, the case label and document statuses. Confirm authorization to share every household member’s answers. Use an approved secure channel. This does not back up the full case. Use a unique passphrase of at least 12 characters and share it separately.'
         : mode === 'save'
-          ? 'Choose a unique password (12+ characters). Share it separately if you send the case file to a practitioner. There is no recovery service.'
+          ? reuse?'Save using this case’s existing passphrase. The unlocked session is local and clears when you switch cases or close the page.':'Choose a unique password (12+ characters). Share it separately if you send the case file to a practitioner. There is no recovery service.'
           : 'Use a trusted .immirelay file. Enter its passphrase. Portal Copilot needs a copy without attachments. Opening replaces the current in-memory case.') +
       '</p>' +
       (mode === 'open'
         ? '<div class="field"><label>Case file</label><input type="file" id="casefile" accept=".immirelay"></div>'
         : '') +
-      '<div class="field"><label>Password</label><input id="password" maxlength="256" type="password" autocomplete="off" minlength="12"></div>' +
-      (mode !== 'open'
+      (reuse?'':'<div class="field"><label>'+ (mode==='open'?'Existing case passphrase':'New case passphrase')+'</label><input id="password" maxlength="256" type="password" autocomplete="off" minlength="12"></div>') +
+      (mode !== 'open'&&!reuse
         ? '<div class="field"><label>Confirm password</label><input id="confirmPassword" maxlength="256" type="password" autocomplete="off"></div>'
         : '') +
       '<div class="mini" id="modalStatus" role="status"></div><div class="bottom">' +
@@ -913,7 +915,7 @@
       '</div></div>';
     document.body.append(modal);
     $('#app').inert = true;
-    $('#password').focus();
+    ($('#password')||modal.querySelector('button:last-child'))?.focus();
   }
   function ownerObj(path) {
     if (path === 'person') return cur();
@@ -1218,15 +1220,22 @@
           break;
         case 'modalgo': {
           let pending = modal;
-          let pwd = $('#password').value;
+          let pwd = $('#password')?.value||'';
           let status = $('#modalStatus');
           el.disabled = true;
           status.textContent = 'Processing securely on this device…';
           try {
             if (a === 'save' || a === 'share') {
-              if (pwd !== $('#confirmPassword').value) throw Error('Passwords do not match.');
-              let out = await R.seal(a === 'share' ? R.handoff(c) : c, pwd);
-              if (modal !== pending) return;
+              const reuse=a==='save'&&!$('#password')&&caseSession?.record.id===c.id;
+              if(!reuse&&(!$('#confirmPassword')||pwd!==$('#confirmPassword').value))throw Error('Passwords do not match.');
+              const saved=c;
+              let out=reuse?await caseSession.save(saved):await R.seal(a==='share'?R.handoff(saved):saved,pwd);
+              if(modal!==pending||c!==saved)return;
+              if(a==='save'&&!reuse){
+                const session=await R.openCaseSession(out,pwd);
+                if(modal!==pending||c!==saved)return;
+                caseSession=session;
+              }
               dl(
                 new Blob([out], { type: 'application/json' }),
                 (a === 'share' ? 'ImmiRelay_answers_' : 'ImmiRelay_') + c.id.slice(0, 8) + '.immirelay',
@@ -1242,12 +1251,13 @@
               let file = $('#casefile').files[0];
               if (!file) throw Error('Select an encrypted case file.');
               if (file.size > 60 * 1024 * 1024) throw Error('File exceeds size limit');
-              const incoming = await R.unseal(await file.text(), pwd, panel);
+              const session=await R.openCaseSession(await file.text(),pwd,panel),incoming=session.record;
               if (modal !== pending) return;
               if(!panel)delete incoming.handoff;
-              if(office){office.adopt(incoming);closeModal();changed=false;show('Encrypted case opened in Review Centre.');return;}
+              if(office){office.adopt(incoming);caseSession=session;closeModal();changed=false;show('Encrypted case opened in Review Centre.');return;}
               resetView();
               c = incoming;
+              caseSession=session;
               personId = c.adults[0].id;
               section = 'identity';
               caseLoaded = true;

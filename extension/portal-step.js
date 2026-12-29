@@ -244,14 +244,24 @@ function prStep(req) {
   const formHeads=headings.filter(e=>ids(title(e)).length);
   const formIds=formHeads.flatMap(e=>ids(title(e)));
   const profile=!formIds.length&&headings.some(e=>/^your profile$/i.test(title(e)))&&/\bprincipal applicant\b/i.test(area.innerText);
-  const hub=liveHub||headings.some(h=>h.matches('h1,h2')&&/^(?:application (?:details|forms|summary)|your application|permanent residence application|online forms|digital forms|non[- ]express entry pnp)$/i.test(title(h)))&&!all(controls,area).length;
+  // A wizard section can be titled "Application details" before its
+  // controls render. It is NOT the overview, even if every input is absent.
+  // For all live case routes, the verified digital-form table is the only
+  // overview evidence. Legacy fixture pages may identify a form by heading.
   const urlForm=location.pathname.match(/\/(?:imm-?)?(0008|5406|5669|5562)(?:\/|$)/i);
   const formHeading=title(headings.find(h=>h.matches('h1')));
   const observed={'IMM 0008':/^generic application form for canada \(imm 0008\)$/i,'IMM 5406':/^additional family information$/i,
     'IMM 5669':/^schedule a \(background\/declaration\)$/i,'IMM 5562':/^supplementary information [-–] your travels$/i};
   const routeForm=urlForm?'IMM '+urlForm[1]:'';
   const verifiedForm=routeForm&&observed[routeForm]?.test(formHeading);
-  const form=hub?'Application forms':profile?'Your profile':verifiedForm?routeForm:formIds.length===1&&forms.includes(formIds[0])?formIds[0]:null;
+  const caseRoute=/^\/en\/(?:rep\/)?application\/case\/\d+(?:\/|$)/i.test(location.pathname);
+  const genericHub=!caseRoute&&!routeForm&&!formIds.length&&!profile&&headings.some(h=>h.matches('h1,h2')&&/^(?:application (?:forms|summary)|your application|permanent residence application|online forms|digital forms|non[- ]express entry pnp)$/i.test(title(h)))&&!all(controls,area).length;
+  const hub=liveHub||genericHub;
+  if(caseRoute&&routeForm&&!verifiedForm)
+    return fail('The digital form heading is still loading. Wait for the current section.');
+  if(caseRoute&&hubPath&&!liveHub&&!formIds.length&&!profile)
+    return fail('The same application overview is still loading its digital form table.');
+  const form=verifiedForm?routeForm:hub?'Application forms':profile?'Your profile':formIds.length===1&&forms.includes(formIds[0])?formIds[0]:null;
   if(!form){
     if(routeForm&&!formHeading)return fail('The digital form heading is still loading. Wait for the current section.');
     return fail('No single supported IMM form or application overview. Open the relevant form.');
@@ -744,6 +754,8 @@ function prStep(req) {
     fields.push({person,key,slash,limit,detectedLimit:lengthLimit(el),...extra,sourceForm,ongoing:!!row&&key.endsWith('.to')&&/blank = present/i.test(label),format:el.type,required:el.required||el.getAttribute('aria-required')==='true'||!!(familyA&&/(?:name|dob|birth_country|marital|address)$/.test(key)&&(!key.startsWith('family_partner_')||(req.roster||[]).some(p=>p.role==='Spouse / partner')))||!!(scheduleA&&!/(?:deceased_date|native_name)$/.test(key))||!!((familyB||familyC)&&!key.endsWith('.email'))||!!(scheduleC||scheduleHistory)});
     nodes.push(el);
   }
+  if(appDetails&&!['correspondence_lang','interview_lang','interpreter_requested','intended_province',...(regionWaiting?[]:['intended_city'])].every(k=>fields.some(f=>f.key===k)))
+    return fail('Application details controls are still loading or differ from the verified layout. No answers were changed.');
   if(regionWaiting&&!fields.some(f=>f.key===waitTrigger))return fail('The parent choice for the dependent menu is unavailable.');
   if(appContact&&!['mail_country','res_same','phone_region','phone_type','phone_country_code','phone_local_number','email_contact_answer'].every(k=>fields.some(f=>f.key===k)))
     return fail('Contact information controls are still loading or the field layout has changed. Wait for the complete contact section.');
@@ -839,7 +851,7 @@ function prStep(req) {
   const accountEmailVisible=appContact&&all('header, [role=banner]').some(h=>/Signed in as\s+[^\s@]+@[^\s]+/i.test(h.innerText));
   const hubRefreshSafe=!!(liveHub&&!notice&&!all(controls,area).some(unlocked)&&
     ![...area.querySelectorAll('input[type=file]')].some(e=>e.files?.length)&&!all('form',area).length);
-  const description={role,form,draft,hubDiagnostics,hubRefreshSafe,successNotice:!!(liveHub&&notice),fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,depSection,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
+  const description={role,form,draft,observedUrl:here,hubDiagnostics,hubRefreshSafe,successNotice:!!(liveHub&&notice),fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,depSection,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);

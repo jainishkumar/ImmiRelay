@@ -8,8 +8,8 @@ for(const f of ['portal-step.js','agent.js','agent-run.js','pr-setup.js'])vm.run
 const run=(code)=>vm.runInContext(code,c);
 const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04',accompanying:'Yes'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});
-function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm='',successToasts=false,initialReady=[],missingLinks=0,alwaysMissingLink=false,partialHubReads=0,emptyHistory=false,holdOpen=false,stuckUntilRefresh=false,unsafeRefresh=false,ambiguousLink=false,declineRefresh=false,staleAfterFinish=0,linkWaitForm='IMM 5406'}={}){
- let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0,toast=false,linksWait=0,tableWait=0,historyFilled=false,held='',reloads=0,refreshProofs=0,staleReads=0;
+function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm='',successToasts=false,initialReady=[],missingLinks=0,alwaysMissingLink=false,partialHubReads=0,emptyHistory=false,holdOpen=false,stuckUntilRefresh=false,unsafeRefresh=false,ambiguousLink=false,declineRefresh=false,staleAfterFinish=0,linkWaitForm='IMM 5406',falseOverviewReads=0,resumeStale=false}={}){
+ let state=resumeStale?'main':'hub',form=resumeStale?'IMM 0008':'',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0,toast=false,linksWait=0,tableWait=0,historyFilled=false,held='',reloads=0,refreshProofs=0,staleReads=0;
  const ready=new Set(initialReady),donePeople=new Map(),log=[],notes=[];
  const status=()=>!alwaysMissing&&(count>=2||delayedStatus&&count===1&&rosterReads>=4)?'complete':'incomplete';
  const depStages=['dep-person','dep-education','dep-language','dep-passport','dep-final'];
@@ -28,6 +28,10 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
     }
     if(staleReads>0&&!req.operation){staleReads--;p.hubReady=p.hubReady.filter(f=>f!=='IMM 0008');}
     if(tableWait>0&&!req.operation){tableWait--;p.liveHub=false;p.actions=[];p.hubReady=[];}
+  }
+  if(state==='main'&&!req.operation&&falseOverviewReads>0){
+    falseOverviewReads--;
+    return {...p,form:'Application forms',liveHub:false,actions:[],hubReady:[]};
   }
   if(state==='main')p.actions=blockedContinue?[action('back','', '',false)]:[action('save')];
   if(state==='depRoster'){
@@ -85,6 +89,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  c.chrome=mock;c.record=record;c.notes=notes;c.IR={guide:(r,f,id)=>[{key:'surname',value:'Sample'},{key:'given',value:'Taylor'}],issues:()=>({items:deferredForm?[{form:deferredForm,personId:'p',sectionId:'education',section:'Education history',message:'Missing later form answer'}]:[]})};
  c.PR_SCHEMA={adult:[{id:'education',form:'IMM 5669',fields:[],tables:[{k:'education',columns:[{k:'credential_type',t:'text',l:'Type'}]}]}],child:{fields:[],tables:[]}};
  const plan=run('newPRPlan()');plan.phase='entry';
+ if(resumeStale)plan.done.add('IMM 0008|');
  if(startMissing)plan.personDone.add('IMM 0008|'+spouse); // stale flag from older run
  c.testPlan=plan;c.noteFn=(m)=>notes.push(m);
  if(emptyHistory)c.record={...record,adults:[{...record.adults[0],rows:{personal:[{activity:'Student'}]}},record.adults[1]]};
@@ -109,6 +114,17 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  assert.equal(a.log.filter(x=>x[0]==='dep-person'&&x[1]==='save').length,2);
  assert.equal(a.log.filter(x=>x[0]==='dep-education'&&x[1]==='save').length,2);
  console.log('PASS integrated four-form controller: stale roster flag, lost click acknowledgement, one missing-dependant retry, all four verified completions, no final submission');
+ const falseHub=formsFlow({falseOverviewReads:4});assert.match(await falseHub.task,/All four/);
+ assert(falseHub.notes.some(n=>n.includes('confirmed the loaded portal screen')));
+ assert.equal(falseHub.log.filter(x=>x[0]==='hub'&&x[2]==='IMM 5406').length,1);
+ assert.equal(falseHub.log.filter(x=>x[0]==='main'&&x[1]==='save').length,1);
+ assert.equal(falseHub.reloads(),0);
+ console.log('PASS transient false overview on an IMM wizard URL, wait, continue current form, no false completion or reload');
+ const staleForm=formsFlow({resumeStale:true,falseOverviewReads:3});assert.match(await staleForm.task,/All four/);
+ assert(staleForm.notes.some(n=>n.includes('corrected stale completion for IMM 0008')));
+ assert.equal(staleForm.log.filter(x=>x[0]==='main'&&x[1]==='save').length,1);
+ assert.equal(staleForm.log.filter(x=>x[0]==='hub'&&x[2]==='IMM 5406').length,1);
+ console.log('PASS resumed wizard clears stale completion, verifies IMM 0008 and enters IMM 5406 once');
  const late=formsFlow({delayedStatus:true});assert.match(await late.task,/All four/);assert.equal(late.log.filter(x=>x[0]==='depRoster'&&x[1]==='person').length,1);console.log('PASS delayed Complete status is rechecked without restarting the spouse wizard');
  const b=formsFlow({alwaysMissing:true});await assert.rejects(b.task,/still shows Missing Information/);assert.equal(b.log.filter(x=>x[0]==='depRoster'&&x[1]==='person').length,2);assert.equal(b.plan.completed,false);
  console.log('PASS persistent missing dependant stops after one repair without marking person complete');

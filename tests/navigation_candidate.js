@@ -135,7 +135,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  let setupState='dashboard',creates=0,profileObservations=0,staleProfile=0,hubObservations=0;const setupHeals=[];
  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+({dashboard:'/en/application/dashboard',start:'/en/application/start',profile:'/en/application/profile/123456',hub:base}[setupState])}]},scripting:{executeScript:async({args})=>{
   const req=args[0],actions={dashboard:'open creation',start:'create PNP draft',profile:'save profile'};
-  if(setupState==='hub'){assert(!req.token,'Never repeat the profile save or creation');assert.equal(req.draft,'123456');hubObservations++;return [{documentId:'hub',result:hubObservations<5?{error:'The same application overview is still loading its title or status.',retryable:true}:{done:true}}];}
+  if(setupState==='hub'){assert(!req.token,'Never repeat the profile save or creation');assert.equal(req.draft,'123456');hubObservations++;return [{documentId:'hub',result:hubObservations<3?{error:'The same application overview is still loading its title or status.',retryable:true}:hubObservations<5?{error:'The resulting case title differs from the authorized title. No form entry.',metadataMismatch:true}:{done:true}}];}
   const what=actions[setupState];
   if(!req.token){
    if(setupState==='profile'&&profileObservations++<3)return [{documentId:setupState,result:{error:'Profile/setup control: Preferred language of correspondence — not yet found. No ambiguous field was changed.',retryable:true}}];
@@ -150,7 +150,14 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  c.bound=null;c.setupHeals=setupHeals;
  const pin=await run("drivePRSetup({record,title:setup.title,spouseAccompanying:'Yes',pin:null,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup,heal:k=>setupHeals.push(k)})");
  assert.equal(creates,1);assert.equal(pin.draft,'123456');assert.equal(c.setup.draft,'123456');assert.equal(profileObservations,5);assert.equal(staleProfile,2);assert.equal(hubObservations,5);assert.equal(setupHeals.length,1);assert.match(setupHeals[0],/^setup-hub/);
- console.log('PASS creation response lost, delayed language caption, and partially loaded hub: one creation, one verified self-healing recovery');
+ console.log('PASS creation response lost, delayed language caption, transient title mismatch and partially loaded hub: one creation, one verified self-healing recovery');
+ let mismatchReads=0;const mismatchHeals=[];
+ c.setup={title:'PR-Synthetic-001',tab:1,draft:'123456',createClicked:true,finished:false};c.bound=pin;c.setupHeals=mismatchHeals;
+ c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+base}]},scripting:{executeScript:async({args})=>{
+  assert(!args[0].token);mismatchReads++;return [{documentId:'hub',result:{error:'The resulting case title differs from the authorized title. No form entry.',metadataMismatch:true}}];
+ }}};
+ await assert.rejects(run("drivePRSetup({record,title:setup.title,spouseAccompanying:'Yes',pin:bound,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup,heal:k=>setupHeals.push(k)})"),/case title still differs after rechecking/);
+ assert.equal(mismatchReads,81);assert.equal(mismatchHeals.length,0);console.log('PASS persistent genuine title mismatch yields no writes and no verified healing');
  // Controller test: unknown DOM-only maximum appears after first field
  // write. The core controller learns it, observes, compares, re-enters
  // only the same field with its safe equivalent, and logs one recovery.
@@ -174,4 +181,20 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  assert.equal([...c.testPlan.healed].filter(k=>k.startsWith('length|')).length,1);
  assert(lnotes.some(m=>m.includes('verified character-limit recovery')));
  console.log('PASS controller learns late field limit, re-inspects same draft, verifies recovery once, then saves once');
+ const ongoingRecord=JSON.parse(JSON.stringify(record));ongoingRecord.adults[0].rows.personal=[{from:'2024-01',to:'',activity:'Worker'}];c.record=ongoingRecord;
+ c.IR={guide:()=>[],issues:()=>({items:[]})};c.testPlan=run('newPRPlan()');c.testPlan.phase='entry';const ongoingNotes=[];c.noteFn=m=>ongoingNotes.push(m);
+ let historyDone=false,entered=false;
+ c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+base+(historyDone?'':'/imm5669?pageId=page5&documentId=123&formId='+'b'.repeat(24))}]},scripting:{executeScript:async({args})=>{
+  const q=args[0];if(historyDone)return [{documentId:'hub',result:{form:'Application forms',role:'applicant',draft:'123456',fields:[],liveHub:true,hubReady:c.PRAgent.forms,actions:c.PRAgent.forms.map(f=>action('form',f)),token:'hub'}}];
+  const page={form:'IMM 5669',role:'applicant',draft:'123456',fields:[{key:'personal.0.to_month',person:principal,required:true}],blocked:0,actions:[action('finish','Application forms')],token:'personal'};
+  if(q.operation==='move'){assert(entered);historyDone=true;return [{documentId:'doc',result:{moved:true}}];}
+  if(q.operation==='fill'||q.operation==='compare'){
+   const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+   assert.equal(q.answers[0],month);assert.equal(ongoingRecord.adults[0].rows.personal[0].to,'');assert(!q.missing.includes(0));
+   if(q.operation==='fill')entered=true;
+   return [{documentId:'doc',result:{matched:entered?1:0,changed:entered?1:0,verified:entered?[0]:[],conflicts:[],blank:[],empty:entered?[]:[0],adapted:entered?[0]:[],lengthAdapted:[],inherited:[],limitFailures:{}}}];
+  }return [{documentId:'doc',result:page}];
+ }}};
+ const ongoingMsg=await run("drivePR({record,plan:testPlan,pin:null,bind:()=>{},model:{},review:false,save:true,addRows:true,revisit:false,live:()=>{},note:noteFn,report:new Map(),seen:new Set()})");
+ assert.match(ongoingMsg,/All four/);assert(entered);assert.equal([...c.testPlan.healed].filter(k=>k.startsWith('ongoing-month|')).length,1);assert(ongoingNotes.some(n=>n.includes('verified current-month representation')));console.log('PASS ongoing source end month readback counts exactly once as verified self-healing with original source preserved');
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

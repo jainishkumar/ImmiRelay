@@ -99,6 +99,28 @@ def run():
   assert scan.get('done'),scan
   print('PASS delayed title/status and individual disabled/missing form buttons recover; mismatched title or submitted status refused')
 
+  # Case metadata can share an inline row with edit controls, use separate
+  # label/value blocks or render immediately beside adjacent metadata.
+  title_field='Custom application title: '+TITLE
+  status_field='Application status: Initiated'
+  shapes=[
+   HUB.replace(title_field,'<strong>Custom application title:</strong> <span>'+TITLE+'</span> <button>Edit application title</button>'),
+   HUB.replace(title_field,'<div>Custom application title</div><div>'+TITLE.lower()+'</div>'),
+   HUB.replace(title_field+'</div><div>'+status_field,title_field+' <button>Edit</button> '+status_field),
+   HUB.replace(title_field,'<span>Application title:</span><span> '+TITLE.replace('-', '–')+' </span><a href="#">Rename</a>'),
+   HUB.replace(status_field,'<strong>Application status:</strong><span> Initiated </span><button>View details</button>')
+  ]
+  for shape in shapes:
+   paths['/en/application/case/'+DRAFT]=shape;page.goto(HOST+'/en/application/case/'+DRAFT)
+   scan=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+   assert scan.get('done'),scan
+  for shape in [HUB.replace(title_field,title_field+'-Different'),HUB.replace(title_field,title_field+'</div><div>Application title: PR-Different'),HUB.replace(title_field,title_field+' unknown adjoining text')]:
+   paths['/en/application/case/'+DRAFT]=shape;page.goto(HOST+'/en/application/case/'+DRAFT)
+   scan=page.evaluate('(a)=>('+js[js.index('function prSetupStep'):js.index('// Driver uses')].strip()+')(a)',req)
+   assert scan.get('metadataMismatch') and not scan.get('done'),scan
+  paths['/en/application/case/'+DRAFT]=HUB;page.goto(HOST+'/en/application/case/'+DRAFT)
+  print('PASS title label variants, nearby controls, inline metadata and incongruent title protection')
+
   # Profile captions may be rendered as required labels, accessible names or
   # a single-control fieldset. A new portal render can expose the caption late.
   original=PROFILE

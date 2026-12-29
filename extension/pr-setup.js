@@ -170,22 +170,43 @@ function prSetupStep(req){
       stage='forms';draft=path.split('/').at(-1);
       if(req.draft!==draft)stop('The resulting case differs from the authorized draft. No form entry.');
       // Angular renders the URL, heading, metadata and form table in
-      // separate passes. A missing/placeholder value is not a mismatch.
-      const lines=main.innerText.split(/\n+/).map(clean).filter(Boolean);
-      const labelled=caption=>{
-        const values=[];
-        for(let i=0;i<lines.length;i++){
-          if(!lines[i].toLowerCase().startsWith(caption.toLowerCase()))continue;
-          const raw=clean(lines[i].slice(caption.length))||lines[i+1]||'';
-          const value=clean(raw.split(/(?:Application status:|Custom application title:|Category you.re applying under:|Digital Forms for Provincial Nominee Program)/i)[0]);
-          if(value&&!/^(?:loading(?:\.{1,3})?|please wait|[-–—]+|n\/a|pending|undefined|null)$/i.test(value))values.push(value);
-        }
-        return [...new Set(values)];
-      };
-      const titles=[...new Set([...labelled('Custom application title:'),...labelled('Application title:')])],statuses=labelled('Application status:');
-      if(titles.length>1||titles.length===1&&titles[0]!==title)
-        stop('The resulting case title differs from the authorized title. No form entry.');
-      if(statuses.length>1||statuses.length===1&&statuses[0].toLowerCase()!=='initiated')
+      // separate passes. Read individual metadata values, not the whole
+      // surrounding text line (which may include neighbouring Edit controls).
+      // This is a read-only traversal of the visible DOM; never remove
+      // elements, change the title, or accept a title from another draft.
+      const chunks=[];
+      function readMetadata(e){
+        if(e.nodeType===Node.TEXT_NODE){chunks.push(e.textContent);return;}
+        if(e.nodeType!==Node.ELEMENT_NODE||!visible(e)||e.matches('script,style,button,[role=button],input,select,textarea,svg,[role=img]')||
+          e.matches('a')&&/^(?:edit(?: application)? title|edit|change|rename)$/i.test(text(e)))return;
+        if(e.tagName==='BR'){chunks.push('\n');return;}
+        const d=getComputedStyle(e).display,block=/^(?:block|flex|grid|table|list-item|flow-root)/.test(d);
+        if(block)chunks.push('\n');
+        for(const child of e.childNodes)readMetadata(child);
+        if(block)chunks.push('\n');
+      }
+      readMetadata(main);
+      const caption="(?:Custom application title|Application title|Application status|Category you[’']re applying under)";
+      // Match individually labelled, inline or separate-block values. A
+      // missing label/value must not accidentally consume the next caption.
+      const tokenRE=new RegExp('(?:^|\\s)('+caption+')\\s*:', 'gi');
+      const metadata=chunks.join('').split(/\n+/).map(clean).filter(Boolean)
+        .map(line=>new RegExp('^'+caption+'$','i').test(line)?line+':':line)
+        .join('\n').split(/Digital Forms for Provincial Nominee Program/i)[0];
+      const matches=[...metadata.matchAll(tokenRE)];
+      const values=label=>[...new Set(matches.flatMap((m,i)=>{
+        if(!label.test(m[1]))return [];
+        const segment=metadata.slice(m.index+m[0].length,matches[i+1]?.index??metadata.length);
+        const value=segment.split(/\n+/).map(clean).find(Boolean)||'';
+        if(!value||/^(?:loading(?:\.{1,3})?|please wait(?:\.{1,3})?|[-–—]+|n\/a|pending|undefined|null)$/i.test(value)||
+          /^(?:Application forms|Application documents|Declaration|Fee payment|Digital Forms for Provincial Nominee Program)$/i.test(value))return [];
+        return [value];
+      }))];
+      const canonicalTitle=v=>clean(v).normalize('NFC').toLowerCase().replace(/[\u2010\u2011\u2012\u2013\u2014]/g,'-');
+      const titles=[...new Set(values(/^(?:Custom application title|Application title)$/i).map(canonicalTitle))],statuses=[...new Set(values(/^Application status$/i).map(v=>v.toLowerCase()))];
+      if(titles.length>1||titles.length===1&&titles[0]!==canonicalTitle(title))
+        return {error:'The resulting case title differs from the authorized title. No form entry.',metadataMismatch:true};
+      if(statuses.length>1||statuses.length===1&&statuses[0]!=='initiated')
         stop('The resulting case status is not Initiated. No form entry.');
       if(titles.length!==1||statuses.length!==1||!text(main).includes('Digital Forms for Provincial Nominee Program (PNP)'))
         stop('The same application overview is still loading its title or status. Waiting for the verified case.',true);
@@ -270,7 +291,7 @@ async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,
     }
     if(scanned.done){if(!pinnedHub||!pin||pin.draft!==setup.draft)throw Error('The verified overview does not match the authorized draft.');if(hubWaited){heal('setup-hub|'+setup.draft);note('Self-healing · verified the case title, Initiated status and all four form controls after the overview loaded.');}return pin;}
     if(scanned.error){
-      if(pinnedHub&&(scanned.retryable||/loading/i.test(scanned.error))){if(++hubWaits>80)throw Error('The same case overview has not loaded after 40 seconds. Resume this draft; do not recreate it.');if(!hubWaited)note('Waiting for the same application overview to load its title, status and all four forms…');hubWaited=true;await wait(500);continue;}
+      if(pinnedHub&&(scanned.retryable||scanned.metadataMismatch||/loading/i.test(scanned.error))){if(++hubWaits>80)throw Error(scanned.metadataMismatch?'The case title still differs after rechecking the same draft for 40 seconds. Verify the application title; do not create another draft. No form entry.':'The same case overview has not loaded after 40 seconds. Resume this draft; do not recreate it.');if(!hubWaited)note('Rechecking the same application overview until its title, status and all four forms are verified…');hubWaited=true;await wait(500);continue;}
       if((scanned.retryable||/loading|Wait for the province|selector|unavailable/i.test(scanned.error))&&same++<30){if(same===1)note('Self-healing · waiting for the profile controls to stabilize and re-matching their labels.');await wait(400);continue;}
       throw Error(scanned.error);
     }

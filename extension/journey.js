@@ -147,7 +147,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.4')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.5')+' dev</small></div>';
     if(!record)body=home();
     else{
       const issues=findings(),later=laterFindings(),questions=reviewQuestions();

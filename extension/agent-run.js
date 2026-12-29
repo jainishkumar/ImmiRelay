@@ -166,6 +166,18 @@ function prFamilyAnswer(record,member,key,form){
     const [,table,i,col]=history,x=(rows[table]||[])[Number(i)]||{};
     const city=cityCountry(x.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(x.location))?trim(x.location):'');
     const values={from_month:x.from,to_month:x.to,activity:x.activity,city_country:x.city_country||city,status:x.status,organization:x.organization,name:x.organization_name,organization_type:x.organization_type,role:x.role,jurisdiction:x.jurisdiction,department_name:x.department_name,country:x.country,branch:x.branch,rank:x.rank,reason_end:x.reason_end,combat_details:x.combat_details};
+    // The intake explicitly labels the personal/address To column
+    // "blank = present". IRCC's history FAQ (qnum=015, top=4) directs
+    // ongoing activities/addresses to use today's date or signing date.
+    // Preserve the reviewed open interval; derive only its portal month.
+    // Never treat an absent row, an invalid start, or another table's
+    // unqualified missing end date as present.
+    const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+    const validFrom=/^\d{4}-(0[1-9]|1[0-2])$/.test(trim(x.from))&&trim(x.from)<=month;
+    const isOpen=Object.hasOwn(x,'to')&&(!trim(x.to)||/^present$/i.test(trim(x.to)));
+    const addressClear=table!=='addresses'||Number(i)===0&&(rows.addresses||[]).filter(r=>Object.hasOwn(r,'to')&&(!trim(r.to)||/^present$/i.test(trim(r.to)))).length===1;
+    const ongoingEnd=col==='to_month'&&['personal','addresses'].includes(table)&&validFrom&&isOpen&&addressClear;
+    if(ongoingEnd)values.to_month=month;
     if(table==='addresses'){
       // Only split the explicit conventional five-part format. A street or
       // locality containing additional commas is not silently reassigned.
@@ -175,7 +187,7 @@ function prFamilyAnswer(record,member,key,form){
       const parts=ca||india?a:[];
       Object.assign(values,{street:x.street||parts[0],city:x.city||parts[1],region:x.region||parts[2],postal:x.postal||parts[3],country:x.country||parts[4]});
     }
-    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
+    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,ongoingEnd};
   }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
   if(form==='IMM 5669'&&schedule){
@@ -225,9 +237,6 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     }
     const member=roster.find(p=>p.role===f.person);
     const adapted=member&&prFamilyAnswer(record,member,f.key,formFor(page,f));
-    if(f.currentAddressEnd&&adapted&&!adapted.value&&member?.rows?.addresses?.[0]?.from&&!member.rows.addresses[0].to){
-      const now=new Date();return {...adapted,value:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')};
-    }
     return adapted||raw;
   };
   const checking=()=>review||plan.phase==='recheck';
@@ -356,7 +365,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     const name=page.form+' · '+[...new Set(page.fields.map(f=>f.person))].join(', ');
     const mark=(i,status)=>report.set(id(page,page.fields[i]),status);
     for(const i of r.inherited||[]){
-      const f=page.fields[i],key='inherited|'+id(page,f);
+      const f=page.fields[i];if(field(page,f)?.ongoingEnd)continue;
+      const key='inherited|'+id(page,f);
       if(!plan.healed.has(key)){
         plan.healed.add(key);
         note('Self-healing · inherited read-only answer verified: '+(field(page,f)?.label||f.key)+'.');
@@ -366,7 +376,12 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       const f=page.fields[i],key='length|'+id(page,f);
       if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified character-limit recovery for '+(field(page,f)?.label||f.key)+(f.limit?' ('+f.limit+' characters)':'')+'.');}
     }
-    for(const i of (r.adapted||[]).filter(i=>!(r.lengthAdapted||[]).includes(i))){
+    const ongoingVerified=(r.verified||[]).filter(i=>field(page,page.fields[i])?.ongoingEnd);
+    for(const i of ongoingVerified){
+      const f=page.fields[i],key='ongoing-month|'+id(page,f);
+      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified current-month representation of the ongoing '+(field(page,f)?.section||'history')+' entry. Original intake remains open-ended.');}
+    }
+    for(const i of (r.adapted||[]).filter(i=>!(r.lengthAdapted||[]).includes(i)&&!ongoingVerified.includes(i))){
       const f=page.fields[i],key='format|'+id(page,f);
       if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified compatible portal format: '+(field(page,f)?.label||f.key)+'.');}
     }

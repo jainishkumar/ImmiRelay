@@ -518,6 +518,21 @@ def run():
         res=step({**fam_scope,**packet(sc,hist)});assert res['changed']==6,res
         assert step({**fam_scope,**packet(step(fam_scope),hist,'compare')})['matched']==6
         print('PASS Schedule A personal history, exact labels, month format and verified owner');checks+=1
+        # Live personal-history controls use a YYYY/MM/DD placeholder but
+        # the visible caption and actual blank mask require YYYY/MM.
+        masked=dh.replace('id="from0" type="text"','id="from0" type="text" placeholder="YYYY/MM/DD" value="____/__"').replace('id="to0" type="text"','id="to0" type="text" placeholder="YYYY/MM/DD" value="____/__"')
+        open_fixture(masked,dp)
+        sc=step(fam_scope);ongoing=dict(hist)
+        from datetime import date
+        month=date.today().strftime('%Y-%m')
+        ongoing['Spouse / partner|personal.0.to_month']=month
+        res=step({**fam_scope,**packet(sc,ongoing)});assert res['changed']==len(ongoing),res
+        assert page.locator('#to0').input_value()==month.replace('-','/')
+        assert step({**fam_scope,**packet(step(fam_scope),ongoing,'compare')})['matched']==len(ongoing)
+        page.locator('#to0').fill('2024/01')
+        res=step({**fam_scope,**packet(step(fam_scope),ongoing)});assert res['conflicts'] and res['changed']==0,res
+        assert page.locator('#to0').input_value()=='2024/01'
+        print('PASS live personal history month mask, ongoing month and unrelated existing date protection');checks+=1
         eo=form('Schedule A (Background/Declaration)','<h2>Section E: Membership and association with organizations</h2>'+field('noneSelected','None','checkbox')+group('Membership 1',field('from0','From (YYYY/MM)')+field('to0','To (YYYY/MM)')+field('nameOfOrganization0','Name of organization')+field('typeOfOrganization0','Type of organization')+field('activities0','Activities and/or positions held within organization')+field('cityAndCountry0','City and country/territory'))+'<button type="button">Add another</button><button type="submit">Save and continue</button>')
         ep=spath.replace('page3','page6')
         noorg={**fam_scope,'roster':[listed[0],{**listed[1],'orgAnswer':'No','orgRows':0}]}

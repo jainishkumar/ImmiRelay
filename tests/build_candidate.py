@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else ROOT/'candidate-output'
 out.mkdir(parents=True,exist_ok=True)
 w=ROOT/'web'; e=ROOT/'extension'
-base='https://jainishkumar.github.io/ImmiRelay/preview/v0.13.7/'
+base='https://jainishkumar.github.io/ImmiRelay/preview/v0.13.8/'
 config={'office':base+'ImmiRelay.html','intake':base+'intake.html'}
 def standalone(client=False,source=None,hosted=False):
     h=(w/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">','<style>'+(w/'style.css').read_text()+'</style>')
@@ -25,20 +25,20 @@ def standalone(client=False,source=None,hosted=False):
     h=h.replace("default-src 'self' file:; script-src 'self' file:;", "default-src 'none'; script-src "+' '.join(hashes)+';')
     return h.encode()
 client=standalone(client=True)
-(out/'intake-v0.13.7-dev.html').write_bytes(client)
-(out/'ImmiRelay-v0.13.7-dev.html').write_bytes(standalone(source=client))
+(out/'intake-v0.13.8-dev.html').write_bytes(client)
+(out/'ImmiRelay-v0.13.8-dev.html').write_bytes(standalone(source=client))
 (out/'hosted').mkdir(exist_ok=True)
 (out/'hosted'/'intake.html').write_bytes(standalone(client=True,hosted=True))
 (out/'hosted'/'ImmiRelay.html').write_bytes(standalone(source=client,hosted=True))
 files=['background.js','core.js','manifest.json','schema.js','sidepanel.html','style.css','portal-step.js','agent.js','agent-run.js','pr-setup.js','journey.js','journey.css','pr-rules.js']+[f'copilot-{n}.png' for n in (16,24,32,48,128)]
 manifest=json.loads((e/'manifest.json').read_text())
-assert manifest['version']=='0.13.7'
+assert manifest['version']=='0.13.8'
 assert set(manifest['permissions'])=={'scripting','activeTab','sidePanel'}
 assert not set(manifest).intersection({'host_permissions','optional_host_permissions','externally_connectable'})
-with ZipFile(out/'Portal-Copilot-v0.13.7-dev.zip','w',compression=ZIP_DEFLATED) as z:
+with ZipFile(out/'Portal-Copilot-v0.13.8-dev.zip','w',compression=ZIP_DEFLATED) as z:
     for name in files:
         z.writestr('Portal-Copilot/'+name,(e/name).read_bytes())
-    z.writestr('DEVELOPMENT-PREVIEW.txt','Development candidate. Not a public release. Full live four-form entry and independent security assessment are pending. Disable older unpacked Portal Copilot versions. Extract this ZIP and select the Portal-Copilot folder containing manifest.json in Chrome Load unpacked. Version 0.13.7. The v0.13.7 and earlier v0.12.4 case files are compatible. Never submit a test draft. No client data is included.')
-with ZipFile(out/'Portal-Copilot-v0.13.7-dev.zip') as z:
+    z.writestr('DEVELOPMENT-PREVIEW.txt','Development candidate. Not a public release. Full live four-form entry and independent security assessment are pending. Disable older unpacked Portal Copilot versions. Extract this ZIP and select the Portal-Copilot folder containing manifest.json in Chrome Load unpacked. Version 0.13.8. The v0.13.8 and earlier v0.12.4 case files are compatible. Never submit a test draft. No client data is included.')
+with ZipFile(out/'Portal-Copilot-v0.13.8-dev.zip') as z:
     assert not z.testzip()
 print('PASS candidate archive and both self-contained CSP-hashed intake pages generated')

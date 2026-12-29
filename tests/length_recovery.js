@@ -24,6 +24,12 @@ const cases=[
  ['occupation','Senior Administrative Assistant',21],
  ['intended_occupation','Electrical Engineering Technician',24],
  [org,'Example International University',24],
+ [org,'settling in, studying and seeking employment',27,'Settling/study/job search'],
+ [org,'Unemployed and looking for work',23,'unemployed/job search'],
+ [org,'Orchid Physiotherapy Centre, River Hospital',27,'Orchid Physio Ctr/River Hsp'],
+ [org,'North A B Jones College of Physiotherapy / Eastern Bay University',27,'North AB Jones Phys Clg/EBU',{organizationAliases:[{name:'Eastern Bay University',short:'EBU'}]}],
+ [org,'North A B Jones College of Physiotherapy / Eastern Bay University (EBU)',27,'North AB Jones Phys Clg/EBU'],
+ [org,'Parental leave and self-study',27],
  [org,'Example Restaurant, Jordan Example',21,'Example Restaurant'],
  [org,'1234567 Ontario Inc. (Example Clinic)',21,'1234567 Ontario Inc.'],
  [org,'Jordan Example and Taylor Sample',21,'Example Clinic',{activity:'Caregiver, full-time, Example Clinic'}],
@@ -45,5 +51,10 @@ for(const key of ['surname','given','national_id','passport','uci','addresses.0.
 assert(!fn(status,'Unverified or possibly denied permit application').includes('Worker'));
 assert(!fn(status,'PGWP application/maintained status to 2020-01-27; PGWP from 2020-03-01.').some(v=>v.length<=21));
 assert(!fn(org,'Example Hospital / Different University').includes('Example Hospital'));
+assert(!fn(org,'settling in, studying and not seeking employment').includes('Settling/study/job search'));
+assert(!fn(org,'settling in, studying and seeking employment with Example Company').includes('Settling/study/job search'));
+assert(!fn(org,'Different Hospital',{activity:'Caregiver, full-time, Example Clinic'}).includes('Example Clinic'));
+assert(!fn(org,'North A B Jones College of Physiotherapy / Eastern Bay University',{organizationAliases:[{name:'Different Bay University',short:'DBU'}]}).some(v=>v.length<=27));
+assert(!fn(org,'North A B Jones College of Physiotherapy / Eastern Bay University',{organizationAliases:[{name:'Eastern Bay University',short:'DBU'}]}).some(v=>v.length<=27));
 assert(!fn(activity,'Unknown invented very long unusual job title with no meaning').some(v=>v.length<=21));
 console.log('PASS '+cases.length+' length scenarios across activity, occupation, status, employer, institution, education, location and travel; protected factual fields remain untouched');

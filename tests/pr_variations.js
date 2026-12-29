@@ -77,6 +77,16 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  assert.equal(f(7,'organization'),'');
  assert.equal(f(8,'organization'),'Different Hospital');assert.equal(f(9,'organization'),'Example Person');
  console.log('PASS deterministic history entry splitting, self-employment, explicit settlement, institution geography and unresolved employer protection');
+ const originalEducation=person.rows.education;
+ person.rows.education=[{institution:'North A B Jones College of Physiotherapy, Example City, Canada Eastern Bay University (EBU)'}];
+ person.rows.personal=[{activity:'Studies, North A B Jones College of Physiotherapy / Eastern Bay University.',organization:'North A B Jones College of Physiotherapy / Eastern Bay University'}];
+ const aliases=()=>prFamilyAnswer(record,person,'personal.0.organization','IMM 5669').organizationAliases;
+ assert.deepEqual(aliases(),[{name:'Eastern Bay University',short:'EBU'}]);
+ person.rows.education[0].institution='Different Bay University (DBU)';
+ assert.deepEqual(aliases(),[]);
+ person.rows.education[0].institution='Eastern Bay University (DBU)';
+ assert.deepEqual(aliases(),[]);
+ person.rows.education=originalEducation;
  person.rows.personal=savedPersonal;person.rows.education[0].to=savedEducationTo;
  console.log('PASS blank=present personal and current address end months, exact ended dates, no missing/future/ambiguous dates guessed');
  console.log('PASS Schedule A history split, no guessed complex address, verified government None');

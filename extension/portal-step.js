@@ -692,6 +692,7 @@ function prStep(req) {
     const observedLimit=scheduleC&&/^education\.\d+\.institution$/.test(key)?24:
       scheduleC&&/^education\.\d+\.credential_type$/.test(key)?17:
       scheduleD&&/^personal\.\d+\.activity$/.test(key)?21:
+      scheduleD&&/^personal\.\d+\.organization$/.test(key)?27:
       key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
     const explicit=[el.maxLength>=0?el.maxLength:null,declaredLimit?Number(declaredLimit[1]):null,lengthLimit(el)||null,Number.isInteger(learned)&&learned>0&&learned<=5000?learned:null].filter(x=>x!==null);
     const limit=explicit.length?Math.min(...explicit,observedLimit||Infinity):observedLimit;
@@ -982,6 +983,52 @@ function prStep(req) {
         source=parts[0];add(source);
       }
       compact(source,orgWords,true);
+      // Some legacy intakes put a list of non-employer activities in this
+      // field. Compact ONLY a fully understood list: do not discard a
+      // school, employer, negative, qualifier or an unknown activity.
+      if(organization){
+        const labels=[
+          [/^(?:settling in|settling|settlement|initial settlement activities)$/i,'Settling'],
+          [/^(?:studying|study)$/i,'study'],
+          [/^(?:self study|self-study)$/i,'self-study'],
+          [/^(?:seeking employment|seeking work|looking for work|searching for work|job searching|job search|looking for employment)$/i,'job search'],
+          [/^(?:unemployed|unemployment)$/i,'unemployed'],
+          [/^(?:parental leave|maternity leave|paternity leave)$/i,null],
+          [/^(?:retired|retirement)$/i,'retired']
+        ];
+        const clauses=source.split(/\s*(?:[,;/]|\band\b|&)\s*/i).filter(Boolean);
+        const tokens=clauses.map(c=>{const found=labels.find(([re])=>re.test(c));return found?(found[1]||c.toLowerCase()):'';});
+        if(clauses.length>=2&&tokens.every(Boolean)&&new Set(tokens).size===tokens.length){
+          add(tokens.join('/'));add(tokens.join('/').replace(/job search/g,'job srch'));
+        }
+      }
+      // A named institution may use a literal acronym supplied in the
+      // reviewed intake for that same exact name; no invented initials.
+      // For compound organizations keep EVERY named institution, including
+      // when two schools, a clinic and a training hospital share one row.
+      const institutionWord=/\b(?:university|college|institute|institution|hospital|centre|center|school|academy|association|company|foundation)\b/i;
+      const tightWords={'physiotherapy':'Physio','college':'Clg','hospital':'Hsp','university':'Univ','school':'Sch','institute':'Inst','international':'Intl','centre':'Ctr','center':'Ctr','association':'Assoc','academy':'Acad','medical':'Med','rehabilitation':'Rehab','technology':'Tech','engineering':'Eng','administration':'Admin','management':'Mgmt','services':'Svcs','and':'&'};
+      const baseName=t=>t.trim().replace(/\s+/g,' ');
+      const initials=t=>baseName(t).split(/\s+/).filter(w=>!(/^(?:of|the|for|and|&)$/i.test(w))).map(w=>w[0]||'').join('').toUpperCase();
+      const partsOf=source.split(/\s*[,/]\s*/).map(baseName);
+      if(partsOf.length&&partsOf.length<=4&&partsOf.every(t=>institutionWord.test(t))){
+        const partsFull=partsOf.map(t=>{
+          const suffix=t.match(/^(.+?)\s*\(([A-Z]{2,8})\)$/);
+          const name=suffix&&initials(suffix[1])===suffix[2]?suffix[1]:t;
+          const verified=suffix&&name!==t?suffix[2]:(context.organizationAliases||[]).find(x=>typeof x?.name==='string'&&typeof x?.short==='string'&&baseName(x.name).toLowerCase()===name.toLowerCase()&&initials(name)===x.short&&/^[A-Z]{2,8}$/.test(x.short))?.short;
+          // Reorder only these predictable occupational college descriptors
+          // to their equivalent short title. Proper-name words stay intact.
+          let short=name.replace(/\bcollege of (physiotherapy|engineering|technology|education|nursing|medicine|science|business)\b/gi,(_,word)=>({physiotherapy:'Phys',engineering:'Eng',technology:'Tech',education:'Educ',nursing:'Nurs',medicine:'Med',science:'Sci',business:'Bus'})[word.toLowerCase()]+' Clg');
+          // Join already-present single-letter initials only in institution
+          // names. Do not initialize an individual's or organization's name.
+          short=short.replace(/\b(?:[A-Z]\.?\s+){1,4}[A-Z]\.?(?=\s|$)/g,m=>m.replace(/[.\s]/g,''));
+          for(const [word,abbr] of Object.entries(tightWords))short=short.replace(new RegExp('\\b(?:'+word+')\\b','gi'),abbr);
+          return {name,short,alias:verified||''};
+        });
+        add(partsFull.map(p=>p.alias||p.name).join('/'));
+        add(partsFull.map(p=>p.alias||p.short).join('/'));
+        add(partsFull.map(p=>p.alias||p.short).join(','));
+      }
       // A numbered/name corporation explicitly followed by its parenthetical
       // operating name identifies a company in its own right. Do not drop
       // one of two slash/comma-separated institutions or a person's name.
@@ -995,7 +1042,8 @@ function prStep(req) {
         // name; never shorten the individual's actual name.
         if(companyAndName&&businessWord.test(companyAndName[1])&&!businessWord.test(companyAndName[2]))add(companyAndName[1]);
         const namedEmployer=String(context.activity||'').match(/^(.+?),\s*(?:full|part)[ -]?time(?:\s*\([^)]*\))?,\s*(.+)$/i);
-        if(namedEmployer&&businessWord.test(namedEmployer[2]))add(namedEmployer[2].trim().replace(/\.$/,''));
+        const peopleOnly=source.split(/\s*(?:\band\b|&)\s*/i).every(t=>/^\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){1,4}$/u.test(t));
+        if(namedEmployer&&peopleOnly&&!businessWord.test(source)&&!institutionWord.test(source)&&businessWord.test(namedEmployer[2]))add(namedEmployer[2].trim().replace(/\.$/,''));
 
       }
       return variants;
@@ -1105,7 +1153,7 @@ function prStep(req) {
     // already saved equivalent even when the warning is no longer visible.
     if(el.type==='text'||el.tagName==='TEXTAREA'){
       const sibling=col=>{const k=f.key.replace(/\.[^.]+$/,'.'+col);const j=fields.findIndex(x=>x.person===f.person&&x.key===k);return j>=0?req.answers[j]:'';};
-      const variants=descriptiveVariants(f.key,v,{cityCountry:sibling('city_country'),organization:sibling('organization'),activity:sibling('activity')});
+      const variants=descriptiveVariants(f.key,v,{cityCountry:sibling('city_country'),organization:sibling('organization'),activity:sibling('activity'),organizationAliases:req.organizationAliases?.[i]||[]});
       if(variants.length>1){
         const acceptable=variants.filter(x=>!f.limit||x.length<=f.limit);
         const prior=getValue(el);

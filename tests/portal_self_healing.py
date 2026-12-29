@@ -579,6 +579,33 @@ def run():
         fresh=step({**fam_scope,**packet(step(fam_scope),personal)})
         assert fresh['changed']==len(personal) and page.locator('#activity0').input_value()=='Physio Assistant, FT',fresh
         print('PASS activity 21-character repair, late employer limit, restart readback, conflicting value protection, and fresh entry');checks+=1
+        # A 27-character validator applies to every organization row.
+        # A previously rejected intake narrative is still the exact source,
+        # so recover that value only, retaining all three activities.
+        organization=dict(hist);organization['Spouse / partner|personal.0.organization']='settling in, studying and seeking employment'
+        open_fixture(dh,dp)
+        page.evaluate("""() => {
+          const e=document.querySelector('#nameOfEmployerOrSchool0');
+          e.addEventListener('input',()=>{
+            e.parentElement.querySelector('[role=alert]')?.remove();
+            if(e.value.length>27){e.setAttribute('aria-invalid','true');const w=document.createElement('span');w.setAttribute('role','alert');w.textContent='The maximum character length is 27 characters.';e.parentElement.append(w);}else e.removeAttribute('aria-invalid');
+          });
+          e.value='settling in, studying and seeking employment';e.dispatchEvent(new Event('input',{bubbles:true}));
+        }""")
+        sc=step(fam_scope);oi=next(i for i,f in enumerate(sc['fields']) if f['key']=='personal.0.organization')
+        assert sc['fields'][oi]['limit']==27,sc
+        res=step({**fam_scope,**packet(sc,organization)})
+        assert res['changed']==6 and oi in res['lengthAdapted'],res
+        assert page.locator('#nameOfEmployerOrSchool0').input_value()=='Settling/study/job search'
+        assert step({**fam_scope,**packet(step(fam_scope),organization,'compare')})['matched']==6
+        open_fixture(dh,dp);compound=dict(hist)
+        compound['Spouse / partner|personal.0.organization']='North A B Jones College of Physiotherapy / Eastern Bay University'
+        sc=step(fam_scope);oi=next(i for i,f in enumerate(sc['fields']) if f['key']=='personal.0.organization')
+        aliases=[[] for f in sc['fields']];aliases[oi]=[{'name':'Eastern Bay University','short':'EBU'}]
+        r=step({**fam_scope,**packet(sc,compound),'organizationAliases':aliases})
+        assert r['changed']==6 and page.locator('#nameOfEmployerOrSchool0').input_value()=='North AB Jones Phys Clg/EBU',r
+        assert step({**fam_scope,**packet(step(fam_scope),compound,'compare'),'organizationAliases':aliases})['matched']==6
+        print('PASS 27-character organization repair, explicit multi-institution alias, fresh entry and readback');checks+=1
         # Resume on an empty personal history row with one genuinely
         # absent source answer: enter five verified values, never guess or save.
         open_fixture(dh,dp)

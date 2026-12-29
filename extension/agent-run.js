@@ -235,7 +235,23 @@ function prFamilyAnswer(record,member,key,form){
       const parts=ca||india?a:[];
       Object.assign(values,{street:x.street||parts[0],city:x.city||parts[1],region:x.region||parts[2],postal:x.postal||parts[3],country:x.country||parts[4]});
     }
-    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,ongoingEnd,historySplit:table==='personal'&&(col==='activity'&&parts.activity!==trim(x.activity)||col==='organization'&&parts.organization!==trim(x.organization)||col==='city_country'&&parts.location!==trim(x.location))};
+    // Explicit institution abbreviations in the same person's reviewed
+    // history can compact a matching institution name, without inventing
+    // an acronym or borrowing a different person's school.
+    const organizationAliases=[];
+    if(table==='personal'&&col==='organization'&&parts.organization){
+      const evidence=[...(rows.education||[]),...(rows.personal||[])].flatMap(r=>[r.institution,r.location,r.organization,r.activity]).filter(v=>typeof v==='string');
+      const names=parts.organization.split(/[,/]/).map(s=>trim(s).replace(/\s*\([A-Z][A-Z0-9]{1,7}\)\s*$/,''));
+      for(const name of names){
+        if(!/\b(?:university|college|institute|institution|hospital|centre|center|school|academy|association|company|foundation)\b/i.test(name))continue;
+        const acronym=name.split(/\s+/).filter(w=>!(/^(?:of|the|and|for|&)$/i.test(w))).map(w=>w[0]||'').join('').toUpperCase();
+        if(!/^[A-Z]{2,8}$/.test(acronym))continue;
+        const match=name.split(/\s+/).map(w=>w.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&')).join('\\s+');
+        const re=new RegExp('(?:^|[^\\p{L}\\p{N}])'+match+'\\s*\\('+acronym+'\\)(?=$|[^\\p{L}\\p{N}])','iu');
+        if(evidence.some(v=>re.test(v)))organizationAliases.push({name,short:acronym});
+      }
+    }
+    return {section:table==='personal'?'Personal history':table==='addresses'?'Address history':'Schedule A · history',label:table+' '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,ongoingEnd,organizationAliases,historySplit:table==='personal'&&(col==='activity'&&parts.activity!==trim(x.activity)||col==='organization'&&parts.organization!==trim(x.organization)||col==='city_country'&&parts.location!==trim(x.location))};
   }
   const schedule=key.match(/^(father|mother)_(surname|given|dob|deceased_date|birth_city|birth_country)$/);
   if(form==='IMM 5669'&&schedule){
@@ -403,10 +419,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return page;
   }
   function packet(page){
-    const missing=[],mappings=[];
+    const missing=[],mappings=[],organizationAliases=[];
     const answers=page.fields.map((f,i)=>{
       mappings.push(f.mapping||'');
       const a=field(page,f);
+      organizationAliases.push(a?.organizationAliases||[]);
       if(f.key==='questionnaire_details'&&!a?.value&&Array.from({length:11},(_,j)=>'q'+(j+1)).some(k=>roster.find(p=>p.role===f.person)?.data[k]==='Yes')){missing.push(i);return '';}
       if(a?.value==='Present'&&f.ongoing&&!f.required)return '';
       if(!a||a.value==='Unsure'||a.value==='Present'||f.key==='national_id'&&!['Yes','No'].includes(a.value)){
@@ -414,7 +431,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       }
       return a.value.trim();
     });
-    return {answers,missing,mappings,token:page.token};
+    return {answers,missing,mappings,organizationAliases,token:page.token};
   }
   function saveResult(page,r,writing){
     const name=page.form+' · '+[...new Set(page.fields.map(f=>f.person))].join(', ');

@@ -221,10 +221,16 @@ def run():
                   '<a href="/en/application/case/999999/imm0008">IMM 0008</a>'+
                   '<a href="/en/application/case/'+DRAFT+'/submission">IMM 5406</a>')
         open_fixture(html)
-        s=step();assert s['draft']==DRAFT and len(s['actions'])==1 and s['actions'][0]['dest']=='IMM 0008',s
+        assert 'still loading' in step().get('error',''), 'Generic live case headings cannot authorize form navigation'
+        linkhub=hub.replace('<button id="start0008" type="button" onclick="window.navigated=true">Edit IMM 0008</button>',
+                            '<a href="/en/application/case/'+DRAFT+'/imm0008/page2">Edit IMM 0008</a>')
+        linkhub=linkhub.replace('<button id="start5406" type="button" onclick="window.navigated=true">Start IMM 5406</button>',
+                               '<a href="/en/application/case/999999/imm5406">Start IMM 5406</a>')
+        open_fixture(BASE+'<main>'+linkhub+'</main>')
+        s=step();assert s['draft']==DRAFT and {a['dest'] for a in s['actions']}=={'IMM 0008','IMM 5669','IMM 5562'},s
         open_fixture(html,'/en/application/case/'+DRAFT+'/submission')
         assert step().get('error')
-        print('PASS same-draft navigation only; protected submission and cross-draft links denied');checks+=1
+        print('PASS verified overview and same-draft links only; generic live hub, protected submission and cross-draft links denied');checks+=1
         # Observed IRCC travel page uses pageId only, with a submit-type
         # Save and continue button. Never treat general submission as save.
         travel=form('Supplementary information - Your travels',

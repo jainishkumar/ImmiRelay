@@ -105,7 +105,7 @@
       (type === 'textarea' && !isRow ? 'span2' : '') +
       '"><label>' +
       esc(f.l) +
-      (f.r ? ' <span class="req">*</span>' : '') +
+      ((f.r || f.requiredReview) ? ' <span class="req">*</span>' : '') +
       '</label>';
     if (type === 'select' || type === 'yesno')
       h +=
@@ -135,7 +135,7 @@
   }
   const fieldList = (sec, obj, path) =>
     '<div class="grid">' +
-    sec.fields
+    sec.fields.filter(f=>R.condition(f,obj.data))
       .map(
         (f) =>
           field(f, obj.data[f.k], path) +
@@ -150,7 +150,7 @@
       .join('') +
     '</div>';
   function tables(sec, obj, path) {
-    return sec.tables
+    return sec.tables.filter(t=>R.condition(t,obj.data))
       .map((t) => {
         let rows = obj.rows[t.k] || [];
         return (
@@ -305,7 +305,7 @@
     return (
       header(
         'Program questions',
-        client ? 'Answer the questions that apply to your nomination and household. If you need help, ask your consultant.' :
+        client ? 'Answer the questions that apply to your pathway and household. If you need help, ask your consultant.' :
         'The selected pathway controls which supplementary sections appear. Verify the current official form requirements before filing.',
       ) +
       '<div class="pills">' +
@@ -493,7 +493,7 @@
         : '') +
       selectPeople() +
       '<div class="card"><div class="grid"><div class="field"><label>Application form</label><select id="form">' +
-      ['IMM 0008', 'IMM 5669', 'IMM 5406', 'IMM 5562', 'Schedule 4', 'Program-specific', 'All']
+      [...new Set(['IMM 0008', 'IMM 5669', 'IMM 5406', 'IMM 5562', 'Schedule 4', 'Program-specific', ...(R.pathway(c)?.formReview||[]), 'All'])]
         .map((x) => '<option' + (x === form ? ' selected' : '') + '>' + x + '</option>')
         .join('') +
       '</select></div><div class="field"><label>Filter answers</label><input id="filter" value="' +
@@ -664,7 +664,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.14.0-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.15.0-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
       (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+
@@ -953,7 +953,7 @@
         o = ownerObj(path);
       if (!el.dataset.row) o.data[el.dataset.key] = el.value;
       changed = true;office?.markChanged();
-      if (el.dataset.key.startsWith('q') || el.dataset.key === 'dob') render();
+      if (el.dataset.key.startsWith('q') || el.dataset.key === 'dob' || path==='module') render();
     }
     if (client && el.id === 'clientSection') { section=el.value;render(); }
     if (el.id === 'form') {

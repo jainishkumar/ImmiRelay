@@ -3,7 +3,7 @@
 // a signed encrypted .immivault backup preserves the case queue offline.
 globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,clearCase,onSaved}) {
   const $=s=>document.querySelector(s);
-  const templateName='intake-v0.14.0-dev.html';
+  const templateName='intake-v0.15.0-dev.html';
   const hosted=globalThis.IMMIRELAY_HOSTED?.intake||'';
   let firm,pending,entries=[],self=null,epoch=0,screen='open',link='',offline='',destination='',busy=false,dirty=false;
   const btn=(a,label,primary=false,disabled=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-office="'+esc(a)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
@@ -63,7 +63,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
       '<article class="card"><h2>Select case</h2>'+chooseCases('invitations')+'</article>';
     if(e&&entries.includes(e)){
       card+=summary(e);
-      if(e.record.program!=='pnp')card+='<article class="card"><h2>Manual intake</h2><p>Client invitation automation currently supports Non-Express Entry PNP only. Collect other program details manually in the Review Centre.</p>'+nav('setup','Enter case details',true)+'</article>';
+      if(!IR.pathway(e.record))card+='<article class="card"><h2>Manual intake</h2><p>Choose an exact pathway for the encrypted invitation.</p>'+nav('setup','Enter case details',true)+'</article>';
       else if(['draft','prepared','sent'].includes(e.status))card+='<article class="card"><h2>Send intake invitation</h2><div class="deliveryModes grid"><label class="mode '+(hosted?'':'disabled')+'"><input type="radio" name="delivery" value="0" '+(hosted?'checked':'disabled')+'> ImmiRelay hosted<small>'+(hosted?'Generate a private, case-specific intake invitation. Development testing only.':'Hosted page not configured in this build.')+'</small></label><label class="mode"><input type="radio" name="delivery" value="2" '+(hosted?'':'checked')+'> Offline client file<small>Works without a hosted service.</small></label><label class="mode"><input type="radio" name="delivery" value="1"> Firm-hosted link<small>Use the current client template on your HTTPS website.</small></label></div><div id="customHost" hidden>'+btn('template','Download hosted client template')+inp('hostPath','Exact HTTPS location of client template','url','placeholder="https://intake.example.org/'+templateName+'"')+'</div><h3>Extra document requests</h3>'+Object.entries(IR.extras).map(([k,v])=>'<label class="tick"><input type="checkbox" name="request" value="'+k+'" '+(e.invitation?.requests.includes(k)?'checked':'')+'>'+esc(v)+'</label>').join('')+'<div class="bottom">'+btn('generate','Prepare invitation',true)+'</div><div id="invitation" hidden></div></article>';
       else card+='<article class="card"><h2>Intake already received or being reviewed</h2><p>Review the imported case or create another case. A later return never silently overwrites your reviewed work.</p>'+nav('review','Open Review Centre',true)+'</article>';
     }
@@ -80,9 +80,9 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
   }
   function portalView(){
     const e=active();if(!e)return selection('handoff');
-    return title('Portal Copilot','Transfer approved answers to the Chrome extension.')+summary(e)+
+    return title('Portal Copilot','Transfer approved answers to the Chrome extension. PNP has a live adapter; other branches support offline practice only.')+summary(e)+
       '<article class="card"><h2>Filing handoff</h2>'+
-      (e.record.program!=='pnp'?'<p>Live four-form automation currently supports the Non-Express Entry PNP applicant portal. Other pathways require manual filing.</p>':
+      (!IR.pathway(e.record)?'<p>Choose an exact pathway before exporting.</p>':
        e.approval?'<p>Generate an encrypted answers-only copy. The extension receives no firm keys, documents, client invitation or case vault.</p><div class="bottom">'+nav('guide','Preview form answers')+btn('export','Prepare Portal Copilot file',true)+'</div><div id="copilotCode" hidden></div>':
        '<p>This case has not been approved for filing. Review the answers and resolve the findings before exporting.</p>'+nav('review','Go to Review Centre',true))+
       note+'</article><article class="card"><h2>Run on the portal</h2><ol class="plain-steps"><li>Open the approved encrypted file in Portal Copilot and enter its file-specific code.</li><li>Open the authorized IRCC draft and choose the supported entry workflow.</li><li>Review the saved forms yourself. No final application submission, signature or payment is automated.</li></ol></article>';
@@ -135,7 +135,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
       }
       if(a==='unapprove'&&before){before.approval='';before.status='review';if(firm)dirty=true;render();return;}
       if(a==='export'){
-        if(!before||!before.approval||before.record.program!=='pnp')throw Error('Approve a supported case first.');
+        if(!before||!before.approval||!IR.pathway(before.record))throw Error('Approve a supported case first.');
         const box=$('#copilotCode'),frozen=JSON.stringify(before.record),digest=await FirmKeys.approvalDigest(before.record);
         if(!live()||before!==active()||!box?.isConnected)return;
         if(digest!==before.approval||IR.issues(before.record).items.length){before.status='review';before.approval='';if(firm)dirty=true;go('review');throw Error('The case changed. Review it again before export.');}
@@ -150,7 +150,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
       if(a==='caseNew'){
         if(entries.length>=50)throw Error('Workspace limit is 50 cases. Save a separate vault.');
         const record=IR.empty();record.label=$('#caseLabel').value.trim()||'Case-'+record.id.slice(0,8);Object.assign(record,IR.pathwayChoice($('#caseProgram').value));IR.validateCase(record);
-        const e=entry(record);entries.push(e);dirty=true;select(e,record.program==='pnp'?'invitations':'setup');return;
+        const e=entry(record);entries.push(e);dirty=true;select(e,IR.pathway(record)?'invitations':'setup');return;
       }
       if(a==='select'){
         const e=entries.find(e=>e.record.id===id);if(e&&['invitations','review','handoff'].includes(next))select(e,next);return;
@@ -168,12 +168,12 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
       }
       if(a==='template'){dl(new Blob([bytes()],{type:'text/html'}),templateName);return;}
       if(a==='generate'){
-        if(!before||!entries.includes(before)||before.record.program!=='pnp'||!['draft','prepared','sent'].includes(before.status))throw Error('Select an open PNP intake case.');
+        if(!before||!entries.includes(before)||!IR.pathway(before.record)||!['draft','prepared','sent'].includes(before.status))throw Error('Select an open case with an exact pathway.');
         discardLink();
         const mode=$('input[name="delivery"]:checked')?.value, dest=mode==='2'?'offline':mode==='1'?$('#hostPath').value.trim():mode==='0'?hosted:'';
         if(!dest)throw Error('Choose ImmiRelay hosted, an offline file, or the current firm-hosted template.');
         const requests=Array.from(document.querySelectorAll('input[name="request"]:checked'),x=>x.value);
-        const token=await FirmKeys.invite(firm,dest,requests,before.record.id);
+        const token=await FirmKeys.invite(firm,dest,requests,before.record.id,IR.pathway(before.record).id);
         if(!live()||before!==active()||!$('#invitation')?.isConnected||$('input[name="delivery"]:checked')?.value!==mode||JSON.stringify(requests)!==JSON.stringify(Array.from(document.querySelectorAll('input[name="request"]:checked'),x=>x.value))||(mode==='1'&&$('#hostPath').value.trim()!==dest))return;
         before.invitation={destination:dest,requests};before.status='prepared';dirty=true;
         destination=dest;if(dest==='offline')offline=token;else link=dest+'#ir8='+token;
@@ -192,7 +192,7 @@ globalThis.createOffice = function({esc,dl,show,render,loadReturn,context,go,cle
         if(!live())return;
         const existing=entries.find(e=>e.record.id===record.id);
         if(!existing||!existing.invitation)throw Error('Return does not match a case invitation in this vault. Restore the matching workspace; do not import into an unrelated case.');
-        if(JSON.stringify(record.collection.requests)!==JSON.stringify(existing.invitation.requests))throw Error('Return does not match the current invitation requests.');
+        if(IR.pathway(record)?.id!==IR.pathway(existing.record)?.id||JSON.stringify(record.collection.requests)!==JSON.stringify(existing.invitation.requests))throw Error('Return does not match the current invitation requests.');
         if(!['prepared','sent'].includes(existing.status))throw Error('A return has already been received or the case is in review. Existing reviewed answers were not overwritten. Request a correction separately.');
         if(Object.keys(existing.record.documents).length||existing.record.attachments.length||existing.record.adults.some(x=>Object.keys(x.data).length||Object.keys(x.rows).length))throw Error('Existing case has local answers or records. Import would overwrite them; save separately and review manually.');
         if(!confirm('Confirm the sender independently and import this return into '+existing.record.label+'?'))return;

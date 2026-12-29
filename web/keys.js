@@ -58,14 +58,15 @@
       throw Error('Could not unlock this workspace. Check the backup, password or recovery code.');
     } finally {bytes?.fill(0)}
   }
-  async function invite(firm,destination,requests,caseRef='') {
+  async function invite(firm,destination,requests,caseRef='',pathway='pnp') {
     if(destination!=='offline'){
       const url=new URL(destination);
       if(url.protocol!=='https:' || url.username || url.password || url.search || url.hash ||
          !url.pathname.endsWith('.html') || url.href!==destination)
         throw Error('Use the exact HTTPS address of your deployed HTML file, without a query or fragment.');
     }
-    const bytes=text(JSON.stringify({version:caseRef?9:8,profile:firm.profile,program:'pnp',destination,requests,...(caseRef?{caseRef}: {})}));
+    const selected=PR_SCHEMA.pathways.find(p=>p.id===pathway);requireOK(selected&&(!caseRef?pathway==='pnp':true));
+    const bytes=text(JSON.stringify({version:pathway==='pnp'?(caseRef?9:8):10,profile:firm.profile,program:selected.program,destination,requests,...(caseRef?{caseRef}: {}),...(pathway==='pnp'?{}:{pathway})}));
     const token=encode(bytes)+'.'+encode(await api.sign(signing,firm.sig,bytes));
     await Relay.readInvitation(token,destination);
     return token;
@@ -97,7 +98,7 @@
       requireOK(['approved','exported'].includes(e.status)===!!e.approval);
       if(e.invitation!==null){
         shape(e.invitation,['destination','requests']);
-        requireOK(e.record.program==='pnp'&&typeof e.invitation.destination==='string'&&e.invitation.destination.length<=512&&
+        requireOK(!!IR.pathway(e.record)&&typeof e.invitation.destination==='string'&&e.invitation.destination.length<=512&&
           Array.isArray(e.invitation.requests)&&new Set(e.invitation.requests).size===e.invitation.requests.length&&e.invitation.requests.every(k=>Object.hasOwn(IR.extras,k)));
         if(e.invitation.destination!=='offline'){
           const u=new URL(e.invitation.destination);

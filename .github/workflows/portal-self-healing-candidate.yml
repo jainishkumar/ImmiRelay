@@ -29,14 +29,16 @@ jobs:
           node tests/pr_variations.js
           node tests/navigation_candidate.js
           node tests/pathway_cases.js
+          node tests/qa_fixture_base.js candidate-fixtures
+          node tests/expanded_pathway_candidate.js candidate-fixtures candidate-output/qa
           python tests/portal_self_healing.py
           python tests/pr_setup_candidate.py
-          python tests/build_candidate.py candidate-output
+          python tests/build_candidate.py candidate-output --mock-hosted
           python tests/intake_candidate.py candidate-output
           python tests/intake_candidate.py candidate-output --hosted
       - uses: actions/upload-artifact@v4
         with:
-          name: ImmiRelay-v0.14.0-dev
+          name: ImmiRelay-v0.15.0-dev
           path: candidate-output/*
           retention-days: 7
           if-no-files-found: error

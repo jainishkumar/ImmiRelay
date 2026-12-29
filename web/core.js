@@ -53,8 +53,11 @@
     while (c.children.length < count)
       c.children.push({ id: id(), role: 'Dependent ' + (c.children.length + 1), data: {}, rows: {} });
     c.children = c.children.slice(0, count);
-    if(program!=='pnp') delete c.collection;
-    else {
+    if(c.collection){
+      const allowed=new Set([...oldChecklist(c),...reviewDocuments(c,true),...(program==='pnp'?pnpPlan(c,true):[])].map(x=>x.key));
+      for(const k of Object.keys(c.collection.status||{}))if(!allowed.has(k))delete c.collection.status[k];
+    }
+    if(program==='pnp') {
       const valid=new Set(pnpPlan(c,true).map(x=>x.key));
       for(const records of [c.documents,c.collection?.status]) {
         for(const key of Object.keys(records||{})) if(key.startsWith('pnp-')&&!valid.has(key)) delete records[key];
@@ -103,9 +106,10 @@
     return missing;
   }
   function applicableAdult(p, c) {
+    const minor=!adultChild(p)&&!!p.data.dob;
     const sections=c.program==='prcard'
-      ? S.adult.filter(x=>['identity','contact','travel'].includes(x.id)).map(x=>({...x,form:'Program-specific'}))
-      : S.adult.filter(s=>s.id!=='profile'||(p===c.adults[0]&&c.program==='pnp'));
+      ? S.adult.filter(x=>['identity','contact'].includes(x.id)).map(x=>({...x,form:'IMM 5444'}))
+      : S.adult.filter(s=>(s.id!=='profile'||(p===c.adults[0]&&c.program==='pnp'))&&(!minor||!['education','personal','addresses','background','organizations'].includes(s.id)));
     return sections.map(s=>s.id==='identity'?{...s,fields:s.fields.filter(f=>f.scope!=='pnp-spouse'||(c.program!=='prcard'&&p.role==='Spouse / partner'))}:s);
   }
   function adultChild(p) {
@@ -257,6 +261,8 @@
         else out.push({person:personName(p),personId:p.id,section:sec.title,sectionId:mid,message:f.l+' — confirm the required answer',form:sec.form||'Program-specific'});
       }
     }
+    const review=pathwayReview(c);
+    out.push(...review.items);total+=review.total;done+=review.done;
     return { items: out, total, done, percent: total ? Math.round((done / total) * 100) : 0 };
   }
   function moduleList(c) {
@@ -264,7 +270,7 @@
     if (c.partner || c.marital !== 'Single') list.push('relationship_core');
     if (c.children.length || c.marital === 'Common-law') list.push('custody');
     return [
-      ...new Set([...list, ...(pathway(c)?.moduleOverride || S.programs.find((p) => p.id === c.program)?.modules || []), ...(pathway(c)?.modules || []), 'extra']),
+      ...new Set([...list, ...(pathway(c)?.moduleOverride || S.programs.find((p) => p.id === c.program)?.modules || []), ...(pathway(c)?.modules || []), ...reviewModules(c), 'extra']),
     ];
   }
   // Only the Non-Express Entry PNP intake uses this plan. Keep case-specific
@@ -325,8 +331,8 @@
     return items;
   }
   function checklist(c) {
-    if(c.program==='pnp') return pnpPlan(c);
-    return oldChecklist(c);
+    if(c.program==='pnp') return [...pnpPlan(c),...reviewDocuments(c)];
+    return [...oldChecklist(c).map(x=>({...x,kind:'Confirm with firm'})),...reviewDocuments(c)];
   }
   function validateCollection(c) {
     const plan = c.collection;
@@ -336,7 +342,7 @@
     check(Array.isArray(plan.requests) && plan.requests.length<=Object.keys(extras).length &&
       plan.requests.every(k=>typeof k==='string' && Object.hasOwn(extras,k)) &&
       new Set(plan.requests).size===plan.requests.length);
-    keys(plan.status,pnpPlan(c,true).map(x=>x.key));
+    keys(plan.status,[...oldChecklist(c),...reviewDocuments(c,true),...(c.program==='pnp'?pnpPlan(c,true):[])].map(x=>x.key));
     check(Object.values(plan.status).every(s=>readyStates.includes(s)));
   }
   function oldChecklist(c) {
@@ -501,12 +507,13 @@
       entry(m, [S.modules[id]]);
     }
     if (c.collection!==undefined) {
-      check(c.program==='pnp' && !c.handoff);
+      check(!!pathway(c) && !c.handoff);
       validateCollection(c);
     }
     // Retain old full-backup keys without treating them as verified new items.
     const allowed = oldChecklist(c).map(x=>x.key);
     if(c.program==='pnp') allowed.push(...pnpPlan(c,true).map(x=>x.key));
+    allowed.push(...reviewDocuments(c,true).map(x=>x.key));
     keys(c.documents,allowed);
     check(
       Object.values(c.documents).every((s) =>
@@ -673,12 +680,12 @@
         }
       }
     }
-    if (p === c.adults[0] && (form === 'All' || ['Schedule 4', 'Program-specific'].includes(form))) {
+    if (p === c.adults[0]) {
       for (const mid of moduleList(c)) {
         const s = S.modules[mid];
         if (form !== 'All' && form !== s.form) continue;
         let m = c.modules[mid] || { data: {}, rows: {} };
-        for (const f of s.fields)
+        for (const f of s.fields.filter(f=>condition(f,m.data)))
           out.push({
             section: s.title,
             label: f.l,
@@ -686,7 +693,7 @@
             key: mid + '.' + f.k,
             form: s.form,
           });
-        for (const t of s.tables)
+        for (const t of s.tables.filter(t=>condition(t,m.data)))
           for (const [i, r] of (m.rows[t.k] || []).entries())
             for (const f of t.columns)
               out.push({
@@ -812,7 +819,144 @@
     ];
     return zip([{ name: '00_INTERNAL_INDEX.txt', bytes: enc.encode(lines.join('\n')) }, ...files]);
   }
+
+  // Registry entries identify intake paths, not guessed live DOM selectors.
+  const condition=(question,data)=>!question.when||Object.entries(question.when).every(([k,v])=>data[k]===v);
+  function reviewModules(c){
+    const a=pathway(c);if(!a)return [];
+    const ids=[...(a.reviewModules||[])];
+    if(a.program!=='prcard'&&c.children.some(p=>!adultChild(p))&&!ids.includes('minor_v2'))ids.push('minor_v2');
+    return ids.filter(k=>k!=='cosigner_v2'||c.modules.sponsor_v2?.data.cosigner==='Yes');
+  }
+  function pathwayQuestions(c,{includeBlankRows=true}={}){
+    const rows=[];
+    function add(sec,owner,base,obj,role,source,structured){
+      const push=(f,value,key,required,label=f.l)=>rows.push({key:key+'|'+sec.id,sourcePath:key,role,section:sec.title,sectionId:sec.id,form:sec.form||'Program-specific',label,type:f.t||'text',options:f.o|| (f.t==='yesno'?['Yes','No','Unsure']:[]),value:value||'',required:!!required,conditional:f.when||null,source,structured,scope:'intake-to-form-review'});
+      for(const f of sec.fields.filter(f=>condition(f,obj.data))){
+        push(f,obj.data[f.k],base+'.data.'+f.k,f.requiredReview||f.r);
+        if(f.detail&&obj.data[f.k]==='Yes')push({k:f.k+'_details',l:'Explanation: '+f.l,t:'textarea'},obj.data[f.k+'_details'],base+'.data.'+f.k+'_details',true);
+      }
+      for(const t of sec.tables.filter(t=>condition(t,obj.data))){
+        const list=obj.rows[t.k]||[];
+        const data=list.length?list:includeBlankRows&&t.requiredReview?[{}]:[];
+        for(const [i,r] of data.entries())for(const f of t.columns.filter(f=>condition(f,r)))push(f,r[f.k],base+'.rows.'+t.k+'.'+i+'.'+f.k,f.requiredReview||f.r,t.title+' '+(i+1)+' · '+f.l);
+      }
+    }
+    const all=[...c.adults,...c.children];
+    for(const p of all){
+      const secs=c.adults.includes(p)?applicableAdult(p,c):[S.child,...(adultChild(p)?S.adult.filter(s=>!['identity','profile'].includes(s.id)):[])];
+      for(const sec of secs)add(sec,p,'person.'+p.id,p,p.role,'Common intake / verify current official form',false);
+    }
+    for(const id of moduleList(c)){
+      let sec=S.modules[id];const obj=c.modules[id]||{data:{},rows:{}};
+      if(id==='regional_v2'){
+        const branch=pathway(c)?.id;const regional=branch==='fcip'?'IMM 0252 / supporting evidence':branch==='rcip'?'IMM 0248 / supporting evidence':'Atlantic endorsement / supporting evidence';
+        sec={...sec,form:regional,source:branch==='rcip'?'RCIP':branch==='aip'?'AIP':'Regional'};
+      }
+      add(sec,c.adults[0],'module.'+id,obj,sec.role||'Principal applicant',S.reviewSources?.[sec.source]||'Program-specific review; exact control not verified',!!sec.questionRegistry);
+    }
+    return rows;
+  }
+  function pathwayReview(c){
+    const questions=pathwayQuestions(c).filter(q=>q.structured),items=[];
+    const add=(q,msg)=>items.push({person:q.role,personId:c.adults[0].id,section:q.section,sectionId:q.sectionId,form:q.form,message:msg,reviewOnly:true});
+    let total=0,done=0;
+    for(const q of questions.filter(q=>q.required)){
+      total++;if(q.value.trim()&&q.value!=='Unsure'&&(!q.options.length||q.options.includes(q.value))&& (q.type!=='number'||/^\d+(\.\d+)?$/.test(q.value)))done++;else add(q,q.label+' — confirm the answer');
+    }
+    // Exact day-based PR residence coverage: never infer an absence or claim days credit.
+    if(c.program==='prcard'){
+      const status=c.modules.pr_status_v2?.data||{},res=c.modules.pr_residency_v2?.rows||{},now=new Date(),end=now.toISOString().slice(0,10);
+      const five=new Date(now);five.setUTCFullYear(five.getUTCFullYear()-5);const start=status.landing_date&&status.landing_date>five.toISOString().slice(0,10)?status.landing_date:five.toISOString().slice(0,10);
+      const q={role:'Principal applicant',section:'PR residency',sectionId:'pr_residency_v2',form:'IMM 5444'};
+      if(status.landing_date&&status.landing_date>end)add(q,'PR landing date is in the future');
+      if(status.outside&&pathway(c)?.id==='prtd'&&status.outside!=='Yes')add(q,'Confirm PRTD location outside Canada');
+      if(status.outside&&pathway(c)?.id==='prcard-renewal'&&status.outside!=='No')add(q,'Confirm PR card location in Canada');
+      for(const [name,list] of [['Address history',res.addresses],['Work/education history',res.work]]){
+        if(!status.landing_date||!(list||[]).length)continue;
+        const entries=list.map(r=>[r.from,r.to||end]).filter(r=>r[0]&&r[0]<=r[1]).sort((a,b)=>a[0].localeCompare(b[0]));
+        let cursor=Date.parse(start),last=Date.parse(end);
+        for(const [a,b] of entries){let x=Date.parse(a),y=Date.parse(b);if(y<cursor)continue;if(x>cursor)add(q,name+' has an uncovered period beginning '+new Date(cursor).toISOString().slice(0,10));cursor=Math.max(cursor,y+86400000);}
+        if(cursor<=last)add(q,name+' does not cover through the current date');
+      }
+    }
+    for(const id of reviewModules(c)){
+      const sec=S.modules[id],m=c.modules[id]||{data:{},rows:{}};
+      for(const t of sec.tables.filter(t=>condition(t,m.data)))for(const r of m.rows[t.k]||[]){
+        const a=r.from||r.departure||r.issued,b=r.to||r.return||r.expiry; if(a&&b&&a>b)add({role:sec.role||'Principal applicant',section:sec.title,sectionId:id,form:sec.form},t.title+': end precedes start');
+      }
+    }
+    return {items,total,done};
+  }
+  function reviewDocuments(c,all=false){
+    const docs=[],add=(k,label,apply=true)=>{if(all||apply)docs.push({key:'review-'+k,group:'Pathway-specific review',kind:'Confirm with firm',label});};
+    const a=pathway(c);for(const [i,f] of (a?.manualReviewForms||[]).entries())add('form-'+a.id+'-'+i,f+' — confirm current form, applicability and required signatures');
+    const ids=new Set(reviewModules(c)),data=k=>c.modules[k]?.data||{},family=c.program==='family',card=c.program==='prcard';
+    add('sponsor-status','Sponsor citizenship / PR / status evidence',family);
+    add('cosigner','Co-signer identity, status and financial evidence as applicable',family&&data('sponsor_v2').cosigner==='Yes');
+    add('undertakings','Prior undertakings, household size and financial supporting records',family&&data('sponsor_review_v2').financial_assessment==='Yes');
+    add('relationship','Relationship evidence and applicable signed IMM 5532',ids.has('relationship_v2'));
+    add('minor-custody','Child birth record, custody order and consent / IMM 5604 if applicable',ids.has('minor_v2'));
+    add('adoption','Adoption authority approval, order or pending adoption documentation',ids.has('minor_v2')&&(data('minor_v2').adoption!=='No'));
+    add('orphan','Parents’ death certificates and relationship evidence',pathway(c)?.id==='orphan');
+    add('community','Community recommendation or provincial endorsement and designated employer offer',ids.has('regional_v2'));
+    add('settlement','Settlement plan, funds, language and education evidence as applicable',ids.has('regional_v2'));
+    add('csq','Quebec selection certificate and proof of category',ids.has('quebec_v2'));
+    add('business','Investment, funds source, business or self-employment evidence',ids.has('business_v2'));
+    add('refugee','Protection registration, identity, referral or resettlement evidence',ids.has('refugee_v2'));
+    add('refugee-sponsor','Authorized sponsor undertaking and support/settlement plan',ids.has('refugee_sponsor_v2'));
+    add('oyw','Requesting relative landing evidence, prior declaration and request',ids.has('oyw_v2'));
+    add('protected','Official positive protection decision / status evidence',ids.has('protected_v2'));
+    add('hc','Individualized humanitarian evidence and children’s interests if applicable',ids.has('hc_v2'));
+    add('fv','Confidential supporting evidence via safe channel (if available)',ids.has('fv_v2'));
+    add('trp','All temporary resident permits and evidence of continuity',ids.has('trp_v2'));
+    add('card','PR status, COPR/landing record, current or expired card if available',card);
+    add('residency','Five-year or post-landing address, work/education and travel evidence',card);
+    add('credit','Evidence for claimed qualifying days outside Canada',card&&(data('pr_residency_v2').employment==='Yes'||data('pr_residency_v2').accompany==='Yes'));
+    add('lost-card','Card loss / theft evidence and explanation',card&&data('pr_status_v2').lost==='Yes');
+    add('prtd','Travel itinerary and current location evidence as applicable',pathway(c)?.id==='prtd');
+    return docs;
+  }
+  // Offline-only practice adapter. It works on a throwaway DOM or virtual controls;
+  // no tabs, scripting, network, signatures, submission, or draft creation.
+  function practiceWorkflow(c,{fault='none',document:doc}={}){
+    validateCase(c);const branch=pathway(c);if(!branch)throw Error('Choose an exact pathway first.');
+    const questions=pathwayQuestions(c),filled=questions.filter(q=>q.value.trim()&&q.value!=='Unsure'),findings=issues(c).items;
+    const recovered=[],failures=[],seen=new Set();let checked=0;
+    let controls=filled.map((q,i)=>({key:q.key,label:q.label,role:q.role,type:q.type,value:'',i}));
+    if(fault==='duplicate'&&controls.length)controls.push({...controls[0]});
+    if(fault==='conflict'&&controls.length)controls[0].value='DIFFERENT EXISTING VALUE';
+    if(fault==='unknown'&&controls.length)controls[0].key='unrecognized';
+    if(fault==='label'&&controls.length)controls[0].label='  '+controls[0].label.toUpperCase()+'  ';
+    if(fault==='reorder')controls.reverse();
+    if(fault==='length'&&controls.length)controls[0].maxLength=Math.max(0,filled[0].value.length-1);
+    if(fault==='length-recover'){
+      const i=filled.findIndex(q=>q.value.trim()!==q.value||/\s{2,}/.test(q.value));
+      if(i>=0)controls[i].maxLength=filled[i].value.trim().replace(/\s+/g,' ').length;
+    }
+    if(doc){const holder=doc.createElement('div');for(const control of controls){const el=doc.createElement('input');el.dataset.key=control.key;el.dataset.role=control.role;el.value=control.value;holder.append(el);control.el=el;}}
+    const norm=x=>String(x).trim().replace(/\s+/g,' ').toLowerCase();
+    for(const q of filled){
+      const matches=controls.filter(x=>x.key===q.key&&x.role===q.role&&norm(x.label)===norm(q.label));
+      if(matches.length!==1||seen.has(q.key)){failures.push(q.role+' · '+q.label+' — ambiguous or unknown control');continue;}
+      const control=matches[0];seen.add(q.key);
+      if(control.value&&control.value!==q.value){failures.push(q.role+' · '+q.label+' — existing value preserved');continue;}
+      if(control.label!==q.label)recovered.push(q.label+' — normalized label, stable key and role verified');
+      let output=q.type==='month'?q.value.replace('-','/'):q.value;
+      if(output!==q.value)recovered.push(q.label+' — reversible month formatting');
+      if(Number.isInteger(control.maxLength)&&output.length>control.maxLength){
+        const shorter=output.trim().replace(/\s+/g,' ');
+        if(shorter.length>control.maxLength||norm(shorter)!==norm(output)){failures.push(q.role+' · '+q.label+' — limit requires reviewed shorter equivalent; nothing truncated');continue;}
+        output=shorter;recovered.push(q.label+' — whitespace normalized to field limit; original preserved');
+      }
+      control.value=output;if(control.el)control.el.value=output;
+      if((control.el?.value??control.value)!==output){failures.push(q.label+' — read-back mismatch');continue;}checked++;
+    }
+    return {branch:branch.id,mode:'offline-only',questionCount:questions.length,checked,missing:questions.filter(q=>q.required&&!q.value.trim()).length,findings:findings.map(x=>x.person+' · '+x.message),failures,recovered,completed:!failures.length&&!findings.length,submitted:false,forms:[...new Set(questions.map(q=>q.form))]};
+  }
+
   globalThis.IR = {
+    condition, reviewModules, pathwayQuestions, pathwayReview, reviewDocuments, practiceWorkflow,
     validateCase,
     validAttachment,
     handoff,

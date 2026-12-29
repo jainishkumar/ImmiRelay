@@ -37,7 +37,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function people(){return [...record.adults,...record.children];}
   function enter(){
-    if(source()?.program==='pnp'&&!source()?.attachments?.length)record=structuredClone(source());
+    if(source()&&IR.pathway(source())&&!source()?.attachments?.length)record=structuredClone(source());
     root.hidden=false;start.hidden=launch.hidden=app.hidden=true;
     paint();refreshRoute();window.scrollTo(0,0);
   }
@@ -45,7 +45,7 @@ function setupJourney({source,reset,esc,dl}) {
     try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});return prPanelRoute(tab);}catch{return prPanelRoute(null);}
   }
   async function refreshRoute(){
-    if(!record||running||pin||setup)return;
+    if(!record||record.demo||record.program!=='pnp'||running||pin||setup)return;
     const serial=++routeRead,next=await readRoute();
     if(serial!==routeRead||!record||running||pin||setup)return;
     if(next.key!==route.key){route=next;authorized=false;paint();}
@@ -78,9 +78,9 @@ function setupJourney({source,reset,esc,dl}) {
   }
   const setupReady=()=>setupNeeds().length===0;
   const findingText=q=>q.person+' · '+q.section+' · '+q.message;
-  const laterFindings=()=>IR.issues(record).items.filter(q=>forms.slice(1).includes(q.form));
+  const laterFindings=()=>IR.issues(record).items.filter(q=>!q.reviewOnly&&forms.slice(1).includes(q.form));
   function findings(){
-    const rows=IR.issues(record).items.filter(q=>!forms.slice(1).includes(q.form)).map(findingText);
+    const rows=IR.issues(record).items.filter(q=>!q.reviewOnly&&!forms.slice(1).includes(q.form)).map(findingText);
     for(const p of people()){
       const d=p.data;
       if(d.passport_issue&&d.passport_expiry&&d.passport_issue>=d.passport_expiry)
@@ -175,9 +175,13 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.14.0')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>27 pathways · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.15.0')+' dev</small></div>';
     if(!record)body=home();
-    else{
+    else if(record.demo||record.program!=='pnp'){
+      const q=IR.pathwayQuestions(record),v=IR.issues(record),branch=IR.pathway(record);
+      body=card('<h3>'+esc(branch.title)+'</h3><p>Offline pathway practice · '+q.length+' mapped intake questions · '+v.items.length+' findings</p><p>No live IRCC access. Verify actual form requirements before filing.</p>'+button('practice','Run offline practice','primary')+
+        '<details><summary>Question mapping</summary>'+list(q.map(x=>x.role+' · '+x.form+' · '+x.label+(x.required?' (required review)':'')))+'</details><details><summary>Intake findings</summary>'+list(v.items.map(findingText))+'</details><div id="practiceResult" role="status"></div>')+button('close','Close case');
+    }else{
       const issues=findings(),later=laterFindings(),questions=reviewQuestions();
       const blocked=!!(issues.length||record.demo),needs=setupNeeds(),canSetup=!needs.length;
       const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+(issues.length+later.length)+' intake checks outstanding</p>'+
@@ -330,8 +334,11 @@ function setupJourney({source,reset,esc,dl}) {
         busy=true;
         const c=await IR.unseal(await file.text(),pass,true);
         if(current!==epoch)return;
-        if(c.program!=='pnp')err('This workflow covers Non-Express Entry PNP only.');
+        if(!IR.pathway(c))err('Choose an exact supported intake pathway.');
         record=c;authorized=false;paint();await refreshRoute();
+      }else if(action==='practice'){
+        const result=IR.practiceWorkflow(record,{fault:'label',document});
+        by('practiceResult').innerHTML='<h4>'+ (result.completed?'Offline checks passed':'Offline checks need review')+'</h4><p>'+result.checked+' answers read back · '+result.recovered.length+' format/label recoveries · '+result.findings.length+' findings · '+result.failures.length+' matching failures. No portal actions.</p>'+list([...result.failures,...result.findings]);
       }else if(action==='showCorrections'){
         const panel=by('caseCorrections');if(panel){panel.open=true;panel.scrollIntoView({block:'start'});}else err('Review the outstanding findings in the case review.');
       }else if(action==='revise'){

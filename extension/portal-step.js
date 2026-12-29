@@ -132,7 +132,7 @@ function prStep(req) {
   // A status can be verified even while its Start/Edit control is disabled,
   // missing or being replaced. Do not infer completion from a button label.
   const hubNumbers=['0008','5406','5669','5562'];
-  const hubRows=new Map(),hubActions=new Map();
+  const hubRows=new Map(),hubActions=new Map(),hubDiagnostics={};
   const formNumber=t=>norm(t).match(/^(?:\*\s*)?IMM\s*[- ]?\s*(0008|5406|5669|5562)$/i)?.[1]||'';
   const formNames={
     '0008':['generic application form for canada'],
@@ -149,30 +149,61 @@ function prStep(req) {
     const titles=formNames[n];
     return !rest||rest==='form'||rest===code||rest==='imm'+n||titles.some(t=>rest===t||rest===code+' '+t||rest===t+' '+code)?m[1]:'';
   };
+  const hubStatus=r=>{
+    const cells=all(':scope > td,:scope > [role=cell]',r);
+    const statuses=cells.slice(1).map(c=>title(c).toLowerCase().replace(/^status:\s*/,'')).filter(t=>['not started','not yet started','in progress','missing information','incomplete','ready to submit'].includes(t));
+    return statuses.length===1?statuses[0]:'';
+  };
+  const hubMatchingRows=n=>all('tr,[role=row]',area).filter(r=>formNumber(title(r.querySelector('td,[role=cell]')))===n);
+  // The live overview has responsive copies of every row. Hidden copies
+  // and explicit "There is no data to display" shells are not a second
+  // application record. A second authoritative row is always ambiguous.
+  const placeholderRow=r=>!hubStatus(r)&&all(':scope > td,:scope > [role=cell]',r).some(c=>/^there is no data to display\.?$/i.test(title(c)))&&
+    !all('button,a[href]',r).some(e=>unlocked(e));
+  const authoritativeRows=n=>hubMatchingRows(n).filter(r=>!placeholderRow(r));
+  const hubLabel=(e,n)=>{
+    const visibleText=title(e),visibleLabel=actionLabel(visibleText,n);
+    const ariaLabel=e.getAttribute('aria-label'),labelled=e.getAttribute('aria-labelledby');
+    const referenced=labelled?labelled.trim().split(/\s+/).map(id=>document.getElementById(id)).filter(Boolean):[];
+    if(labelled&&referenced.length!==labelled.trim().split(/\s+/).length)return '';
+    // For text hidden visually but available to assistive technology, use
+    // its textContent. Never accept an unresolved or conflicting label.
+    const accessible=labelled?referenced.map(el=>norm(el.textContent)).join(' '):ariaLabel||'';
+    const other=accessible?actionLabel(accessible,n):'';
+    if(accessible&&!other)return '';
+    if(visibleLabel)return !other||other===visibleLabel||other==='open'?visibleLabel:'';
+    // An icon-only button must explicitly name the exact form, not just
+    // "Edit". Unknown visible text cannot be overridden by an aria label.
+    if(!visibleText&&other&&/\b(?:imm\s*[- ]?\s*\d{4}|additional family information|generic application form for canada|schedule a|your travels)\b/i.test(accessible))return other;
+    return '';
+  };
+  const hubSafeTarget=(e,n)=>{
+    if(e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))return false;
+    if(e.tagName==='A'){
+      const u=new URL(e.href);
+      return route(e.href)===draft&&e.href!==here&&new RegExp('^'+location.pathname+'/imm'+n+'(?:/page[1-9]\\d?)?$','i').test(u.pathname);
+    }
+    // The real buttons have implicit submit type but are not inside an
+    // HTML form. Never allow a newly form-associated submit button.
+    return e.tagName==='BUTTON'&&['button','submit'].includes(e.type)&&(e.type!=='submit'||!e.form);
+  };
   if(hubShell)for(const n of hubNumbers){
-    const rs=all('tr,[role=row]',area).filter(r=>formNumber(title(r.querySelector('td,[role=cell]')))===n);
-    if(rs.length!==1)continue;
-    const row=rs[0],cells=all(':scope > td,:scope > [role=cell]',row);
-    const status=cells.slice(1).map(c=>title(c).toLowerCase().replace(/^status:\s*/,'')).filter(t=>['not started','not yet started','in progress','missing information','incomplete','ready to submit'].includes(t));
-    if(status.length!==1)continue;
-    hubRows.set(n,status[0]);
-    const candidates=all('button,a[href]',row).filter(e=>{
-      if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))return false;
-      if(e.tagName==='A'){
-        const u=new URL(e.href);
-        if(route(e.href)!==draft||e.href===here||!new RegExp('^'+location.pathname+'/imm'+n+'(?:/page[1-9]\\d?)?$','i').test(u.pathname))return false;
-      }else if(!['button','submit'].includes(e.type))return false;
-      const visibleLabel=actionLabel(title(e),n);
-      const ariaLabel=e.getAttribute('aria-label'),labelled=e.getAttribute('aria-labelledby');
-      const referenced=labelled?labelled.split(/\s+/).map(id=>document.getElementById(id)).filter(Boolean):[];
-      if(labelled&&referenced.length!==labelled.split(/\s+/).length)return false;
-      const accessible=labelled?referenced.map(title).join(' '):ariaLabel||'';
-      // Visible and accessible labels must agree on the same row/action.
-      // Accept a generic Start/Edit only inside this exact form's row.
-      const other=accessible?actionLabel(accessible,n):'';
-      return !!visibleLabel&&(!accessible||!!other&&(other===visibleLabel||other==='open'));
-    });
-    if(candidates.length===1)hubActions.set(candidates[0],n);
+    const rs=authoritativeRows(n);
+    if(rs.length!==1||!hubStatus(rs[0]))continue;
+    const row=rs[0],status=hubStatus(row);
+    hubRows.set(n,status);
+    const controls=all('button,a[href]',row);
+    const named=controls.filter(e=>!!hubLabel(e,n)&&hubSafeTarget(e,n));
+    const candidates=named.filter(unlocked);
+    // Refuse any competing enabled control, including one whose label
+    // contradicts the form row. In particular never bypass an explicit
+    // unsafe target by selecting a neighbouring control.
+    const competing=controls.filter(e=>unlocked(e)&&!candidates.includes(e));
+    let reason='available';
+    if(candidates.length>1||candidates.length&&competing.length)reason='ambiguous';
+    else if(candidates.length===0)reason=controls.length===0?'missing':named.length&&controls.every(e=>!unlocked(e))?'disabled':'unrecognized';
+    if(reason==='available'&&candidates.length===1)hubActions.set(candidates[0],n);
+    hubDiagnostics['IMM '+n]={status,reason};
   }
   const liveHub=hubShell&&hubRows.size===hubNumbers.length;
   if(hubShell&&!liveHub)return fail('Digital form rows or statuses are still loading. Wait for the authorized form table.');
@@ -806,14 +837,16 @@ function prStep(req) {
   }
   const contactEmailMatch=appContact&&req.contactEmail?all('header, [role=banner]').flatMap(h=>h.innerText.match(/Signed in as\s+[^\s]+/ig)||[]).some(x=>x.replace(/^Signed in as\s+/i,'').trim().toLowerCase()===req.contactEmail.trim().toLowerCase()):null;
   const accountEmailVisible=appContact&&all('header, [role=banner]').some(h=>/Signed in as\s+[^\s@]+@[^\s]+/i.test(h.innerText));
-  const description={role,form,draft,successNotice:!!(liveHub&&notice),fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,depSection,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
+  const hubRefreshSafe=!!(liveHub&&!notice&&!all(controls,area).some(unlocked)&&
+    ![...area.querySelectorAll('input[type=file]')].some(e=>e.files?.length)&&!all('form',area).length);
+  const description={role,form,draft,hubDiagnostics,hubRefreshSafe,successNotice:!!(liveHub&&notice),fields,rosterPage,rosterPeople,hubReady,liveHub,personTerminal:!!(depEditor&&appNational||familyC||scheduleH),depRoster,depEditor,depSection,sectionOwner:depOwner||sectionOwner,personFormRef:formRef,sectionPath:depEditor?location.pathname:'',contactEmailMatch:accountEmailVisible?contactEmailMatch:null,regionWaiting,waitTrigger:regionWaiting?waitTrigger:'',waitDependent:regionWaiting?waitDependent:'',intro,blocked:blocked.length,actions:actions.map(({kind,dest,e,owner,table,targetPath})=>({kind,dest,owner,table,targetPath:targetPath||'',button:e.tagName==='BUTTON'}))};
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
   const hubStatusProof=()=>!liveHub||norm(area.innerText).toLowerCase().includes('application status: initiated')&&
     [...hubRows].every(([n,status])=>{
-      const rs=all('tr,[role=row]',area).filter(r=>formNumber(title(r.querySelector('td,[role=cell]')))===n);
-      return rs.length===1&&all(':scope > td,:scope > [role=cell]',rs[0]).slice(1).filter(c=>title(c).toLowerCase().replace(/^status:\s*/,'')===status).length===1;
+      const rs=authoritativeRows(n);
+      return rs.length===1&&hubStatus(rs[0])===status;
     });
   const valid=()=>safe()&&roleOf()===role&&!critical()&&!validation()&&hubStatusProof()&&same(elements,layout())&&same(attrs,fingerprint(elements));
   if(req.operation==='dismissSuccess'){
@@ -836,6 +869,17 @@ function prStep(req) {
   if(!previous||previous.token!==req.token||previous.here!==here||previous.structure!==structure||previous.until<performance.now()||
       !same(previous.elements,elements)||!same(previous.attrs,attrs)||!same(previous.values,values())||!valid())
     return fail('The page changed. Check the current screen and resume.');
+  // A refresh approval is read-only, document-bound and only available
+  // for a stalled unique row with no editable/selected file controls.
+  // The controller must still re-check the pinned tab before reloading.
+  if(req.operation==='prepareHubRefresh'){
+    const completed=Array.isArray(req.completedForms)?req.completedForms:[];
+    if(!hubRefreshSafe||req.draft!==draft||req.role!==role||!completed.length||
+      !completed.every(f=>hubReady.includes(f))||
+      !['missing','disabled'].includes(hubDiagnostics[req.nextForm]?.reason))
+      return fail('The overview is not safe to refresh; no navigation was attempted.');
+    return {refreshAllowed:true};
+  }
   const resolved=new Set();
   for(const [i,f] of fields.entries()){
     if(f.caption){

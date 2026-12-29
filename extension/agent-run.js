@@ -2,7 +2,7 @@
 'use strict';
 function newPRPlan(){
   return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),
-    goal:null,lengthLimits:new Map(),personDone:new Set(),personRetries:new Map(),pendingTransition:null,pendingOpen:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
+    goal:null,hubRefreshes:new Set(),lengthLimits:new Map(),personDone:new Set(),personRetries:new Map(),pendingTransition:null,pendingOpen:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
 // Local transformations for portal split fields. Stop on ambiguous formats.
 // No case-specific constants or inferred personal details.
@@ -798,35 +798,73 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       // Copilot verified the intake against the stored answers. In a fresh
       // or resumed run, reopen unverified Ready forms as well as incomplete
       // forms. A genuine completion is recorded only after a verified finish.
-      const refreshDone=()=>{if(!checking()&&fresh.liveHub)for(const f of A.forms){
-        if(!fresh.hubReady.includes(f))plan.done.delete(A.task({dest:f}));
-      }};
+      // A temporarily stale status must not erase verified progress and
+      // cause reopening of earlier completed forms. Wait for the saved
+      // status to reappear; never infer it solely from the local plan.
+      plan.hubRefreshes||=new Set();
+      const completed=()=>A.forms.filter(f=>plan.done.has(A.task({dest:f})));
+      const priorStable=()=>!fresh.liveHub||completed().every(f=>fresh.hubReady.includes(f));
       const links=()=>fresh.actions.filter(a=>plan.phase!=='recheck'||!a.button);
       const unfinished=()=>A.forms.filter(f=>!plan.done.has(A.task({dest:f}))||fresh.liveHub&&!fresh.hubReady.includes(f));
       const choose=()=>{
-        refreshDone();
-        // Never skip IMM 5406 because its button has not mounted yet and a
-        // later IMM 5669 control happens to be available.
-        const next=unfinished()[0];
-        return fresh.liveHub&&!checking()?next?A.next(links().filter(a=>a.dest===next),plan.done,roster):null:A.next(links(),plan.done,roster);
+        if(fresh.liveHub&&!checking()){
+          if(!priorStable())return null;
+          const next=unfinished()[0];
+          if(!next)return null;
+          const candidates=links().filter(a=>a.kind==='form'&&a.dest===next&&!a.owner);
+          return candidates.length===1?candidates[0]:null;
+        }
+        return A.next(links(),plan.done,roster);
       };
       action=choose();
       if(!action&&fresh.liveHub&&unfinished().length&&!checking()){
-        const waitFor=unfinished()[0],started=Date.now();
-        note('Waiting for the verified '+waitFor+' Start/Edit control; no form will be skipped…');
+        const waitFor=()=>unfinished()[0],initial=waitFor(),overview=page.url;
+        note('Waiting for the verified '+initial+' Start/Edit control; no form will be skipped…');
         settling=true;
-        for(let n=0;n<60&&Date.now()-started<35000&&!action;n++){
-          await delay(500);fresh=await observe();
-          if(fresh.form!=='Application forms'||fresh.url!==page.url||fresh.draft!==page.draft||fresh.role!==page.role)
-            stop('The portal changed while waiting for the next form. No navigation was attempted.');
-          action=choose();
+        const retry=async(count,ms)=>{
+          const started=Date.now();
+          for(let n=0;n<count&&Date.now()-started<ms&&!action;n++){
+            await delay(500);fresh=await observe();
+            if(fresh.form!=='Application forms'||fresh.url!==overview||fresh.draft!==page.draft||fresh.role!==page.role)
+              stop('The portal changed while waiting for the next form. No navigation was attempted.');
+            action=choose();
+          }
+        };
+        await retry(60,35000);
+        // One recovery refresh per form in this run, including resumes.
+        // Only after verified earlier completion, only a unique missing/
+        // disabled row, no unknown matching or editable controls, and no
+        // pending click. Never repeat a form's Save or create a new draft.
+        const target=waitFor(),key=page.draft+'|'+target;
+        if(!action&&target&&priorStable()&&fresh.hubRefreshSafe&&completed().length&&
+          ['missing','disabled'].includes(fresh.hubDiagnostics?.[target]?.reason)&&
+          !plan.pendingTransition&&!plan.pendingOpen&&!plan.hubRefreshes.has(key)&&typeof chrome.tabs.reload==='function'){
+          let proof;
+          try{proof=await send({operation:'prepareHubRefresh',token:fresh.token,nextForm:target,completedForms:completed()},fresh.doc);}
+          catch(e){
+            // The read-only capability can expire if the real button
+            // appears in the meantime. Continue rechecking, never reload.
+            if(!/overview is not safe to refresh|page changed|still loading|notification needs a fresh read|frame.*(?:removed|detached)|no document/i.test(e.message))throw e;
+          }
+          const current=await active();
+          if(current.url!==overview)stop('The portal changed before overview recovery. No navigation was attempted.');
+          if(proof?.refreshAllowed&&current.status==='complete'){
+            plan.hubRefreshes.add(key);
+            note('The saved overview is stalled. Reopening the same overview once, without repeating any Save or form action…');
+            await chrome.tabs.reload(tabId);
+            await delay(500);fresh=await observe();
+            if(fresh.form!=='Application forms'||fresh.url!==overview||fresh.draft!==page.draft||fresh.role!==page.role)
+              stop('The portal changed during overview recovery. No navigation was attempted.');
+            action=choose();
+          }
         }
+        if(!action)await retry(120,65000);
         settling=false;
         if(action){
           plan.healed.add('hub-control|'+fresh.draft+'|'+action.dest);
           note('Self-healing · verified the available '+action.dest+' Start/Edit control; continuing automatically.');
           page=fresh;
-        }
+        }else if(!priorStable())stop('The overview no longer confirms all previously completed forms. Earlier entries are preserved. Verify the saved status before continuing.');
       }
       if(!action&&!review&&revisit&&plan.phase==='entry'&&plan.required.size&&links().some(a=>!a.button)&&!unfinished().length){
         plan.phase='recheck';plan.done.clear();visited.clear();
@@ -836,7 +874,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(!action){
         const left=unfinished();
         const audit=plan.phase==='recheck'?' Rechecked '+plan.rechecked.size+' of '+plan.required.size+' previously matched fields.':'';
-        if(left.length)stop('The next required form '+left[0]+' has no uniquely verified Start/Edit control after rechecking the same overview. Remaining unverified: '+left.join(', ')+'. Earlier verified entries are preserved. No final submission.');
+        if(left.length){
+          const reason=fresh.hubDiagnostics?.[left[0]]?.reason;
+          const explanation={missing:'no visible control',disabled:'control is disabled',ambiguous:'multiple competing controls',unrecognized:'control label or destination could not be verified'}[reason];
+          stop('The next required form '+left[0]+' has no uniquely verified Start/Edit control after rechecking the same overview.'+(explanation?' Reason: '+explanation+'.':'')+' Remaining unverified: '+left.join(', ')+'. Earlier verified entries are preserved. No final submission.');
+        }
         plan.completed=true;
         return 'All four recognized digital forms completed and returned to the application overview.'+audit+(plan.unitReview?.size?' The locked inherited street matches the profile building; verify the separately stored apartment/unit in the profile before final submission.':'')+' Review the draft. Nothing was submitted.';
       }

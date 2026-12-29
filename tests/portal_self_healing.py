@@ -116,6 +116,59 @@ def run():
             assert sc['liveHub'] and 'IMM 5406' not in [a['dest'] for a in sc['actions']],sc
             assert not page.evaluate('!!window.navigated || !!window.submitted')
         print('PASS conflicting accessible name, duplicate form action, unsafe submit target and cross-draft anchor excluded');checks+=1
+        # Reconstruct the observed responsive live overview with hidden
+        # copies, exact required marker cells and implicit submit buttons.
+        alternate=hub.split('<table>',1)[1].split('</table>',1)[0].replace('Ready to submit','There is no data to display').replace('Not started','There is no data to display')
+        alternate=alternate.replace('id="start','disabled id="hidden')
+        responsive=variant_hub.replace('</table>','</table><table style="display:none">'+alternate+'</table><table style="display:none">'+alternate.replace('id="hidden','id="hidden2')+'</table>',1)
+        open_fixture(BASE+'<main>'+responsive+'</main>')
+        sc=step({'draft':DRAFT,'role':'applicant'});assert sc['liveHub'] and [a['dest'] for a in sc['actions']]==['IMM 0008','IMM 5406','IMM 5669','IMM 5562'],sc
+        assert sc['hubDiagnostics']['IMM 5406']['reason']=='available'
+        assert step({'draft':DRAFT,'role':'applicant','operation':'move','token':sc['token'],'index':1}).get('moved')
+        assert page.evaluate('!!window.navigated && !window.submitted')
+        print('PASS actual-layout responsive copies and implicit Start/Edit controls are isolated from hidden duplicate rows');checks+=1
+        # Temporary visible empty responsive row is ignored only if it has
+        # explicit no-data status and no enabled control.
+        placeholder='<table><tr><td>* IMM 5406 (required)</td><td>There is no data to display</td><td><button disabled>Start IMM 5406</button></td></tr></table>'
+        open_fixture(BASE+'<main>'+hub+placeholder+'</main>')
+        sc=step({'draft':DRAFT,'role':'applicant'});assert sc['liveHub'] and sc['hubDiagnostics']['IMM 5406']['reason']=='available',sc
+        open_fixture(BASE+'<main>'+hub+placeholder.replace('disabled','')+'</main>')
+        assert step({'draft':DRAFT,'role':'applicant'}).get('error')
+        print('PASS explicit inert placeholder is ignored; an enabled alternative row is ambiguous');checks+=1
+        # An accessible icon-only control needs a complete matching form
+        # name; a hidden/contradictory or generic label is not enough.
+        icon=hub.replace('id="start5406" type="button"','id="start5406" type="button" aria-label="Start IMM 5406"').replace('>Start IMM 5406</button>','><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="3"/></svg></button>')
+        open_fixture(BASE+'<main>'+icon+'</main>')
+        sc=step({'draft':DRAFT,'role':'applicant'});assert sc['hubDiagnostics']['IMM 5406']['reason']=='available',sc
+        assert step({'draft':DRAFT,'role':'applicant','operation':'move','token':sc['token'],'index':1}).get('moved')
+        open_fixture(BASE+'<main>'+icon.replace('aria-label="Start IMM 5406"','aria-label="Start"')+'</main>')
+        sc=step({'draft':DRAFT,'role':'applicant'});assert sc['hubDiagnostics']['IMM 5406']['reason']=='unrecognized',sc
+        print('PASS icon-only exact accessible form action supported; unlabeled generic icon rejected');checks+=1
+        # Refresh approval is a read-only capability, tied to a verified
+        # completed form and exact next row. No clicks occur when issued.
+        stalled=hub.replace('id="start5406"','id="start5406" disabled')
+        open_fixture(BASE+'<main>'+stalled+'</main>')
+        sc=step({'draft':DRAFT,'role':'applicant'});assert sc['hubRefreshSafe'] and sc['hubDiagnostics']['IMM 5406']['reason']=='disabled',sc
+        proof={'draft':DRAFT,'role':'applicant','operation':'prepareHubRefresh','token':sc['token'],'nextForm':'IMM 5406','completedForms':['IMM 0008']}
+        assert step(proof).get('refreshAllowed')
+        assert not page.evaluate('!!window.navigated || !!window.submitted')
+        # Guard rejects stale token, mismatched draft, unverified completion,
+        # editable or selected file controls, conflicting and form-associated actions.
+        for markup,extra in [
+            (stalled,{'completedForms':['IMM 5669']}),
+            (stalled,{'draft':'999999'}),
+            (stalled+'<input type="text" value="unsaved">',{}),
+            (stalled+'<form><button>Other action</button></form>',{}),
+            (hub.replace('>Start IMM 5406</button>','>Start IMM 5406</button><button>Start IMM 5406</button>'),{}),
+            (hub.replace('>Start IMM 5406</button>','>Start IMM 5406</button>').replace('id="start5406" type="button"','id="start5406" type="submit" form="unsafe"')+'<form id="unsafe" action="/submission"></form>',{})
+        ]:
+            open_fixture(BASE+'<main>'+markup+'</main>')
+            sc=step({'draft':DRAFT,'role':'applicant'})
+            if sc.get('token'):
+                result=step({**proof,'token':sc['token'],**extra})
+                assert not result.get('refreshAllowed'),result
+            assert not page.evaluate('!!window.navigated || !!window.submitted')
+        print('PASS refresh guard verifies completed status, clean overview, unique stalled action and same draft; unsafe routes never clicked');checks+=1
         # A warning, confirmation, altered message or foreign draft remains protected.
         for markup in [success.replace('was successfully updated.','could not be updated.'),success+'<div role="alert">Check your answers before continuing.</div>',success+'<dialog open>Leave page? Unsaved changes.</dialog>']:
             open_fixture(BASE+'<main>'+markup+hub+'</main>')

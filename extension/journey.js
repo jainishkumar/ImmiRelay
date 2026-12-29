@@ -175,7 +175,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>27 pathways · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.15.0')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>27 pathways · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.15.1')+' dev</small></div>';
     if(!record)body=home();
     else if(record.demo||record.program!=='pnp'){
       const q=IR.pathwayQuestions(record),v=IR.issues(record),branch=IR.pathway(record);

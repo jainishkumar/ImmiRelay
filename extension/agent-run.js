@@ -441,7 +441,8 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         // that no forms remain until the initiated PNP table is verified.
         const caseOverview=/^https:\/\/prson-srpel\.apps\.cic\.gc\.ca\/en\/(?:rep\/)?application\/case\/\d+\/?(?:[?#].*)?$/i.test(page.url);
         const liveForm=page.url.match(/^https:\/\/prson-srpel\.apps\.cic\.gc\.ca\/en\/(?:rep\/)?application\/case\/\d+\/imm(0008|5406|5669|5562)(?:[/?]|$)/i);
-        if(page.form==='Application forms'&&(!caseOverview||!page.liveHub))
+        if(page.form==='Application forms'&&(!caseOverview||!page.liveHub)||
+          caseOverview&&(page.form!=='Application forms'||!page.liveHub))
           stop('The actual portal section is still loading. Wait for the verified form or overview.');
         if(liveForm&&page.form!=='IMM '+liveForm[1])
           stop('The current form route is still loading. Wait for its verified heading.');

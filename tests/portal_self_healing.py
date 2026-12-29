@@ -89,6 +89,33 @@ def run():
         scan=step({'draft':DRAFT,'role':'applicant'});assert not scan.get('successNotice') and scan['hubReady']==['IMM 0008'],scan
         assert [a['dest'] for a in scan['actions']]==['IMM 0008','IMM 5406','IMM 5669','IMM 5562']
         print('PASS persistent success alert: close exact toast only, verify unchanged hub and all four form links');checks+=1
+        # Live overview uses required markers and implicit submit-type
+        # buttons. The row status and control must be independently proven.
+        variant_hub=hub.replace('<td>IMM 0008</td>','<td>* IMM 0008 (required)</td>').replace('<td>IMM 5406</td>','<td>* IMM 5406 (required)</td>').replace('id="start5406" type="button"','id="start5406" aria-label="Start Additional Family Information (IMM 5406)"').replace('>Start IMM 5406</button>','>Start<br>IMM 5406</button>').replace('>Start IMM 5669</button>','>Start</button>')
+        open_fixture(BASE+'<main>'+variant_hub+'</main>')
+        scan=step({'draft':DRAFT,'role':'applicant'});assert scan['hubReady']==['IMM 0008'],scan
+        assert [a['dest'] for a in scan['actions']]==['IMM 0008','IMM 5406','IMM 5669','IMM 5562'],scan
+        assert step({'draft':DRAFT,'role':'applicant','operation':'move','token':scan['token'],'index':1}).get('moved')
+        assert page.evaluate('!!window.navigated && !window.submitted')
+        print('PASS required row markers, generic row-scoped Start, accessible form caption and implicit button type; exact digital form only');checks+=1
+        # The status should remain readable with a disabled or missing action.
+        open_fixture(BASE+'<main>'+hub.replace('id="start0008"','id="start0008" disabled').replace('id="start5406"','id="start5406" disabled')+'</main>')
+        sc=step({'draft':DRAFT,'role':'applicant'});assert sc['liveHub'] and sc['hubReady']==['IMM 0008'],sc
+        assert [a['dest'] for a in sc['actions']]==['IMM 5669','IMM 5562'],sc
+        page.locator('#start5406').evaluate('e=>e.disabled=false')
+        sc=step({'draft':DRAFT,'role':'applicant'});assert 'IMM 5406' in [a['dest'] for a in sc['actions']],sc
+        print('PASS Ready status independent of disabled edit; delayed next Start becomes uniquely available');checks+=1
+        for suspect in [
+            hub.replace('id="start5406"','id="start5406" aria-label="Start IMM 5669"'),
+            hub.replace('>Start IMM 5406</button>','>Start IMM 5406</button><button>Start IMM 5406</button>'),
+            hub.replace('>Start IMM 5406</button>','>Start IMM 5406</button>').replace('id="start5406" type="button"','id="start5406" type="button" formaction="/submission"'),
+            hub.replace('<button id="start5406" type="button" onclick="window.navigated=true">Start IMM 5406</button>','<a href="/en/application/case/999999/imm5406">Start IMM 5406</a>')
+        ]:
+            open_fixture(BASE+'<main>'+suspect+'</main>')
+            sc=step({'draft':DRAFT,'role':'applicant'})
+            assert sc['liveHub'] and 'IMM 5406' not in [a['dest'] for a in sc['actions']],sc
+            assert not page.evaluate('!!window.navigated || !!window.submitted')
+        print('PASS conflicting accessible name, duplicate form action, unsafe submit target and cross-draft anchor excluded');checks+=1
         # A warning, confirmation, altered message or foreign draft remains protected.
         for markup in [success.replace('was successfully updated.','could not be updated.'),success+'<div role="alert">Check your answers before continuing.</div>',success+'<dialog open>Leave page? Unsaved changes.</dialog>']:
             open_fixture(BASE+'<main>'+markup+hub+'</main>')
@@ -552,6 +579,22 @@ def run():
         fresh=step({**fam_scope,**packet(step(fam_scope),personal)})
         assert fresh['changed']==len(personal) and page.locator('#activity0').input_value()=='Physio Assistant, FT',fresh
         print('PASS activity 21-character repair, late employer limit, restart readback, conflicting value protection, and fresh entry');checks+=1
+        # Resume on an empty personal history row with one genuinely
+        # absent source answer: enter five verified values, never guess or save.
+        open_fixture(dh,dp)
+        known=dict(hist);known['Spouse / partner|personal.0.organization']=''
+        sc=step(fam_scope);idx=next(i for i,f in enumerate(sc['fields']) if f['key']=='personal.0.organization')
+        req={**fam_scope,**packet(sc,known),'missing':[idx]}
+        res=step(req)
+        assert res['changed']==5 and res['blank']==[idx],res
+        assert page.locator('#activity0').input_value()=='Student'
+        assert page.locator('#nameOfEmployerOrSchool0').input_value()==''
+        sc=step(fam_scope);res=step({**fam_scope,**packet(sc,known,'move'),'missing':[idx],'allowSave':True,'index':next(i for i,a in enumerate(sc['actions']) if a['kind']=='save')})
+        assert not res.get('moved'),res
+        open_fixture(dh,dp);page.locator('#activity0').fill('Different existing role')
+        sc=step(fam_scope);res=step({**fam_scope,**packet(sc,known),'missing':[idx]})
+        assert res['conflicts'] and not res['changed'],res
+        print('PASS empty personal history resumes verified fields despite missing employer; no guess, no save, no conflicting overwrite');checks+=1
         # Live personal-history controls use a YYYY/MM/DD placeholder but
         # the visible caption and actual blank mask require YYYY/MM.
         masked=dh.replace('id="from0" type="text"','id="from0" type="text" placeholder="YYYY/MM/DD" value="____/__"').replace('id="to0" type="text"','id="to0" type="text" placeholder="YYYY/MM/DD" value="____/__"')

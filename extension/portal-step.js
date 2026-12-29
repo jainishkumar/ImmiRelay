@@ -115,11 +115,55 @@ function prStep(req) {
   const hubShell= /^\/en\/(?:rep\/)?application\/case\/\d+$/i.test(location.pathname)&&
     headings.some(h=>title(h).toLowerCase()==='digital forms for provincial nominee program (pnp)')&&
     hubText.includes('application status: initiated')&&hubText.includes('provincial nominee program (pnp)');
-  const liveHub=hubShell&&['0008','5406','5669','5562'].every(n=>{
-    const rs=all('tr,[role=row]',area).filter(r=>new RegExp('^(?:\\*\\s*)?IMM\\s*'+n+'(?:\\s*\\(required\\))?$','i').test(title(r.querySelector('td,[role=cell]'))));
-    return rs.length===1&&all('button',rs[0]).filter(b=>unlocked(b)&&new RegExp('^(?:start|edit|continue) IMM\\s*'+n+'$','i').test(title(b))).length===1;
-  });
-  if(hubShell&&!liveHub)return fail('Digital form links are still loading. Wait for the authorized form table.');
+  // One row-scoped proof drives both status recognition and navigation.
+  // A status can be verified even while its Start/Edit control is disabled,
+  // missing or being replaced. Do not infer completion from a button label.
+  const hubNumbers=['0008','5406','5669','5562'];
+  const hubRows=new Map(),hubActions=new Map();
+  const formNumber=t=>norm(t).match(/^(?:\*\s*)?IMM\s*[- ]?\s*(0008|5406|5669|5562)$/i)?.[1]||'';
+  const formNames={
+    '0008':['generic application form for canada'],
+    '5406':['additional family information'],
+    '5669':['schedule a','schedule a background declaration'],
+    '5562':['supplementary information your travels','your travels']
+  };
+  const actionLabel=(label,n)=>{
+    const text=norm(label).toLowerCase().replace(/[()/:–—-]/g,' ').replace(/\s+/g,' ').trim().replace(/imm\s+(\d{4})/g,'imm $1');
+    const m=text.match(/^(start|edit|continue|open)(?: (.+))?$/);
+    if(!m)return '';
+    const rest=(m[2]||'').replace(/^form\s+|\s+form$/g,'').trim();
+    const code='imm '+n;
+    const titles=formNames[n];
+    return !rest||rest==='form'||rest===code||rest==='imm'+n||titles.some(t=>rest===t||rest===code+' '+t||rest===t+' '+code)?m[1]:'';
+  };
+  if(hubShell)for(const n of hubNumbers){
+    const rs=all('tr,[role=row]',area).filter(r=>formNumber(title(r.querySelector('td,[role=cell]')))===n);
+    if(rs.length!==1)continue;
+    const row=rs[0],cells=all(':scope > td,:scope > [role=cell]',row);
+    const status=cells.slice(1).map(c=>title(c).toLowerCase().replace(/^status:\s*/,'')).filter(t=>['not started','not yet started','in progress','missing information','incomplete','ready to submit'].includes(t));
+    if(status.length!==1)continue;
+    hubRows.set(n,status[0]);
+    const candidates=all('button,a[href]',row).filter(e=>{
+      if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))return false;
+      if(e.tagName==='A'){
+        const u=new URL(e.href);
+        if(route(e.href)!==draft||e.href===here||!new RegExp('^'+location.pathname+'/imm'+n+'(?:/page[1-9]\\d?)?$','i').test(u.pathname))return false;
+      }else if(!['button','submit'].includes(e.type))return false;
+      const visibleLabel=actionLabel(title(e),n);
+      const ariaLabel=e.getAttribute('aria-label'),labelled=e.getAttribute('aria-labelledby');
+      const referenced=labelled?labelled.split(/\s+/).map(id=>document.getElementById(id)).filter(Boolean):[];
+      if(labelled&&referenced.length!==labelled.split(/\s+/).length)return false;
+      const accessible=labelled?referenced.map(title).join(' '):ariaLabel||'';
+      // Visible and accessible labels must agree on the same row/action.
+      // Accept a generic Start/Edit only inside this exact form's row.
+      const other=accessible?actionLabel(accessible,n):'';
+      return !!visibleLabel&&(!accessible||!!other&&(other===visibleLabel||other==='open'));
+    });
+    if(candidates.length===1)hubActions.set(candidates[0],n);
+  }
+  const liveHub=hubShell&&hubRows.size===hubNumbers.length;
+  if(hubShell&&!liveHub)return fail('Digital form rows or statuses are still loading. Wait for the authorized form table.');
+
 
   const critical=()=>!liveHub&&(all(head,area).some(h=>/\b(?:attestation|declarations?|declare|certif(?:y|ication)|signature|sign|consent|authorize|submission|submit|submitted|payment|pay|confirmation|upload|review and|review your|withdraw|invitation|express entry|sponsorship)\b/i.test(title(h).replace(/Non[- ]Express Entry/ig,'').replace(/Schedule A\s*[:–-]?\s*\(?Background\s*\/\s*Declaration\)?/ig,'')))||
     all('label',area).some(h=>/\b(?:attest|i declare|i agree|signature|i consent|certify|authorize|sign here)\b/i.test(title(h))));
@@ -175,7 +219,7 @@ function prStep(req) {
     /^\/en\/(?:rep\/)?application\/case\/\d+\/imm(?:5406|5669)$/i.test(location.pathname);
   const rosterButtons=new Map();
   let rosterPage=false,rosterFormComplete=false;
-  const rosterPeople=[],hubReady=[];
+  const rosterPeople=[],hubReady=[...hubRows].filter(([,status])=>status==='ready to submit').map(([n])=>'IMM '+n);
   if(rosterShell){
     const tables=all('table',area).filter(t=>JSON.stringify(all('th',t).map(title))===JSON.stringify(['Full name','Date of birth','Actions']));
     if(tables.length!==1)return fail('Household form roster is still loading. Wait for the person table.');
@@ -374,7 +418,7 @@ function prStep(req) {
   };
   const layout=()=>all((profile||appContact||appLanguage?'fieldset > span,fieldset > legend,':'')+head+',label,'+controls+',a[href],button',area);
   const fingerprint=nodes=>nodes.map(e=>JSON.stringify([e.tagName,e.type,e.id,e.getAttribute('for'),e.getAttribute('href'),
-    e.getAttribute('aria-label'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
+    e.getAttribute('aria-label'),e.getAttribute('aria-labelledby'),e.getAttribute('formaction'),e.getAttribute('formtarget'),e.placeholder,e.name,e.required,unlocked(e),e.matches(controls)?'':title(e),
     e.options?[...e.options].map(o=>[o.value,o.text,o.disabled]):null]));
   const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
   const pageControls=hub||intro||rosterPage||travelChildEmpty||familyEmpty?[]:all(controls,area);
@@ -678,22 +722,15 @@ function prStep(req) {
   // HTML button. Admit only that exact control, in a route-verified digital
   // form, never a hub, declaration, or final application submit control.
   for(const e of all('a[href],button[type=button],button[type=submit],button:not([type])',area)){
-    // Observed 2026-12-28: visible IRCC roster/hub edit/start buttons omit
-    // the type attribute, so their DOM type defaults to submit. Permit only
-    // exact supported form actions in a verified initiated hub row.
-    const row=e.closest('tr,[role=row]'),liveFid=ids(title(e));
-    const cell=title(row?.querySelector('td,[role=cell]'));
-    const liveFormAction=liveHub&&e.tagName==='BUTTON'&&!!row&&visible(row)&&
-      liveFid.length===1&&forms.includes(liveFid[0])&&ids(cell).length===1&&ids(cell)[0]===liveFid[0]&&
-      /^(?:\*\s*)?IMM\s*\d{4}(?:\s*\(required\))?$/i.test(cell)&&
-      /^(?:start|edit|continue) IMM\s*\d{4}$/i.test(title(e))&&
-      /\b(?:in progress|not started|ready to submit)\b/i.test(title(row));
+    // The exact row-scoped candidate map already validates status, label,
+    // button type and destination. Do not apply a second inconsistent matcher.
+    const liveFormAction=liveHub&&hubActions.has(e);
     if(e.type==='submit'&&!liveFormAction&&!rosterButtons.has(e)&&(!verifiedForm||hub||!['Save and continue',...((travelChildEmpty||rosterFormComplete||depAllComplete)?['Complete and return to application']:[]),...((intro||depEditor&&(appPersonal||appEducation||appLanguage||appPassport||appNational))?['Continue']:[])].includes(title(e))))continue;
     if(!unlocked(e)||e.hasAttribute('download')||e.target&&e.target!=='_self'||e.hasAttribute('formaction')||e.hasAttribute('formtarget'))continue;
     const anchor=e.tagName==='A';
     if(anchor&&(route(e.href)!==draft||e.href===here))continue;
     let t=title(e);
-    if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t&&!(depRoster&&rosterButtons.has(e)))continue;
+    if(e.getAttribute('aria-label')&&norm(e.getAttribute('aria-label'))!==t&&!(depRoster&&rosterButtons.has(e))&&!liveFormAction)continue;
     let kind='',dest='',table='',owner='';
     if(rosterPage){
       if(rosterButtons.has(e))actions.push({kind:'person',dest:form,e,owner:rosterButtons.get(e),table:'',targetPath:depRoster?new URL(e.href).pathname:''});
@@ -709,12 +746,8 @@ function prStep(req) {
     }
     if(hub){
       if(liveHub){
-        // Do not treat the sidebar or PDF, declaration, payment or upload controls as form actions.
-        if(liveFormAction&&ids(title(row)).every(x=>x===liveFid[0])){
-          const cells=all(':scope > td,:scope > [role=cell]',row);
-          if(cells.length===4&&title(cells[2])==='Ready to submit')hubReady.push(liveFid[0]);
-          actions.push({kind:'form',dest:liveFid[0],e,owner:'',table:''});
-        }
+        // Only the uniquely proved action for the exact digital form row.
+        if(liveFormAction)actions.push({kind:'form',dest:'IMM '+hubActions.get(e),e,owner:'',table:''});
         continue;
       }
       const named=t.match(/^((?:(?:open|edit|continue|view)\s+)?IMM\s*-?\s*\d{4})\s+[-–—·:]\s+(.+)$/i);
@@ -762,7 +795,12 @@ function prStep(req) {
   const structure=JSON.stringify(description),elements=layout(),attrs=fingerprint(elements);
   const getValue=e=>e.type==='checkbox'?(e.checked?'No':'Yes'):e.type==='radio'?Object.entries(radioPairs.get(e.closest('fieldset'))).find(([,r])=>r.checked)?.[0]||'':e.value;
   const values=()=>nodes.map(getValue);
-  const valid=()=>safe()&&roleOf()===role&&!critical()&&!validation()&&same(elements,layout())&&same(attrs,fingerprint(elements));
+  const hubStatusProof=()=>!liveHub||norm(area.innerText).toLowerCase().includes('application status: initiated')&&
+    [...hubRows].every(([n,status])=>{
+      const rs=all('tr,[role=row]',area).filter(r=>formNumber(title(r.querySelector('td,[role=cell]')))===n);
+      return rs.length===1&&all(':scope > td,:scope > [role=cell]',rs[0]).slice(1).filter(c=>title(c).toLowerCase().replace(/^status:\s*/,'')===status).length===1;
+    });
+  const valid=()=>safe()&&roleOf()===role&&!critical()&&!validation()&&hubStatusProof()&&same(elements,layout())&&same(attrs,fingerprint(elements));
   if(req.operation==='dismissSuccess'){
     // A click on a toast is permitted only after a fresh inspection of the
     // exact authorized hub with the same pinned role/draft and no warning.
@@ -1090,7 +1128,14 @@ function prStep(req) {
     }else pending.push([i,v]);
   }
   const result=()=>({matched,changed,conflicts,blank,verified,inherited,limitFailures,adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
-  if(conflicts.length||blank.length||req.operation==='compare')return result();
+  // A genuinely missing source answer in Section D should not prevent
+  // other independently verified fields from being entered in the draft.
+  // Never fill around a conflicting existing value or incompatible format.
+  // The controller still pauses before Save, and a move with any blank
+  // source answer is rejected by this same guard.
+  const partialHistory=req.operation==='fill'&&scheduleD&&blank.length>0&&
+    blank.every(i=>req.missing.includes(i)&&!req.answers[i]&&blankOf(nodes[i],fields[i]));
+  if(conflicts.length||blank.length&&!partialHistory||req.operation==='compare')return result();
   // The live dependant wizard persisted values entered with an ordinary
   // focus/input/change/blur sequence. A DOM value alone is not proof that its
   // form model has committed the control. Complete the visible control's

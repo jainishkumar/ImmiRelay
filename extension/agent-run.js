@@ -335,6 +335,13 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     for(let attempt=0;attempt<attempts;attempt++){
       try{
         page=await send({},doc);
+        if(pin&&(page.draft!==pin.draft||page.role!==pin.role))stop('The draft or account changed. No further action taken.');
+        // A generic overview can render before the real digital-form table.
+        // On a live case route, never use generic fallback links or conclude
+        // that no forms remain until the initiated PNP table is verified.
+        const caseOverview=/^https:\/\/prson-srpel\.apps\.cic\.gc\.ca\/en\/(?:rep\/)?application\/case\/\d+\/?(?:[?#].*)?$/i.test(page.url);
+        if(caseOverview&&page.form==='Application forms'&&!page.liveHub)
+          stop('The same application overview is still loading its digital form table.');
         if(!pin){pin={id:tabId,role:page.role,draft:page.draft};bind(pin);}
         if(page.successNotice){
           if(!dismissed){
@@ -465,8 +472,9 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       }
       if(r.limitFailures?.[i])stop(name+' · '+(a?.label||f.key)+' exceeds the portal limit of '+r.limitFailures[i]+' characters. Verify a shorter equivalent; nothing was truncated.');
       if(f.key==='national_id_expiry'&&!a?.value)stop(name+' · National identity document expiry is not stated in the intake. IRCC requires a date. Obtain a verified answer; no date was invented.');
+      const partial=r.changed>0&&page.form==='IMM 5669'&&page.fields.every(x=>x.key.startsWith('personal.'))?' Verified available fields were entered; Save was not clicked.':'';
       stop(name+' · '+(a?a.section+' · '+a.label:'check this row')+
-        (r.conflicts.length?' differs. Existing value preserved.':r.blank.length?' needs a verified answer or compatible format.':' was blank when reopened. Check whether the portal saved it.'));
+        (r.conflicts.length?' differs. Existing value preserved.':r.blank.length?' needs a verified answer or compatible format.':' was blank when reopened. Check whether the portal saved it.')+partial);
     }
     if(page.fields.length)note(name+' · '+r.matched+' matched, '+r.changed+' entered'+(checking()?', '+empty.length+' blank':'')+'.');
   }
@@ -478,8 +486,18 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   plan.personRetries||=new Map();
   for(let step=0;step<400;step++){
     let page=await observe();
+    // Opening a form can briefly render the previous overview again.
+    // Read only until the expected form is visible; never click twice.
+    if(expected&&A.forms.includes(expected)&&page.form==='Application forms'){
+      settling=true;
+      note('Waiting for '+expected+' to open on the same draft…');
+      for(let n=0;n<40&&page.form==='Application forms';n++){
+        await delay(500);page=await observe();
+      }
+      if(page.form===expected){plan.healed.add('open-form|'+page.draft+'|'+expected);note('Self-healing · verified the delayed '+expected+' screen.');}
+    }
     settling=false;
-    if(expected&&page.form!==expected)stop('The portal opened a different screen. Confirm the form before resuming.');
+    if(expected&&page.form!==expected)stop('The requested form did not open on the same draft. No navigation was repeated. Confirm the current form before resuming.');
     expected='';
     const hub=page.form==='Application forms';
     if(!hub&&!page.rosterPage)verifyReviewFindings(page);
@@ -490,9 +508,9 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(hub&&transition.form!=='Application forms'){
         if(transition.kind!=='finish'&&page.liveHub)stop('The portal returned before the recognized form completion action. No form was marked complete.');
         if(page.liveHub&&!page.hubReady.includes(transition.form)){
-          for(let n=0;n<20;n++){await delay(500);page=await observe();if(page.form!=='Application forms')stop('The form changed during completion verification.');if(page.hubReady.includes(transition.form))break;}
+          for(let n=0;n<40;n++){await delay(500);page=await observe();if(page.form!=='Application forms')stop('The form changed during completion verification.');if(page.hubReady.includes(transition.form))break;}
           if(!page.hubReady.includes(transition.form))stop(transition.form+' did not reach Ready to submit. Review the saved form before continuing.');
-          note('Self-healing · verified delayed form completion before opening the next form.');
+          plan.healed.add('completion|'+page.draft+'|'+transition.form);note('Self-healing · verified delayed form completion before opening the next form.');
         }
         plan.done.add(A.task({dest:transition.form}));
       }else if(page.rosterPage&&transition.person&&transition.form===page.form){
@@ -647,27 +665,54 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       }
     }else{
       plan.goal=null;
-      if(!checking()&&fresh.liveHub){
-        for(const f of A.forms){
-          const k=A.task({dest:f});
-          if(fresh.hubReady.includes(f))plan.done.add(k);
-          else plan.done.delete(k);
+      // An IRCC Ready to submit badge is a portal status, NOT proof that
+      // Copilot verified the intake against the stored answers. In a fresh
+      // or resumed run, reopen unverified Ready forms as well as incomplete
+      // forms. A genuine completion is recorded only after a verified finish.
+      const refreshDone=()=>{if(!checking()&&fresh.liveHub)for(const f of A.forms){
+        if(!fresh.hubReady.includes(f))plan.done.delete(A.task({dest:f}));
+      }};
+      const links=()=>fresh.actions.filter(a=>plan.phase!=='recheck'||!a.button);
+      const unfinished=()=>A.forms.filter(f=>!plan.done.has(A.task({dest:f}))||fresh.liveHub&&!fresh.hubReady.includes(f));
+      const choose=()=>{
+        refreshDone();
+        // Never skip IMM 5406 because its button has not mounted yet and a
+        // later IMM 5669 control happens to be available.
+        const next=unfinished()[0];
+        return fresh.liveHub&&!checking()?next?A.next(links().filter(a=>a.dest===next),plan.done,roster):null:A.next(links(),plan.done,roster);
+      };
+      action=choose();
+      if(!action&&fresh.liveHub&&unfinished().length&&!checking()){
+        const waitFor=unfinished()[0],started=Date.now();
+        note('Waiting for the verified '+waitFor+' Start/Edit control; no form will be skipped…');
+        settling=true;
+        for(let n=0;n<60&&Date.now()-started<35000&&!action;n++){
+          await delay(500);fresh=await observe();
+          if(fresh.form!=='Application forms'||fresh.url!==page.url||fresh.draft!==page.draft||fresh.role!==page.role)
+            stop('The portal changed while waiting for the next form. No navigation was attempted.');
+          action=choose();
+        }
+        settling=false;
+        if(action){
+          plan.healed.add('hub-control|'+fresh.draft+'|'+action.dest);
+          note('Self-healing · verified the available '+action.dest+' Start/Edit control; continuing automatically.');
+          page=fresh;
         }
       }
-      const links=()=>fresh.actions.filter(a=>plan.phase!=='recheck'||!a.button);
-      action=A.next(links(),plan.done,roster);
-      if(!action&&!review&&revisit&&plan.phase==='entry'&&plan.required.size&&links().some(a=>!a.button)){
+      if(!action&&!review&&revisit&&plan.phase==='entry'&&plan.required.size&&links().some(a=>!a.button)&&!unfinished().length){
         plan.phase='recheck';plan.done.clear();visited.clear();
         note('Entry pass ended. Reopening linked pages without writing…');
         action=A.next(links(),plan.done,roster);
       }
       if(!action){
-        const left=A.forms.filter(f=>!plan.done.has(A.task({dest:f}))||page.liveHub&&!page.hubReady.includes(f));
+        const left=unfinished();
         const audit=plan.phase==='recheck'?' Rechecked '+plan.rechecked.size+' of '+plan.required.size+' previously matched fields.':'';
-        if(left.length)stop('The form navigation is incomplete. Not visited: '+left.join(', ')+'. No form has been marked complete by Copilot. Check available Start/Edit buttons before resuming.');
+        if(left.length)stop('The next required form '+left[0]+' has no uniquely verified Start/Edit control after rechecking the same overview. Remaining unverified: '+left.join(', ')+'. Earlier verified entries are preserved. No final submission.');
         plan.completed=true;
         return 'All four recognized digital forms completed and returned to the application overview.'+audit+' Review the draft. Nothing was submitted.';
       }
+      if(fresh.liveHub&&!checking()&&fresh.hubReady.includes(action.dest)&&!plan.done.has(A.task(action)))
+        note('Reopening '+action.dest+' to verify saved answers; the portal status alone is not a Copilot completion.');
       plan.goal=action;
     }
     if(!hub&&action.kind==='finish')verifyReviewFindings(page,true);

@@ -57,6 +57,24 @@ assert(!fn(org,'Different Hospital',{activity:'Caregiver, full-time, Example Cli
 assert(!fn(org,'North A B Jones College of Physiotherapy / Eastern Bay University',{organizationAliases:[{name:'Different Bay University',short:'DBU'}]}).some(v=>v.length<=27));
 assert(!fn(org,'North A B Jones College of Physiotherapy / Eastern Bay University',{organizationAliases:[{name:'Eastern Bay University',short:'DBU'}]}).some(v=>v.length<=27));
 assert(!fn(activity,'Unknown invented very long unusual job title with no meaning').some(v=>v.length<=21));
+// Exact repeated address suffixes in a separate location cell may be
+// separated, but named affiliations, school numbers, and other institutions
+// must not be discarded. All examples are synthetic.
+const ekey='education.0.institution';
+const samples=[
+ ['New Hope College of Physiotherapy, Pune, Maharashtra-411001, India Eastern Bay University (EBU)','Pune, Maharashtra-411001, India Eastern Bay University (EBU)','Pune, India',24],
+ ['Example High School 228, National Highway, near bridge, Pune, Maharashtra 411001, India','National Highway, near bridge, Pune, Maharashtra 411001, India','Pune, India',24],
+ ['ABC Example Vidyamandir, Example Town,Pune,Maharashtra-411001,India','Example Town, Pune, Maharashtra-411001, India','Pune, India',24]
+];
+for(const [name,loc,city,max] of samples){
+ const variants=fn(ekey,name,{cityCountry:city,institutionLocation:loc}),fit=variants.find(x=>x.length<=max);
+ assert(fit,JSON.stringify(variants));assert.equal(variants[0],name);
+ if(name.includes('EBU'))assert(fit.includes('EBU'));
+ if(name.includes('228'))assert(fit.includes('228'));
+ assert(!fn(ekey,name,{cityCountry:'Wrong City, India',institutionLocation:loc}).some(x=>x.length<=max));
+}
+assert(!fn(ekey,'Example College, Different University, Pune, Maharashtra-411001, India',{cityCountry:'Pune, India',institutionLocation:'Pune, Maharashtra-411001, India'}).some(x=>x==='Example College'));
+console.log('PASS composite education names, geographic repeat proof, literal affiliation acronym, school-number preservation, incompatible location protection');
 console.log('PASS '+cases.length+' length scenarios across activity, occupation, status, employer, institution, education, location and travel; protected factual fields remain untouched');
 // Exercise the exact injected address comparison with mocked control values;
 // no real applicant data, no browser or network required.

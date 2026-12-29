@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
-for(const path of ['extension/schema.js','extension/core.js','extension/agent-run.js','web/relay.js','web/keys.js'])vm.runInThisContext(fs.readFileSync(path,'utf8'),{filename:path});
+for(const path of ['extension/schema.js','extension/core.js','extension/portal-step.js','extension/agent-run.js','web/relay.js','web/keys.js'])vm.runInThisContext(fs.readFileSync(path,'utf8'),{filename:path});
 (async()=>{
  const record=IR.empty(),person=record.adults[0];assert.equal(prDerivedAnswer(record,person,'spouse_given').value,'');assert.equal(prDerivedAnswer(record,person,'previous_residence_answer').value,'');
  assert.equal(prDerivedAnswer(record,person,'passport_valid').value,'');
@@ -25,6 +25,16 @@ for(const path of ['extension/schema.js','extension/core.js','extension/agent-ru
  person.rows.education[0].credential='80%/ Example Program';assert.equal(prFamilyAnswer(record,person,'education.0.credential_type','IMM 5669').value,'');
  Object.assign(person.rows.education[0],{credential_type:'College certificate',field_of_study:'Example Program',city_country:'Hamilton, Canada'});
  assert.equal(prFamilyAnswer(record,person,'education.0.credential_type','IMM 5669').value,'College certificate');
+ const savedEducation=person.rows.education;
+ person.rows.education=[{from:'2019-09',to:'2023-06',institution:'New Hope College of Physiotherapy, Pune, Maharashtra-411001, India Eastern Bay University (EBU)',location:'Pune, Maharashtra-411001, India Eastern Bay University (EBU)',credential_type:'Bachelor’s degree',field_of_study:'Physiotherapy'}];
+ assert.equal(prFamilyAnswer(record,person,'education.0.city_country','IMM 5669').value,'Pune, India');
+ assert.equal(prFamilyAnswer(record,person,'education.0.institution','IMM 5669').institutionLocation,person.rows.education[0].location);
+ const preflight=prKnownLengthPreflight(record);
+ assert.equal(preflight.issues.length,0);assert.equal(preflight.checked,2);assert.equal(preflight.adapted,1);
+ person.rows.education[0].institution='Distinctive Unabbreviatable School Proper Name With Many Words';
+ assert.equal(prKnownLengthPreflight(record).issues.length,1);
+ person.rows.education=savedEducation;
+ console.log('PASS household preflight shares exact formatting engine and detects unresolved long names before portal entry');
  person.rows.addresses=[{from:'2024-09',to:'',address:'123 Example St, Hamilton, ON, A1A 1A1, Canada'}];
  assert.equal(prFamilyAnswer(record,person,'addresses.0.street','IMM 5669').value,'123 Example St');
  assert.equal(prFamilyAnswer(record,person,'addresses.0.postal','IMM 5669').value,'A1A 1A1');

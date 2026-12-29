@@ -3,6 +3,19 @@
 function prStep(req) {
   'use strict';
   const fail=error=>({error});
+  // Local-only preflight uses the same hoisted formatting engine as the
+  // injected adapter. It reads no DOM, makes no request, and writes no data.
+  if(req.operation==='localLengthPreflight'){
+    const issues=[],adapted=[];
+    for(const [i,c] of (req.checks||[]).entries()){
+      if(!Number.isInteger(c.limit)||c.limit<1||!c.value)continue;
+      const options=descriptiveVariants(c.key,c.value,c.context||{});
+      const fit=options.find(v=>v&&v.length<=c.limit);
+      if(!fit)issues.push(i);else if(fit!==c.value)adapted.push(i);
+    }
+    return {issues,adapted,checked:(req.checks||[]).length};
+  }
+
   const here=location.href, previous=globalThis.__relayStep;
   delete globalThis.__relayStep;
   const host='https://prson-srpel.apps.cic.gc.ca';
@@ -1032,7 +1045,34 @@ function prStep(req) {
       if(loc.length===2&&parts.length>=3&&parts.length<=4&&loc.every(Boolean)&&sameText(parts[1],loc[0])&&sameText(parts.at(-1),loc[1])&&(parts.length===3||loc[1]==='Canada'&&region.test(parts[2]))&&parts[0]){
         source=parts[0];add(source);
       }
+      // A legacy education row may repeat its complete location cell
+      // verbatim after the school name (including street and postcode).
+      // Only separate an exact comma-delimited duplicate whose city and
+      // country agree with the companion field. Preserve a named university
+      // after the country as a second institution, using its supplied alias.
+      if(institution&&context.institutionLocation&&loc.length===2){
+        const partsOfLocation=String(context.institutionLocation).split(',').map(v=>v.trim().replace(/\s+/g,' '));
+        const partsOfName=plain.split(',').map(v=>v.trim().replace(/\s+/g,' '));
+        const n=partsOfLocation.length,start=partsOfName.length-n;
+        const last=partsOfLocation.at(-1)||'';
+        const tail=last.match(/^(India|Canada)\s+(.+?\b(?:University|College|Institute|Institution|Academy)(?:\s*\([A-Z]{2,8}\))?)$/i);
+        const country=tail?tail[1]:last;
+        const regionName=partsOfLocation.at(-2)||'';
+        const india=/^(?:Andhra Pradesh|Assam|Bihar|Chandigarh|Delhi|Goa|Gujarat|Haryana|Himachal Pradesh|Jammu and Kashmir|Jharkhand|Karnataka|Kerala|Madhya Pradesh|Maharashtra|Odisha|Punjab|Rajasthan|Tamil Nadu|Telangana|Uttar Pradesh|Uttarakhand|West Bengal)(?:[ -]+\d{6})?$/i;
+        const regional=country.toLowerCase()==='india'?india.test(regionName):country.toLowerCase()==='canada'?region.test(regionName):false;
+        const city=regional?partsOfLocation.at(-3):n===2?partsOfLocation[0]:'';
+        if(start>=1&&n>=2&&partsOfLocation.every(Boolean)&&partsOfLocation.every((v,i)=>sameText(v,partsOfName[start+i]))&&sameText(city,loc[0])&&sameText(country,loc[1])&&(!tail||regional)){
+          const name=partsOfName.slice(0,start).join(', ');
+          if(name){source=name+(tail?' / '+tail[2]:'');add(source);}
+        }
+      }
       compact(source,orgWords,true);
+      // Named school types can use conventional, reversible abbreviations
+      // while preserving brand, proper-name words, campus and school number.
+      if(institution){
+        const shortSchool=source.replace(/\bhigh school\b/gi,'HS').replace(/\bsecondary school\b/gi,'Sec Sch').replace(/\bprimary school\b/gi,'Primary Sch').replace(/\bvidya\s*mandir\b/gi,'V.M.');
+        add(shortSchool);compact(shortSchool,{...orgWords,school:'Sch',college:'Clg'},true);
+      }
       // Some legacy intakes put a list of non-employer activities in this
       // field. Compact ONLY a fully understood list: do not discard a
       // school, employer, negative, qualifier or an unknown activity.
@@ -1073,11 +1113,15 @@ function prStep(req) {
           // names. Do not initialize an individual's or organization's name.
           short=short.replace(/\b(?:[A-Z]\.?\s+){1,4}[A-Z]\.?(?=\s|$)/g,m=>m.replace(/[.\s]/g,''));
           for(const [word,abbr] of Object.entries(tightWords))short=short.replace(new RegExp('\\b(?:'+word+')\\b','gi'),abbr);
-          return {name,short,alias:verified||''};
+          // Use PT only in an explicitly named physiotherapy college
+          // descriptor, not to infer an occupation or part-time status.
+          const tighter=short.replace(/\bPhys Clg\b/g,'PTClg');
+          return {name,short,tighter,alias:verified||''};
         });
         add(partsFull.map(p=>p.alias||p.name).join('/'));
         add(partsFull.map(p=>p.alias||p.short).join('/'));
         add(partsFull.map(p=>p.alias||p.short).join(','));
+        if(institution)add(partsFull.map(p=>p.alias||p.tighter).join('/'));
       }
       // A numbered/name corporation explicitly followed by its parenthetical
       // operating name identifies a company in its own right. Do not drop
@@ -1203,7 +1247,7 @@ function prStep(req) {
     // already saved equivalent even when the warning is no longer visible.
     if(el.type==='text'||el.tagName==='TEXTAREA'){
       const sibling=col=>{const k=f.key.replace(/\.[^.]+$/,'.'+col);const j=fields.findIndex(x=>x.person===f.person&&x.key===k);return j>=0?req.answers[j]:'';};
-      const variants=descriptiveVariants(f.key,v,{cityCountry:sibling('city_country'),organization:sibling('organization'),activity:sibling('activity'),organizationAliases:req.organizationAliases?.[i]||[]});
+      const variants=descriptiveVariants(f.key,v,{cityCountry:sibling('city_country'),organization:sibling('organization'),activity:sibling('activity'),organizationAliases:req.organizationAliases?.[i]||[],institutionLocation:req.institutionLocations?.[i]||''});
       if(variants.length>1){
         const acceptable=variants.filter(x=>!f.limit||x.length<=f.limit);
         const prior=getValue(el);

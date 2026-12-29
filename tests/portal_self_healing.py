@@ -477,6 +477,27 @@ def run():
         page.locator('#nameOfInstitution0').fill('Different College')
         res=step({**fam_scope,**packet(step(fam_scope),long)});assert res['conflicts'] and not res['changed'],res
         print('PASS 24-character institution constraint, exact prior-value repair and unrelated conflict preservation');checks+=1
+        # Full repeated school-address suffix and explicitly supplied
+        # university acronym, as found in legacy composite education rows.
+        composite=dict(ed2)
+        loc='Pune, Maharashtra-411001, India Eastern Bay University (EBU)'
+        composite['Spouse / partner|education.0.institution']='New Hope College of Physiotherapy, '+loc
+        composite['Spouse / partner|education.0.city_country']='Pune, India'
+        def composite_packet(scan,ans,operation='fill',location=loc):
+            return {**fam_scope,**packet(scan,ans,operation),'institutionLocations':[location if f['key']=='education.0.institution' else '' for f in scan['fields']]}
+        open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
+        res=step(composite_packet(sc,composite));assert res['changed']==7 and res['lengthAdapted'],res
+        val=page.locator('#nameOfInstitution0').input_value();assert len(val)<=24 and 'EBU' in val and 'New Hope' in val,val
+        res=step(composite_packet(step(fam_scope),composite,'compare'));assert res['matched']==7,res
+        page.locator('#nameOfInstitution0').fill(composite['Spouse / partner|education.0.institution'])
+        res=step(composite_packet(step(fam_scope),composite));assert res['changed']==1,res
+        assert page.locator('#nameOfInstitution0').input_value()==val
+        page.locator('#nameOfInstitution0').fill('Different College')
+        res=step(composite_packet(step(fam_scope),composite));assert res['conflicts'] and not res['changed'],res
+        open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
+        res=step(composite_packet(sc,composite,location='Wrong City, Maharashtra-411001, India Eastern Bay University (EBU)'));assert res['blank'] and not res['changed'],res
+        print('PASS composite education length repair, exact source location required, university identifier retained, saved representation rechecked');checks+=1
+
 
         # Reported live 17-character diploma validator is hidden in the HTML.
         # Test both a new entry and repairing the exact previously rejected

@@ -156,9 +156,17 @@ function prFamilyAnswer(record,member,key,form){
   if(form==='IMM 5669'&&educationRow){
     const [,i,col]=educationRow,x=(rows.education||[])[Number(i)]||{};
     const edu=IR.educationAnswers(x);
-    const city=cityCountry(x.location)||(/^([^,]+),\s*([^,]+)$/.test(trim(x.location))?trim(x.location):'');
+    // Legacy intake exports can repeat the entire address in the name
+    // and location cells, followed by a named university affiliation.
+    // Derive location only from the recognized geographic portion; retain
+    // the full institution source for the adapter's equivalence check.
+    const location=trim(x.location);
+    const tail=location.match(/^(.*?,\s*)(India|Canada)\s+(.+?\b(?:University|College|Institute|Institution|Academy)(?:\s*\([A-Z]{2,8}\))?)$/i);
+    const geographic=tail?tail[1]+tail[2]:location;
+    const city=cityCountry(geographic)||(/^([^,]+),\s*([^,]+)$/.test(geographic)?geographic:'');
     const values={from_month:x.from,to_month:x.to,institution:x.institution,city_country:trim(x.city_country)||city,...edu};
-    return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key};
+    return {section:'Education history',label:'Education '+(Number(i)+1)+' '+col.replaceAll('_',' '),value:trim(values[col]),key,
+      institutionLocation:col==='institution'&&city&&(!trim(x.city_country)||trim(x.city_country).toLowerCase()===city.toLowerCase())?location:''};
   }
   if(form==='IMM 5669'&&['org_answer','gov_answer','mil_answer'].includes(key))return {section:'Schedule A · history',label:key.replaceAll('_',' '),value:trim(d[key]),key};
   // Normalize composite history entries without changing the intake. Only
@@ -312,6 +320,30 @@ function prFamilyAnswer(record,member,key,form){
   }
   return null;
 }
+// Check every reviewed history row against known and learned field-family
+// limits before running the portal. No actual client answers leave the side
+// panel; the same formatter is used for preflight, entry and readback.
+function prKnownLengthPreflight(record,learned=new Map()){
+  const checks=[];
+  const defaults={education:{institution:24,credential_type:17},personal:{activity:21,organization:27},travel:{duration:16,purpose:31}};
+  const columns={education:['institution','credential_type','field_of_study','city_country'],personal:['activity','organization','status','city_country'],addresses:['street','city','region','postal','country'],travel:['duration','purpose','destination']};
+  for(const member of [...record.adults,...record.children])for(const [table,cols] of Object.entries(columns)){
+    const form=table==='travel'?'IMM 5562':'IMM 5669';
+    for(let i=0;i<(member.rows?.[table]||[]).length;i++){
+      const prefix=table+'.'+i+'.';
+      const answer=col=>prFamilyAnswer(record,member,prefix+col,form);
+      for(const col of cols){
+        const key=prefix+col,a=answer(col),known=defaults[table]?.[col]||0,limit=learned.get(form+'|'+table+'.#.'+col)||0;
+        const cap=known&&limit?Math.min(known,limit):known||limit;
+        if(!a?.value||!cap)continue;
+        checks.push({person:member.role,form,label:a.label,key,value:a.value,limit:cap,context:{cityCountry:answer('city_country')?.value,organization:answer('organization')?.value,activity:answer('activity')?.value,organizationAliases:a.organizationAliases,institutionLocation:a.institutionLocation}});
+      }
+    }
+  }
+  if(!checks.length)return {checked:0,adapted:0,issues:[]};
+  const result=prStep({operation:'localLengthPreflight',checks});
+  return {checked:result.checked,adapted:result.adapted.length,issues:result.issues.map(i=>({person:checks[i].person,form:checks[i].form,label:checks[i].label,limit:checks[i].limit}))};
+}
 async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,live,note,report,seen}){
   const A=PRAgent,roster=[...record.adults,...record.children];
   const stop=s=>{throw Error(s);};
@@ -320,6 +352,15 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
   const id=(page,f)=>[page.form,f.person,f.key].join('|');
   const lengthKey=(page,f)=>page.form+'|'+f.key.replace(/\.\d+\./g,'.#.');
   plan.lengthLimits||=new Map();
+  if(!review){
+    const preflight=prKnownLengthPreflight(record,plan.lengthLimits);
+    if(preflight.issues.length){
+      const listed=preflight.issues.slice(0,8).map(q=>q.form+' · '+q.person+' · '+q.label+' ('+q.limit+' chars)').join('; ');
+      stop('Length preflight: '+preflight.issues.length+' fields need a reviewed shorter equivalent: '+listed+(preflight.issues.length>8?'; '+(preflight.issues.length-8)+' more':'')+'. No portal entries changed in this run.');
+    }
+    if(preflight.checked)note('Length preflight · '+preflight.checked+' known-limit history fields checked across the household; '+preflight.adapted+' have compatible shorter representations.');
+  }
+
   const learnLength=(page,f,max)=>{if(!Number.isInteger(max)||max<1||max>5000)return;const k=lengthKey(page,f);plan.lengthLimits.set(k,Math.min(plan.lengthLimits.get(k)||max,max));};
   const known=new Map();
   const field=(page,f)=>{
@@ -457,11 +498,12 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     return page;
   }
   function packet(page){
-    const missing=[],mappings=[],organizationAliases=[],addressProfiles=[];
+    const missing=[],mappings=[],organizationAliases=[],addressProfiles=[],institutionLocations=[];
     const answers=page.fields.map((f,i)=>{
       mappings.push(f.mapping||'');
       const a=field(page,f);
       organizationAliases.push(a?.organizationAliases||[]);
+      institutionLocations.push(a?.institutionLocation||'');
       addressProfiles.push(a?.addressProfile?{...a.addressProfile,unitChecked:plan.required.has('IMM 0008|Principal applicant|mail_unit')||plan.required.has('Your profile|Principal applicant|mail_unit')}:null);
       if(f.key==='questionnaire_details'&&!a?.value&&Array.from({length:11},(_,j)=>'q'+(j+1)).some(k=>roster.find(p=>p.role===f.person)?.data[k]==='Yes')){missing.push(i);return '';}
       if(a?.value==='Present'&&f.ongoing&&!f.required)return '';
@@ -470,7 +512,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       }
       return a.value.trim();
     });
-    return {answers,missing,mappings,organizationAliases,addressProfiles,token:page.token};
+    return {answers,missing,mappings,organizationAliases,addressProfiles,institutionLocations,token:page.token};
   }
   function saveResult(page,r,writing){
     plan.unitReview||=new Set();

@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const root=path.resolve(__dirname,'..','extension'),host='https://prson-srpel.apps.cic.gc.ca',base='/en/application/case/123456',spouse='Spouse / partner',principal='Principal applicant';
 const c=vm.createContext({console,URL,setTimeout:(fn)=>queueMicrotask(fn),clearTimeout:()=>{},IR:{guide:()=>[]},PR_SCHEMA:{adult:[],child:[]},PR_ROW_RULES:{},prStep:()=>{},prSetupStep:()=>{}});
-for(const f of ['agent.js','agent-run.js','pr-setup.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});
+for(const f of ['portal-step.js','agent.js','agent-run.js','pr-setup.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});
 const run=(code)=>vm.runInContext(code,c);
 const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});

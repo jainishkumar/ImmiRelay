@@ -35,7 +35,7 @@ jobs:
           python tests/intake_candidate.py candidate-output --hosted
       - uses: actions/upload-artifact@v4
         with:
-          name: ImmiRelay-v0.13.10-dev
+          name: ImmiRelay-v0.13.11-dev
           path: candidate-output/*
           retention-days: 7
           if-no-files-found: error

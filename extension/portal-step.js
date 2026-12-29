@@ -706,6 +706,7 @@ function prStep(req) {
       scheduleC&&/^education\.\d+\.credential_type$/.test(key)?17:
       scheduleD&&/^personal\.\d+\.activity$/.test(key)?21:
       scheduleD&&/^personal\.\d+\.organization$/.test(key)?27:
+      scheduleH&&/^addresses\.\d+\.street$/.test(key)?100:
       key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
     const explicit=[el.maxLength>=0?el.maxLength:null,declaredLimit?Number(declaredLimit[1]):null,lengthLimit(el)||null,Number.isInteger(learned)&&learned>0&&learned<=5000?learned:null].filter(x=>x!==null);
     const limit=explicit.length?Math.min(...explicit,observedLimit||Infinity):observedLimit;
@@ -857,14 +858,17 @@ function prStep(req) {
     const names={'alberta':'ab','british columbia':'bc','manitoba':'mb','new brunswick':'nb','newfoundland and labrador':'nl','nova scotia':'ns','northwest territories':'nt','nunavut':'nu','ontario':'on','prince edward island':'pe','quebec':'qc','saskatchewan':'sk','yukon':'yt'};
     const t=addressText(v);return names[t]||t;
   };
+  // Ignore optional spacing around address separators only. This retains
+  // every number, name, unit designator, separator and locality component.
+  const streetPunctuation=v=>addressText(v).replace(/\s*([,;])\s*/g,'$1').replace(/([\p{L}\p{N}])\s*-\s*(?=[\p{L}\p{N}])/gu,'$1-');
   const caStreet=v=>{
     const suffix={street:'st',road:'rd',drive:'dr',avenue:'ave',boulevard:'blvd',crescent:'cres',court:'ct',lane:'ln',place:'pl',terrace:'terr',circle:'cir'};
     const direction={north:'n',south:'s',east:'e',west:'w'};
-    return addressText(v).replace(/^(\w+)\s*-\s*(\d)/,'$1-$2').replace(/\b(street|st|road|rd|drive|dr|avenue|ave|boulevard|blvd|crescent|cres|court|ct|lane|ln|place|pl|terrace|terr|circle|cir)\.?(?:\s+(north|south|east|west|[nsew])\.?)?$/,(m,a,b)=>(suffix[a]||a)+(b?' '+(direction[b]||b):''));
+    return streetPunctuation(v).replace(/^(\w+)\s*-\s*(\d)/,'$1-$2').replace(/\b(street|st|road|rd|drive|dr|avenue|ave|boulevard|blvd|crescent|cres|court|ct|lane|ln|place|pl|terrace|terr|circle|cir)\.?(?:\s+(north|south|east|west|[nsew])\.?)?$/,(m,a,b)=>(suffix[a]||a)+(b?' '+(direction[b]||b):''));
   };
   const addressEqual=(col,a,b,canadian)=>{
     if(!addressText(a)||!addressText(b))return false;
-    if(canadian&&col==='street')return caStreet(a)===caStreet(b);
+    if(col==='street')return canadian?caStreet(a)===caStreet(b):streetPunctuation(a)===streetPunctuation(b);
     if(canadian&&col==='region')return caProvince(a)===caProvince(b);
     if(canadian&&col==='postal'){
       const canon=x=>/^[a-z]\d[a-z] ?\d[a-z]\d$/i.test(addressText(x))?addressText(x).replace(/ /g,''):'';
@@ -948,6 +952,18 @@ function prStep(req) {
     const locality=/^(?:personal|education)\.\d+\.city_country$/.test(key)||/^travel\.\d+\.destination$/.test(key);
     const duration=/^travel\.\d+\.duration$/.test(key),purpose=/^travel\.\d+\.purpose$/.test(key);
     const entry=key==='last_entry_place';
+    // Street addresses are factual records: use only reversible whitespace
+    // and punctuation formatting. Do not remove a street word, landmark,
+    // number, unit, building name, locality, or separator. Prefer the
+    // original representation whenever it already fits.
+    if(/^addresses\.\d+\.street$/.test(key)||key==='mail_street'){
+      const spaced=value.trim().replace(/\s+/g,' ');add(spaced);
+      const commas=spaced.replace(/\s*([,;])\s*/g,'$1');add(commas);
+      const hyphens=spaced.replace(/([\p{L}\p{N}])\s*-\s*(?=[\p{L}\p{N}])/gu,'$1-');add(hyphens);
+      add(commas.replace(/([\p{L}\p{N}])\s*-\s*(?=[\p{L}\p{N}])/gu,'$1-'));
+      return variants;
+    }
+
     if(![educationType,educationStudy,institution,organization,activity,occupation,status,locality,duration,purpose,entry].some(Boolean))return variants;
     const cleaned=value.trim().replace(/\s+/g,' ');
     add(cleaned);

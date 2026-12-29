@@ -103,3 +103,20 @@ for(const [a,b,p,editable,row] of [
 }
 c=checkAddress();assert(c.sameAnswer(2,'ON','Ontario'));assert(c.sameAnswer(3,'A1A 1A1','A1A1A1'));assert(!c.sameAnswer(3,'A1A 1A2','A1A1A1'));
 console.log('PASS inherited address projection, independent unit/building evidence, region and postal equivalence, negative address protections');
+// Every non-whitespace character, including separators, unit and building
+// numbers, is preserved. An unfit address still fails closed.
+const longStreet='Unit 45- 123 Example Residential Building, North Example Circle, near Demo- Sample Road, Example Town X';
+assert.equal(longStreet.length,103);
+const streetVariants=fn('addresses.4.street',longStreet),streetFit=streetVariants.find(x=>x.length<=100);
+assert.equal(streetFit.length,100);
+assert(streetVariants.every(v=>v.replace(/\s/g,'')===longStreet.replace(/\s/g,'')));
+assert(!fn('addresses.4.street',longStreet).some(x=>x.length<=95));
+const indiaExpected=[longStreet,'Example City','Gujarat','388120','India','2024-09'];
+const indiaLive=[streetFit,'Example City','Gujarat','388120','India','2024/09'];
+c=checkAddress(indiaExpected,indiaLive,null,true,'4');
+assert(c.sameAnswer(0,streetFit,longStreet));
+assert(!c.sameAnswer(0,streetFit.replace('45','46'),longStreet));
+assert(!c.sameAnswer(0,streetFit.replace('123','124'),longStreet));
+assert(!c.sameAnswer(0,streetFit.replace('Circle','Road'),longStreet));
+console.log('PASS 103-to-100 street formatting, exact non-whitespace preservation, learned-limit safety and real-address difference protection');
+

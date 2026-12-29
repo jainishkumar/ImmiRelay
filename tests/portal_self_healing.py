@@ -710,6 +710,27 @@ def run():
             res=step(unit_packet(sc,answers,proof))
             assert res['conflicts'] and not res['changed'] and not res['inheritedUnit'],res
         print('PASS inherited unit projection with full profile proof; wrong unit, building, postal, month, editable street and absent proof stop');checks+=1
+        # Historical row uses the same known 100-character street limit.
+        # Recover whitespace-only formatting without removing an address
+        # component; the earlier inherited row must remain unchanged.
+        street='Unit 45- 123 Example Residential Building, North Example Circle, near Demo- Sample Road, Example Town X'
+        assert len(street)==103
+        second=group('Address 2',field('from1','From (YYYY/MM)')+field('to1','To (YYYY/MM)')+field('street1','Street and number')+field('city1','City or town')+field('province1','Province, state or district')+field('country1','Country or territory')+field('postal1','Postal code or zip code'))
+        two_rows=ad.replace('<button type="button">Add another</button>',second+'<button type="button">Add another</button>')
+        historical={**a2,**{f'Spouse / partner|addresses.1.{k}':v for k,v in [('from_month','2022-09'),('to_month','2024-09'),('street',street),('city','Example City'),('region','Gujarat'),('country','India'),('postal','388120')]}}
+        open_fixture(two_rows,ap);sc=step(fam_scope)
+        si=next(i for i,f in enumerate(sc['fields']) if f['key']=='addresses.1.street')
+        assert sc['fields'][si]['limit']==100,sc
+        res=step({**fam_scope,**packet(sc,historical)});assert res['changed']==8 and si in res['lengthAdapted'],res
+        fitted=page.locator('#street1').input_value();assert len(fitted)==100 and ''.join(fitted.split())==''.join(street.split()),fitted
+        res=step({**fam_scope,**packet(step(fam_scope),historical,'compare')});assert res['matched']==14,res
+        page.locator('#street1').fill(street)
+        res=step({**fam_scope,**packet(step(fam_scope),historical)});assert res['changed']==1 and si in res['lengthAdapted'],res
+        page.locator('#street1').fill(fitted.replace('45','46'))
+        res=step({**fam_scope,**packet(step(fam_scope),historical)});assert res['conflicts'] and not res['changed'],res
+        assert page.locator('#street0').is_disabled() and page.locator('#street0').input_value()=='123 Example St'
+        print('PASS 100-character historical address, old overlength repair, exact readback, changed-unit protection');checks+=1
+
 
         # Locked inherited fields must not be unlocked or overwritten, even if
         # their existing answer differs or is a placeholder.

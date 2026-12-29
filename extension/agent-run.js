@@ -325,7 +325,7 @@ function prFamilyAnswer(record,member,key,form){
 // panel; the same formatter is used for preflight, entry and readback.
 function prKnownLengthPreflight(record,learned=new Map()){
   const checks=[];
-  const defaults={education:{institution:24,credential_type:17},personal:{activity:21,organization:27},travel:{duration:16,purpose:31}};
+  const defaults={education:{institution:24,credential_type:17},personal:{activity:21,organization:27},addresses:{street:100},travel:{duration:16,purpose:31}};
   const columns={education:['institution','credential_type','field_of_study','city_country'],personal:['activity','organization','status','city_country'],addresses:['street','city','region','postal','country'],travel:['duration','purpose','destination']};
   for(const member of [...record.adults,...record.children])for(const [table,cols] of Object.entries(columns)){
     const form=table==='travel'?'IMM 5562':'IMM 5669';

@@ -664,7 +664,7 @@
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.13.10-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      '<div class="footer">ImmiRelay · v0.13.11-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
       (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
       (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+

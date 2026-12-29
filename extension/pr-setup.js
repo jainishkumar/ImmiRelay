@@ -247,13 +247,13 @@ function prSetupStep(req){
 
 // Driver uses the activeTab grant only and never retries a click. Creation is
 // explicitly opted into once per in-memory run. No values/identifiers in reports.
-async function drivePRSetup({record,title,spouseAccompanying,pin,bind,live,note,save,setup,heal=()=>{}}){
+async function drivePRSetup({record,title,pin,bind,live,note,save,setup,heal=()=>{}}){
   if(record.program!=='pnp'||record.demo||!save)throw Error('Review the PNP case and approve saving first.');
   const roster=[...record.adults,...record.children].map(p=>{
     const d=p.data, principal=p.role==='Principal applicant',spouse=p.role==='Spouse / partner';
     const relation=spouse?(record.marital==='Married'?'Spouse':record.marital==='Common-law'?'Common-Law Partner':''):d.relationship;
     return {role:p.role,given:d.given||'',surname:d.surname,dob:d.dob,relation:principal?'':relation,
-      accompanying:principal?'':spouse?spouseAccompanying:d.accompanying,profile:principal?Object.fromEntries(['correspondence_lang','mail_box','mail_unit','mail_no','mail_street','mail_city','mail_country','mail_region','mail_postal','mail_district','res_same'].map(k=>[k,d[k]||''])):undefined};
+      accompanying:principal?'':d.accompanying,profile:principal?Object.fromEntries(['correspondence_lang','mail_box','mail_unit','mail_no','mail_street','mail_city','mail_country','mail_region','mail_postal','mail_district','res_same'].map(k=>[k,d[k]||''])):undefined};
   });
   if(roster.slice(1).some(p=>!p.relation||!['Yes','No'].includes(p.accompanying)))throw Error('Verify the relationship and accompanying status of every dependant.');
   if(!setup||setup.title!==title)throw Error('Confirm one unique title for this run.');

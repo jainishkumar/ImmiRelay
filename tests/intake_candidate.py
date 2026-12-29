@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import os, sys, json
 out=Path(sys.argv[1]).resolve()
 hosted="--hosted" in sys.argv
-base="https://jainishkumar.github.io/ImmiRelay/preview/v0.13.13/"
+base="https://jainishkumar.github.io/ImmiRelay/preview/v0.13.14/"
 with TemporaryDirectory() as tmp, sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME') or pw.chromium.executable_path,args=['--no-sandbox'])
     ctx=browser.new_context(offline=not hosted,accept_downloads=True)
@@ -22,7 +22,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     def page():
         q=ctx.new_page();q.on('pageerror',lambda e:errors.append(str(e)));q.on('dialog',lambda d:d.accept());return q
     office=page()
-    office.goto(base+'ImmiRelay.html' if hosted else (out/'ImmiRelay-v0.13.13-dev.html').as_uri())
+    office.goto(base+'ImmiRelay.html' if hosted else (out/'ImmiRelay-v0.13.14-dev.html').as_uri())
     office.locator('[data-action="office"]').first.click()
     office.locator('[data-office="new"]').click()
     office.locator('#firmName').fill('Synthetic Test Firm')
@@ -67,6 +67,17 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     client.locator('[data-action="applysetup"]').click()
     client.locator('[data-bind="person"][data-key="given"]').fill('Synthetic')
     client.locator('[data-bind="person"][data-key="surname"]').fill('Client')
+    assert client.locator('[data-bind="person"][data-key="accompanying"]').count()==0
+    # The actual spouse page collects a confirmed Yes/No; no default.
+    client.get_by_role('button',name='Spouse / partner',exact=True).click()
+    spouse_status=client.locator('[data-bind="person"][data-key="accompanying"]')
+    assert spouse_status.is_visible() and spouse_status.input_value()==''
+    spouse_status.select_option('No')
+    client.get_by_role('button',name='Synthetic Client',exact=True).click()
+    assert client.locator('[data-bind="person"][data-key="accompanying"]').count()==0
+    client.get_by_role('button',name='Spouse / partner',exact=True).click()
+    assert spouse_status.input_value()=='No'
+
     # Build a complete fictional draft using the same local encryption
     # format, then exercise the actual client Resume and Return UI.
     raw=client.evaluate("""async () => {
@@ -113,7 +124,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     side.goto((Path(__file__).resolve().parents[1]/'extension'/'sidepanel.html').as_uri())
     side.locator('#prfile').set_input_files(copy);side.locator('#prpass').fill(password)
     side.locator('[data-run="open"]').click()
-    side.locator('#confirmCase').wait_for(timeout=30000)
+    side.get_by_role('heading',name='Jordan Example').wait_for(timeout=30000)
     assert 'Jordan' in side.locator('#journey').inner_text()
     office.locator('[data-action="office"]').first.click()
     with office.expect_download() as d: office.get_by_role('button',name='Save encrypted vault',exact=True).click()

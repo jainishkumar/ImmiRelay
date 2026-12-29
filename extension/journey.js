@@ -1,6 +1,22 @@
 // A single, bounded run. No long-lived host access and no background worker
 // with case data. Each mutation uses a fresh, document-bound page observation.
 'use strict';
+// UI-only routing; the document-bound adapters independently verify the
+// exact route, identity, program, draft and allowed action before writing.
+function prPanelRoute(tab){
+  const unsupported={kind:'unavailable',key:'unavailable'};
+  try{
+    const u=new URL(tab?.url||'');
+    if(!tab.id||u.origin!=='https://prson-srpel.apps.cic.gc.ca'||u.username||u.password||u.hash)return unsupported;
+    if(!u.search&&/^\/en\/application\/(?:dashboard|start)\/?$/.test(u.pathname))
+      return {kind:'new',key:tab.id+'|new',id:tab.id};
+    if(!u.search&&/^\/en\/application\/profile\/\d+\/?$/.test(u.pathname))
+      return {kind:'profile',key:tab.id+'|'+u.pathname,id:tab.id};
+    const m=u.pathname.match(/^\/en\/(rep\/)?applications?\/case\/(\d+)(?:\/(imm(?:0008|5406|5669|5562))(?:\/[a-z0-9_-]+)*)?\/?$/i);
+    if(m)return {kind:'existing',key:tab.id+'|'+(m[1]||'')+m[2],id:tab.id};
+  }catch{}
+  return unsupported;
+}
 function setupJourney({source,reset,esc,dl}) {
   const root=document.querySelector('#journey'),start=document.querySelector('#runLauncher');
   const app=document.querySelector('#app'),launch=document.querySelector('#launch');
@@ -13,17 +29,26 @@ function setupJourney({source,reset,esc,dl}) {
   const password=(id,title)=>'<label>'+title+'<input type="password" id="'+id+'" maxlength="256" autocomplete="off"></label>';
   const list=a=>'<ul>'+a.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>';
   const err=s=>{throw new Error(s);};
-  let record,edits=[],pin,setup,epoch=0,running=false,busy=false,dirty=false,authorized=false,mode='',log=[],pauses=[],report=new Map(),seen=new Set(),message='';
+  let record,edits=[],pin,setup,epoch=0,running=false,busy=false,dirty=false,authorized=false,mode='',log=[],pauses=[],report=new Map(),seen=new Set(),message='',route=prPanelRoute(null),routeRead=0;
   function wipe(){
     resetPlan();
-    ++epoch;running=busy=dirty=authorized=false;record=pin=setup=null;mode=message='';log=[];pauses=[];edits=[];report.clear();seen.clear();
+    ++epoch;running=busy=dirty=authorized=false;record=pin=setup=null;mode=message='';route=prPanelRoute(null);++routeRead;log=[];pauses=[];edits=[];report.clear();seen.clear();
     root.replaceChildren();root.hidden=true;start.hidden=false;launch.hidden=app.hidden=false;
   }
   function people(){return [...record.adults,...record.children];}
   function enter(){
     if(source()?.program==='pnp'&&!source()?.attachments?.length)record=structuredClone(source());
     root.hidden=false;start.hidden=launch.hidden=app.hidden=true;
-    paint();window.scrollTo(0,0);
+    paint();refreshRoute();window.scrollTo(0,0);
+  }
+  async function readRoute(){
+    try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});return prPanelRoute(tab);}catch{return prPanelRoute(null);}
+  }
+  async function refreshRoute(){
+    if(!record||running||pin||setup)return;
+    const serial=++routeRead,next=await readRoute();
+    if(serial!==routeRead||!record||running||pin||setup)return;
+    if(next.key!==route.key){route=next;authorized=false;paint();}
   }
   function navigation(){
     return '<div class="row">'+button('rep','Representative portal')+button('own','Applicant portal')+'</div>';
@@ -34,21 +59,24 @@ function setupJourney({source,reset,esc,dl}) {
         button('open','Open case','primary')+'<small>Have a client return? Decrypt it in ImmiRelay.html first. For a case with attachments, export answers only.</small>')+
         '<details><summary>Need to open the PR portal?</summary><p>Sign in, then click the Copilot icon on the intended draft or dashboard. Representative entry is not live verified.</p>'+navigation()+'</details>';
   }
-  function setupReady(){
-    if(!record||record.demo||record.program!=='pnp')return false;
-    const p=record.adults[0]?.data||{},now=new Date().toISOString().slice(0,10);
+  function setupNeeds(){
+    if(!record||record.demo||record.program!=='pnp')return ['Open a reviewed PNP case.'];
+    const missing=[],p=record.adults[0]?.data||{},now=new Date().toISOString().slice(0,10);
     const ids=new Set();
     for(const member of people()){
       const d=member.data||{};
       if(!d.surname?.trim()||!d.given?.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(d.dob||'')||
-        !Number.isFinite(Date.parse(d.dob))||new Date(d.dob).toISOString().slice(0,10)!==d.dob||d.dob>now||ids.has(member.role))return false;
+        !Number.isFinite(Date.parse(d.dob))||new Date(d.dob).toISOString().slice(0,10)!==d.dob||d.dob>now||ids.has(member.role))missing.push(member.role+' · Verify identity and birth date.');
       ids.add(member.role);
-      if(member.role.startsWith('Dependent')&&(!d.relationship||!['Yes','No'].includes(d.accompanying)))return false;
+      if(member.role!=='Principal applicant'&&!['Yes','No'].includes(d.accompanying))missing.push(member.role+' · Confirm accompanying status in the intake.');
+      if(member.role.startsWith('Dependent')&&!d.relationship)missing.push(member.role+' · Confirm the relationship.');
     }
-    if(record.partner&&!['Married','Common-law'].includes(record.marital))return false;
-    return ['English','French'].includes(p.correspondence_lang)&&p.res_same==='Yes'&&
-      ['mail_no','mail_street','mail_city','mail_country','mail_region','mail_postal'].every(k=>p[k]?.trim());
+    if(record.partner!==['Married','Common-law'].includes(record.marital))missing.push('Verify the marital status and spouse profile.');
+    if(!['English','French'].includes(p.correspondence_lang))missing.push('Confirm correspondence language.');
+    if(p.res_same!=='Yes'||!['mail_no','mail_street','mail_city','mail_country','mail_region','mail_postal'].every(k=>p[k]?.trim()))missing.push('Verify the complete mailing address and residential address setting.');
+    return missing;
   }
+  const setupReady=()=>setupNeeds().length===0;
   const findingText=q=>q.person+' · '+q.section+' · '+q.message;
   const laterFindings=()=>IR.issues(record).items.filter(q=>forms.slice(1).includes(q.form));
   function findings(){
@@ -147,11 +175,11 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.13')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>Non-Express Entry PNP · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.13.14')+' dev</small></div>';
     if(!record)body=home();
     else{
       const issues=findings(),later=laterFindings(),questions=reviewQuestions();
-      const blocked=!!(issues.length||record.demo),canSetup=setupReady();
+      const blocked=!!(issues.length||record.demo),needs=setupNeeds(),canSetup=!needs.length;
       const summary=card('<h3>'+esc(IR.personName(record.adults[0]))+'</h3><p>'+people().length+' in this case · '+(issues.length+later.length)+' intake checks outstanding</p>'+
         (issues.length?'<details open><summary>Resolve before IMM 0008</summary>'+list(issues)+'</details>':'')+
         (later.length?'<details open><summary>Resolve before later forms</summary><p>These findings do not prevent earlier sections from running. Copilot pauses only at the affected section or before form completion.</p>'+list(later.map(q=>q.form+' · '+findingText(q)))+'</details>':'')+
@@ -160,19 +188,19 @@ function setupJourney({source,reset,esc,dl}) {
         (questions.length?'<details open><summary>'+questions.length+' cross-checks for the reviewer</summary>'+list(questions)+'<small>Confirm possible discrepancies against the records. Correct the source and reopen if needed.</small></details>':'')+
         (dirty?'<details open><summary>Save edits before closing</summary>'+password('prnew','New passphrase · 12 or more characters')+password('prrepeat','Repeat passphrase')+button('export','Save encrypted copy')+'</details>':''));
       const setupPending=!!(setup&&!setup.finished);
-      const statusTitle=running?'Running PR agent':plan.completed?'Draft completed':setupPending?'Application setup paused':pin?'PR agent paused':'Connect to PR Portal';
+      const statusTitle=running?'Running PR agent':plan.completed?'Draft completed':setupPending?'Application setup paused':pin?'PR agent paused':route.kind==='new'?'New PR application':route.kind==='existing'?'Existing PR draft':'Connect to PR Portal';
+      const canStart=setupPending||(!pin&&route.kind==='new');
+      const canFill=!setupPending&&(!!pin||route.kind==='existing');
+      const instruction=canStart?'Copilot creates one unsubmitted draft, then fills and saves the digital forms.':canFill?'Copilot fills and saves the digital forms in this draft.':route.kind==='profile'?'This is an unfinished profile. Finish it or return to the dashboard to deliberately create a new application.':'Open the English applicant dashboard or an existing PR draft, then click the Copilot toolbar icon.';
       const controls=running?button('pause','Pause run','primary'):record.demo?'<p>Demonstration files stay offline.</p>':
         plan.completed?'<p>All recognized digital forms are complete. Review the draft and supporting documents in IRCC. Nothing was submitted.</p>'+button('detach','Disconnect draft'):
-        '<p>Copilot fills, saves and verifies the four digital forms in the selected draft. Keep that draft active.</p>'+
-        check('confirmCase','I have checked this applicant, program, draft and intake. I authorize entry, adding required rows and using Save and continue. No final submission.',authorized)+
-        (!pin&&canSetup&&!setup?'<details><summary>Start a new applicant PNP draft</summary><p>Create one real, unsubmitted PNP application using the reviewed case.</p><label>Application title<input id="setupTitle" type="text" maxlength="73" autocomplete="off" placeholder="PR-Case-001"></label>'+
-          (people().some(p=>p.role==='Spouse / partner')?'<label>Is the spouse accompanying?<select id="setupSpouse"><option value="">Confirm from intake</option><option>Yes</option><option>No</option></select></label>':'')+
-          check('confirmCreate','Create one unsubmitted Applicant Portal PNP draft for this reviewed case.')+
-          button('newPR',blocked?'Start profile setup only':'Start PR application','primary',true)+'</details>':'')+
-        (setupPending&&canSetup?button('newPR','Resume application setup','primary',!authorized):'')+
-        (!setupPending?button('fill',pin?'Resume PR agent':'Run PR agent','primary',!authorized||blocked):'')+
-        (blocked?'<small>Resolve the IMM 0008 intake findings before entering forms. Later-form findings stop only at the affected section.</small>':'')+
-        (pin?button('detach','Disconnect draft'):'')+
+        '<p>'+instruction+'</p>'+
+        (canStart||canFill?check('confirmCase','I have checked the case and active portal. I authorize this action, required rows and draft saves. No final submission.',authorized):'')+
+        (canStart?button('newPR',setupPending?'Resume application setup':'Start PR application','primary',!authorized||!canSetup):'')+
+        (canFill?button('fill',pin?'Resume PR agent':'Run PR agent','primary',!authorized||blocked):'')+
+        (canStart&&needs.length?'<details open><summary>Required before starting</summary>'+list(needs)+'</details>':'')+
+        (blocked&&canFill?'<small>Resolve the IMM 0008 findings before running the forms.</small>':'')+
+        (pin||setupPending?button('detach','Disconnect draft'):'')+
         '<small>No automatic declarations, signatures, payments or final submission.</small>';
       const runInfo=card('<h3>'+statusTitle+'</h3>'+
         '<div role="status" aria-live="polite" id="prstatus">'+esc(message||'Open the intended IRCC draft or dashboard.')+'</div>'+
@@ -189,20 +217,12 @@ function setupJourney({source,reset,esc,dl}) {
       const item=plan.question.choices.find(x=>x.k===by('proposal').value);
       by('candidate').textContent=item?.a.value||'';
     };
-    function updateStart(){
-      const next=root.querySelector('[data-run=newPR]');
-      if(!next)return;
-      next.disabled=!by('confirmCase')?.checked||!setupReady()||
-        (!setup&&(!by('confirmCreate')?.checked||!/^PR-[A-Za-z0-9 -]{3,70}$/.test(by('setupTitle')?.value.trim()||'')||
-          (by('setupSpouse')&&!['Yes','No'].includes(by('setupSpouse').value))));
-    }
     if(by('confirmCase'))by('confirmCase').onchange=e=>{
       authorized=e.target.checked;
-      const fill=root.querySelector('[data-run=fill]');
+      const fill=root.querySelector('[data-run=fill]'),next=root.querySelector('[data-run=newPR]');
       if(fill)fill.disabled=!authorized||!!findings().length;
-      updateStart();
+      if(next)next.disabled=!authorized||!setupReady();
     };
-    for(const id of ['confirmCreate','setupTitle','setupSpouse'])if(by(id)){by(id).oninput=updateStart;by(id).onchange=updateStart;}
   }
   function note(s){
     message=s;log.push(s);
@@ -242,11 +262,18 @@ function setupJourney({source,reset,esc,dl}) {
   }
   async function run(starting=false){
     if(!record||record.demo||plan.completed||!by('confirmCase')?.checked||(!starting&&findings().length)||(starting&&!setupReady()))return;
-    if(starting&&!setup){
-      const title=by('setupTitle')?.value.trim(),spouseAccompanying=by('setupSpouse')?.value||'';
-      if(!by('confirmCreate')?.checked||!/^PR-[A-Za-z0-9 -]{3,70}$/.test(title||'')||
-         (by('setupSpouse')&&!['Yes','No'].includes(spouseAccompanying)))return;
-      setup={title,spouseAccompanying,tab:null,draft:'',createClicked:false,finished:false};
+    if(!pin&&!setup){
+      busy=true;const active=await readRoute();busy=false;
+      if(!record||!authorized)return;
+      if(active.key!==route.key||active.kind!==(starting?'new':'existing')){
+        route=active;authorized=false;message='The active portal screen changed. Check the case and choose the displayed action.';paint();return;
+      }
+      if(starting){
+        // A random, non-personal title is created once per explicitly
+        // authorized run and retained across technical pauses.
+        const title='PR-'+crypto.randomUUID().replace(/-/g,'').slice(0,20).toUpperCase();
+        setup={title,tab:active.id,draft:'',createClicked:false,finished:false};
+      }
     }
     if(!starting&&setup&&!setup.finished){message='Resume the application setup first, or disconnect after checking the existing draft.';paint();return;}
     const serial=++epoch,deadline=Date.now()+30*60*1000;
@@ -260,7 +287,7 @@ function setupJourney({source,reset,esc,dl}) {
     }
     try{
       if(starting&&!setup.finished){
-        pin=await drivePRSetup({record,title:setup.title,spouseAccompanying:setup.spouseAccompanying,pin,bind:v=>{pin=v;},live,note,save:true,setup,heal:k=>plan.healed.add(k)});
+        pin=await drivePRSetup({record,title:setup.title,pin,bind:v=>{pin=v;},live,note,save:true,setup,heal:k=>plan.healed.add(k)});
         setup.finished=true;note('Applicant profile verified; four-form hub reached.');
       }
       if(findings().length){
@@ -300,7 +327,7 @@ function setupJourney({source,reset,esc,dl}) {
         const c=await IR.unseal(await file.text(),pass,true);
         if(current!==epoch)return;
         if(c.program!=='pnp')err('This workflow covers Non-Express Entry PNP only.');
-        record=c;authorized=false;paint();
+        record=c;authorized=false;paint();await refreshRoute();
       }else if(action==='showCorrections'){
         const panel=by('caseCorrections');if(panel){panel.open=true;panel.scrollIntoView({block:'start'});}else err('Review the outstanding findings in the case review.');
       }else if(action==='revise'){
@@ -319,7 +346,7 @@ function setupJourney({source,reset,esc,dl}) {
         dl(new Blob([data],{type:'application/octet-stream'}),'Reviewed-'+crypto.randomUUID().slice(0,8)+'.immirelay');
         dirty=false;paint();
       }else if(action==='detach'){
-        resetPlan();pin=setup=null;mode='';report.clear();seen.clear();log=[];pauses=[];message='';paint();
+        resetPlan();pin=setup=null;mode='';report.clear();seen.clear();log=[];pauses=[];message='';route=prPanelRoute(null);paint();await refreshRoute();
       }else if(action==='map'){
         const q=plan.question,k=by('proposal').value;
         if(!q.choices.some(item=>item.k===k))err('Select the matching intake field first.');
@@ -347,7 +374,11 @@ function setupJourney({source,reset,esc,dl}) {
     }catch(e){if(epoch===current&&by('prerror'))by('prerror').textContent=e.message;}
     finally{if(epoch===current)busy=false;}
   });
-  chrome.tabs?.onActivated?.addListener(()=>{if(running)pause('Active tab changed. Run paused.');});
+  chrome.tabs?.onActivated?.addListener(()=>{if(running)pause('Active tab changed. Run paused.');else refreshRoute();});
+  chrome.tabs?.onUpdated?.addListener((_id,change,tab)=>{if(tab.active&&(change.url||change.status==='complete'))refreshRoute();});
+  // The toolbar grant can become available without a URL-change event. Query
+  // only tab metadata while a loaded case is waiting for a portal action.
+  if(document.body.dataset.prOnly==='true')setInterval(refreshRoute,2000);
   if(document.body.dataset.prOnly==='true'){
     let lastInteraction=Date.now();
     for(const event of ['pointerdown','keydown','input'])document.addEventListener(event,()=>{lastInteraction=Date.now();},{passive:true});

@@ -80,9 +80,10 @@
     return missing;
   }
   function applicableAdult(p, c) {
-    return c.program === 'prcard'
-      ? S.adult.filter((x) => ['identity', 'contact', 'travel'].includes(x.id))
-      : S.adult.filter((s) => s.id !== 'profile' || (p === c.adults[0] && c.program === 'pnp'));
+    const sections=c.program==='prcard'
+      ? S.adult.filter(x=>['identity','contact','travel'].includes(x.id))
+      : S.adult.filter(s=>s.id!=='profile'||(p===c.adults[0]&&c.program==='pnp'));
+    return sections.map(s=>s.id==='identity'?{...s,fields:s.fields.filter(f=>f.scope!=='pnp-spouse'||(c.program==='pnp'&&p.role==='Spouse / partner'))}:s);
   }
   function adultChild(p) {
     if (!p.data.dob) return false;

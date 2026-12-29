@@ -167,6 +167,15 @@ for(const path of ['extension/schema.js','extension/core.js','extension/portal-s
    const invitation=await Relay.readInvitation(token,dest);
    const c=IR.empty();IR.configure(c,{program:'pnp',marital:partner?'Married':'Single',partner,count,label:'Client intake'});
    c.collection={conditions:{},requests:[],status:{}};c.adults[0].data.given='Synthetic';c.adults[0].data.surname='Client';
+   assert(!IR.applicableAdult(c.adults[0],c)[0].fields.some(f=>f.k==='accompanying'));
+   if(partner){
+     const spouse=c.adults[1];assert(IR.applicableAdult(spouse,c)[0].fields.some(f=>f.k==='accompanying'&&f.r));
+     assert(IR.issues(c).items.some(q=>q.personId===spouse.id&&q.message.includes('accompany')));
+     spouse.data.accompanying=count?'No':'Yes';
+     assert(!IR.issues(c).items.some(q=>q.personId===spouse.id&&q.message.includes('accompany')));
+     IR.validateCase(c);
+   }
+
    const returnFile=await Relay.sealReturn(invitation,c);assert(!returnFile.includes('Synthetic'));
    const restored=await FirmKeys.readReturn(firm,returnFile);assert.deepEqual(restored,c);
    const copy=IR.handoff(restored);assert.equal(copy.collection,undefined);assert.equal(copy.attachments.length,0);

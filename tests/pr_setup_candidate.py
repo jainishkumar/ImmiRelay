@@ -171,28 +171,60 @@ def run():
     const record=IR.empty();
     IR.configure(record,{program:'pnp',marital:'Married',partner:true,count:0,label:'Synthetic setup'});
     Object.assign(record.adults[0].data,{given:'Jordan',surname:'Example',dob:'1990-01-02',marital:'Married',correspondence_lang:'English',mail_no:'123',mail_street:'Example Road',mail_city:'Ottawa',mail_country:'Canada',mail_region:'Ontario',mail_postal:'A1A 1A1',res_same:'Yes'});
-    Object.assign(record.adults[1].data,{given:'Taylor',surname:'Sample',dob:'1991-03-04',marital:'Married'});
+    Object.assign(record.adults[1].data,{given:'Taylor',surname:'Sample',dob:'1991-03-04',marital:'Married',accompanying:'Yes'});
+    globalThis.chrome={tabs:{query:async()=>[{id:123,url:location.origin+'/en/application/dashboard'}],onActivated:{addListener(){}}}};
     window.setupCalls=0;window.formCalls=0;
-    window.drivePRSetup=async ({bind})=>{window.setupCalls++;const pin={id:123,draft:'424242',role:'applicant'};bind(pin);return pin};
+    window.drivePRSetup=async ({bind,title,record})=>{window.setupCalls++;window.setupInput=[title,record.adults[1].data.accompanying];const pin={id:123,draft:'424242',role:'applicant'};bind(pin);return pin};
     window.drivePR=async()=>{window.formCalls++;throw Error('Forms must stay blocked')};
     setupJourney({source:()=>record,reset:()=>{},esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),dl:()=>{}});
   }''')
   page.locator('#runLauncher button').click()
-  page.get_by_text('Start a new applicant PNP draft',exact=True).click()
+  page.locator('[data-run=newPR]').wait_for()
   assert page.locator('[data-run=newPR]').is_disabled()
+  assert page.locator('[data-run=fill],[data-run=compare],#setupTitle,#setupSpouse,#confirmCreate').count()==0
   page.locator('#confirmCase').check()
-  page.locator('#setupTitle').fill('PR-Profile-Test')
-  page.locator('#setupSpouse').select_option('Yes')
-  page.locator('#confirmCreate').check()
   assert page.locator('[data-run=newPR]').is_enabled()
-  assert page.get_by_role('button',name='Start profile setup only').count()==1
-  assert page.locator('[data-run=fill]').is_disabled()
+  assert page.get_by_role('button',name='Start PR application',exact=True).count()==1
   page.locator('[data-run=newPR]').click()
   page.wait_for_function("document.querySelector('#prstatus')?.textContent.includes('Profile setup is complete')")
   assert page.evaluate('()=>[window.setupCalls,window.formCalls]')==[1,0]
+  title,answer=page.evaluate('()=>window.setupInput')
+  assert title.startswith('PR-') and len(title)==23 and answer=='Yes'
   assert page.locator('[data-run=fill]').is_disabled()
   assert not requests,requests
   print('PASS side-panel setup-only path requires approval and does not enter forms with missing answers (mock controller)')
+  # Older reviewed data with a missing spouse answer cannot invent Yes.
+  # The one missing fact is then collected through case review, not setup.
+  page.close();page=ctx.new_page()
+  page.goto(HOST+'/en/application/dashboard')
+  page.route(HOST+'/en/application/copilot-48.png',lambda route:route.fulfill(path=str(ROOT/'extension/copilot-48.png'),content_type='image/png'))
+  page.set_content('<div id="journey" hidden></div><div id="runLauncher"><button>Local PR agent</button></div><div id="app"></div><div id="launch"></div>')
+  for filename in ['schema.js','core.js','agent.js','agent-run.js','journey.js']:
+   page.add_script_tag(content=(ROOT/'extension'/filename).read_text())
+  page.evaluate('''() => {
+    const record=IR.empty();
+    IR.configure(record,{program:'pnp',marital:'Married',partner:true,count:0,label:'Synthetic older intake'});
+    Object.assign(record.adults[0].data,{given:'Jordan',surname:'Example',dob:'1990-01-02',marital:'Married',correspondence_lang:'English',mail_no:'123',mail_street:'Example Road',mail_city:'Ottawa',mail_country:'Canada',mail_region:'Ontario',mail_postal:'A1A 1A1',res_same:'Yes'});
+    Object.assign(record.adults[1].data,{given:'Taylor',surname:'Sample',dob:'1991-03-04',marital:'Married'});
+    globalThis.chrome={tabs:{query:async()=>[{id:123,url:location.origin+'/en/application/dashboard'}],onActivated:{addListener(){}}}};
+    window.setupCalls=[];
+    window.drivePRSetup=async ({bind,title,record})=>{window.setupCalls.push([title,record.adults[1].data.accompanying]);const pin={id:123,draft:'424242',role:'applicant'};bind(pin);return pin};
+    setupJourney({source:()=>record,reset:()=>{},esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),dl:()=>{}});
+  }''')
+  page.locator('#runLauncher button').click()
+  page.locator('[data-run=newPR]').wait_for()
+  page.locator('#confirmCase').check()
+  assert page.locator('[data-run=newPR]').is_disabled()
+  assert page.evaluate('()=>window.setupCalls')==[]
+  page.locator('#caseCorrections summary').click()
+  page.get_by_label('Spouse / partner · Will this spouse or partner accompany the principal applicant to Canada?',exact=True).select_option('No')
+  page.get_by_role('button',name='Recheck answers',exact=True).click()
+  page.locator('#confirmCase').check()
+  assert page.locator('[data-run=newPR]').is_enabled()
+  page.get_by_role('button',name='Start PR application',exact=True).click()
+  page.wait_for_function("document.querySelector('#prstatus')?.textContent.includes('Profile setup is complete')")
+  assert page.evaluate('()=>window.setupCalls.length===1 && window.setupCalls[0][1]==="No"')
+  print('PASS older intake without accompaniment blocks creation; case correction accepts explicit No and starts without setup dropdown')
   # Streamlined workflow: no separate review action or optional navigation
   # toggles. The actual driver is covered by navigation_candidate.js;
   # these assertions check what the side panel sends and renders.
@@ -209,6 +241,8 @@ def run():
     // Isolate UI behavior from the separately tested intake validator.
     IR.issues=()=>({items:[]});
     window.runCalls=[];
+    window.activeRoute='/en/application/case/424242';
+    globalThis.chrome={tabs:{query:async()=>[{id:123,url:location.origin+window.activeRoute}],onActivated:{addListener(fn){window.routeChanged=fn;}}}};
     window.drivePR=async ({bind,plan,review,save,addRows,revisit})=>{
       window.runCalls.push([review,save,addRows,revisit]);
       bind({id:123,draft:'424242',role:'applicant'});
@@ -220,7 +254,8 @@ def run():
     setupJourney({source:()=>record,reset:()=>{},esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),dl:()=>{}});
   }''')
   page.locator('#runLauncher button').click()
-  assert page.locator('[data-run=compare],#verifyPages,#allowRows,#allowSave,#prAsk').count()==0
+  page.locator('[data-run=fill]').wait_for()
+  assert page.locator('[data-run=compare],[data-run=newPR],#verifyPages,#allowRows,#allowSave,#prAsk').count()==0
   assert page.locator('[data-run=fill]').count()==1
   assert page.locator('[data-run=fill]').is_disabled()
   assert page.evaluate('()=>window.runCalls.length')==0
@@ -238,8 +273,19 @@ def run():
   assert page.locator('.measure > div:nth-child(2) b').text_content()=='4'
   assert page.evaluate('()=>window.runCalls')==[[False,True,True,False],[False,True,True,False]]
   page.get_by_role('button',name='Disconnect draft',exact=True).click()
+  page.locator('[data-run=fill]').wait_for()
   assert not page.locator('#confirmCase').is_checked()
   assert page.locator('[data-run=fill]').is_disabled()
+  page.evaluate("()=>{activeRoute='/en/application/dashboard';routeChanged();}")
+  page.locator('[data-run=newPR]').wait_for()
+  assert page.locator('[data-run=fill]').count()==0
+  assert not page.locator('#confirmCase').is_checked()
+  page.evaluate("()=>{activeRoute='/en/application/case/424242/imm0008/page3';routeChanged();}")
+  page.locator('[data-run=fill]').wait_for()
+  assert page.locator('[data-run=newPR]').count()==0
+  page.evaluate("()=>{activeRoute='/en/application/case/424242/signature';routeChanged();}")
+  page.get_by_text('Connect to PR Portal',exact=True).wait_for()
+  assert page.locator('[data-run=newPR],[data-run=fill]').count()==0
   assert not requests,requests
   print('PASS one run action; approval required, preserved on technical pause, automatic save/rows/readback path, completed state, and disconnect resets approval')
   ctx.close();browser.close()

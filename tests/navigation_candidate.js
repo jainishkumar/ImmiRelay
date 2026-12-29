@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..','extension'),host='https://prson-srpel.ap
 const c=vm.createContext({console,URL,setTimeout:(fn)=>queueMicrotask(fn),clearTimeout:()=>{},IR:{guide:()=>[]},PR_SCHEMA:{adult:[],child:[]},PR_ROW_RULES:{},prStep:()=>{},prSetupStep:()=>{}});
 for(const f of ['portal-step.js','agent.js','agent-run.js','pr-setup.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c,{filename:f});
 const run=(code)=>vm.runInContext(code,c);
-const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04'},rows:{}}],children:[]};
+const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04',accompanying:'Yes'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});
 function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm='',successToasts=false,initialReady=[],missingLinks=0,alwaysMissingLink=false,partialHubReads=0,emptyHistory=false}={}){
  let state='hub',form='',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0,toast=false,linksWait=0,tableWait=0,historyFilled=false;
@@ -145,7 +145,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  c.record=record;
  let setupState='dashboard',creates=0,profileObservations=0,staleProfile=0,hubObservations=0;const setupHeals=[];
  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+({dashboard:'/en/application/dashboard',start:'/en/application/start',profile:'/en/application/profile/123456',hub:base}[setupState])}]},scripting:{executeScript:async({args})=>{
-  const req=args[0],actions={dashboard:'open creation',start:'create PNP draft',profile:'save profile'};
+  const req=args[0];assert.equal(req.roster[1].accompanying,'Yes');const actions={dashboard:'open creation',start:'create PNP draft',profile:'save profile'};
   if(setupState==='hub'){assert(!req.token,'Never repeat the profile save or creation');assert.equal(req.draft,'123456');hubObservations++;return [{documentId:'hub',result:hubObservations<3?{error:'The same application overview is still loading its title or status.',retryable:true}:hubObservations<5?{error:'The resulting case title differs from the authorized title. No form entry.',metadataMismatch:true}:{done:true}}];}
   const what=actions[setupState];
   if(!req.token){
@@ -159,7 +159,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  }}};
  c.setup={title:'PR-Synthetic-001',tab:null,draft:'',createClicked:false,finished:false};
  c.bound=null;c.setupHeals=setupHeals;
- const pin=await run("drivePRSetup({record,title:setup.title,spouseAccompanying:'Yes',pin:null,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup,heal:k=>setupHeals.push(k)})");
+ const pin=await run("drivePRSetup({record,title:setup.title,pin:null,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup,heal:k=>setupHeals.push(k)})");
  assert.equal(creates,1);assert.equal(pin.draft,'123456');assert.equal(c.setup.draft,'123456');assert.equal(profileObservations,5);assert.equal(staleProfile,2);assert.equal(hubObservations,5);assert.equal(setupHeals.length,1);assert.match(setupHeals[0],/^setup-hub/);
  console.log('PASS creation response lost, delayed language caption, transient title mismatch and partially loaded hub: one creation, one verified self-healing recovery');
  let mismatchReads=0;const mismatchHeals=[];
@@ -167,7 +167,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  c.chrome={tabs:{query:async()=>[{id:1,status:'complete',url:host+base}]},scripting:{executeScript:async({args})=>{
   assert(!args[0].token);mismatchReads++;return [{documentId:'hub',result:{error:'The resulting case title differs from the authorized title. No form entry.',metadataMismatch:true}}];
  }}};
- await assert.rejects(run("drivePRSetup({record,title:setup.title,spouseAccompanying:'Yes',pin:bound,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup,heal:k=>setupHeals.push(k)})"),/case title still differs after rechecking/);
+ await assert.rejects(run("drivePRSetup({record,title:setup.title,pin:bound,bind:p=>bound=p,live:()=>{},note:()=>{},save:true,setup,heal:k=>setupHeals.push(k)})"),/case title still differs after rechecking/);
  assert.equal(mismatchReads,81);assert.equal(mismatchHeals.length,0);console.log('PASS persistent genuine title mismatch yields no writes and no verified healing');
  // Controller test: unknown DOM-only maximum appears after first field
  // write. The core controller learns it, observes, compares, re-enters

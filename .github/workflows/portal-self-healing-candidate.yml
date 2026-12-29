@@ -25,6 +25,7 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install chromium --no-shell
           for f in extension/{portal-step,pr-setup,journey,agent-run,schema}.js web/{app,schema,workspace,client}.js; do node --check "$f"; done
+          node tests/length_recovery.js
           node tests/pr_variations.js
           node tests/navigation_candidate.js
           python tests/portal_self_healing.py
@@ -34,7 +35,7 @@ jobs:
           python tests/intake_candidate.py candidate-output --hosted
       - uses: actions/upload-artifact@v4
         with:
-          name: ImmiRelay-v0.13.5-dev
+          name: ImmiRelay-v0.13.6-dev
           path: candidate-output/*
           retention-days: 7
           if-no-files-found: error

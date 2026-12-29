@@ -1,0 +1,49 @@
+// Pure synthetic regression for the exact engine injected in the portal.
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync('extension/portal-step.js','utf8'),start=s.indexOf('  function descriptiveVariants(');
+const end=s.indexOf('  for(const [i,f] of fields.entries()){',start);
+assert(start>=0&&end>start);
+const fn=vm.runInNewContext(s.slice(start,end)+'\ndescriptiveVariants');
+const activity='personal.0.activity',org='personal.0.organization',status='personal.0.status';
+const cases=[
+ [activity,'Physiotherapy Assistant, full-time',21,'Physio Assistant, FT'],
+ [activity,'Manager, full-time (40 hrs/week)',21],
+ [activity,'PSW/caregiver, part-time (20–25 hrs/week)',21],
+ [activity,'Personal Support Worker program',21],
+ [activity,'Human Factors and Ergonomics program',21],
+ [activity,'Self-employed physiotherapist, home visits.',21],
+ [activity,'Physiotherapy training',21],
+ [activity,'Bachelor of Physiotherapy studies',21],
+ [activity,'Settling in Canada, searching for work, preparing for driving test and initial settlement activities.',21],
+ [activity,'Part-time home-based physiotherapy services and actively seeking employment.',21],
+ [activity,'Physiotherapy Assistant, full-time, Example Clinic',21],
+ [activity,'Assistant Cook, full-time',21],
+ [activity,'Employed as PT, full time',21],
+ [activity,'Newly arrived in Canada',21],
+ ['occupation','Senior Administrative Assistant',21],
+ ['intended_occupation','Electrical Engineering Technician',24],
+ [org,'Example International University',24],
+ [org,'Example Restaurant, Jordan Example',21,'Example Restaurant'],
+ [org,'1234567 Ontario Inc. (Example Clinic)',21,'1234567 Ontario Inc.'],
+ [org,'Jordan Example and Taylor Sample',21,'Example Clinic',{activity:'Caregiver, full-time, Example Clinic'}],
+ ['education.0.institution','Example College, Hamilton, ON, Canada',24,'Example College',{cityCountry:'Hamilton, Canada'}],
+ ['education.0.credential_type','Ontario College Certificate',17,'Ontario Coll Cert'],
+ ['education.0.field_of_study','Human Factors and Ergonomics',17,'Hum Factors&Ergo'],
+ ['personal.1.city_country','New York, United States of America',21],
+ [status,'PGWP application/maintained status.',14],
+ [status,'PGWP application/maintained status to 2020-01-27; PGWP from 2020-01-28.',14],
+ [status,'client-reported maintained status until 2020-03-03; SOWP from 2020-03-04.',14],
+ [status,'SOWP then client-reported maintained status.',14],
+ ['travel.0.duration','approximately 12 hours',16],
+ ['last_entry_place','Toronto Pearson International Airport',30,'Toronto Pearson Airport']
+];
+for(const [key,raw,max,want,ctx] of cases){const a=fn(key,raw,ctx||{}),v=a.find(x=>x.length<=max);assert(v,JSON.stringify([key,raw,max,a]));if(want)assert.equal(v,want);assert.equal(a[0],raw);assert(a.every(x=>typeof x==='string'&&x));}
+for(const key of ['surname','given','national_id','passport','uci','addresses.0.street','org.0.name','gov.0.department_name','mil.0.branch','personal.0.from_month','questionnaire_details','family_self_address']){
+ const raw='Example International Long Reference';assert.deepEqual([...fn(key,raw)], [raw],key);
+}
+assert(!fn(status,'Unverified or possibly denied permit application').includes('Worker'));
+assert(!fn(status,'PGWP application/maintained status to 2020-01-27; PGWP from 2020-03-01.').some(v=>v.length<=21));
+assert(!fn(org,'Example Hospital / Different University').includes('Example Hospital'));
+assert(!fn(activity,'Unknown invented very long unusual job title with no meaning').some(v=>v.length<=21));
+console.log('PASS '+cases.length+' length scenarios across activity, occupation, status, employer, institution, education, location and travel; protected factual fields remain untouched');

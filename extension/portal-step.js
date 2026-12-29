@@ -647,6 +647,7 @@ function prStep(req) {
     const learned=req.lengthRules?.[limitKey];
     const observedLimit=scheduleC&&/^education\.\d+\.institution$/.test(key)?24:
       scheduleC&&/^education\.\d+\.credential_type$/.test(key)?17:
+      scheduleD&&/^personal\.\d+\.activity$/.test(key)?21:
       key==='last_entry_place'?30:travelOwner&&/\.duration$/.test(key)?16:travelOwner&&/\.purpose$/.test(key)?31:0;
     const explicit=[el.maxLength>=0?el.maxLength:null,declaredLimit?Number(declaredLimit[1]):null,lengthLimit(el)||null,Number.isInteger(learned)&&learned>0&&learned<=5000?learned:null].filter(x=>x!==null);
     const limit=explicit.length?Math.min(...explicit,observedLimit||Infinity):observedLimit;
@@ -829,17 +830,53 @@ function prStep(req) {
   const invalidField=e=>!e.validity.valid||e.getAttribute('aria-invalid')==='true'||e.classList.contains('ng-invalid');
   const blankOf=(e,f)=>!getValue(e)||f.slash&&/^[_/\s-]+$/.test(e.value)||
     e.type==='select-one'&&e.selectedIndex===0&&/^select(?: an option)?$/i.test(e.options[0]?.text.trim());
-  function descriptiveVariants(key,value){
+  // Field-aware representation engine. This function is intentionally pure:
+  // candidate values come only from the reviewed source and verified
+  // companion fields. No external model, arbitrary slicing or guessed data.
+  function descriptiveVariants(key,value,context={}){
     const variants=[value];
     const add=v=>{if(v&&v!==value&&!variants.includes(v))variants.push(v);};
     const educationType=/^education\.\d+\.credential_type$/.test(key);
     const educationStudy=/^education\.\d+\.field_of_study$/.test(key);
-    // The aliases are reversible, conventional abbreviations of the exact
-    // reviewed credential, never a substitution of degree/award type.
+    const institution=/^education\.\d+\.institution$/.test(key);
+    const organization=/^personal\.\d+\.organization$/.test(key);
+    const activity=/^personal\.\d+\.activity$/.test(key);
+    const occupation=/^(?:occupation|intended_occupation)$/.test(key);
+    const status=/^personal\.\d+\.status$/.test(key);
+    const locality=/^(?:personal|education)\.\d+\.city_country$/.test(key)||/^travel\.\d+\.destination$/.test(key);
+    const duration=/^travel\.\d+\.duration$/.test(key),purpose=/^travel\.\d+\.purpose$/.test(key);
+    const entry=key==='last_entry_place';
+    if(![educationType,educationStudy,institution,organization,activity,occupation,status,locality,duration,purpose,entry].some(Boolean))return variants;
+    const cleaned=value.trim().replace(/\s+/g,' ');
+    add(cleaned);
+    const plain=cleaned.replace(/\.$/,'');add(plain);
+    // Build ordered word-level abbreviation alternatives. Words are
+    // replaced only if complete tokens match, and numbers are preserved.
+    function compact(text,words,join=false){
+      let v=text;const active=Object.entries(words);
+      for(const [pattern,replacement] of active){
+        v=v.replace(new RegExp('\\b(?:'+pattern+')\\b','gi'),replacement);
+        add(v);
+      }
+      if(join)add(v.replace(/\s*([&,/;])\s*/g,'$1'));
+      return v;
+    }
+    const terms={personal:'Pers',support:'Supp',worker:'Wkr',human:'Hum',ergonomics:'Ergo',education:'Educ',engineering:'Eng',management:'Mgmt',administration:'Admin',technology:'Tech',information:'Info',science:'Sci',studies:'Stud',international:'Intl',business:'Bus',development:'Dev',communication:'Comm',communications:'Comms'};
+    const jobWords={
+      'full[ -]?time':'FT','part[ -]?time':'PT','physiotherapy':'Physio','physiotherapist':'Physio','assistant':'Asst',
+      'supervisor':'Supv','technician':'Tech','technologist':'Technol','administrator':'Admin','administrative':'Admin',
+      'coordinator':'Coord','representative':'Rep','specialist':'Spec','consultant':'Consult','manager':'Mgr',
+      'management':'Mgmt','engineer':'Eng','engineering':'Eng','registered':'Reg','practical':'Prac','nurse practitioner':'NP',
+      'self[ -]employed':'Self-emp','employment':'empl','program':'Prog','studies':'Stud','study':'Study',
+      'training':'Train','services':'Svcs','approximately':'Approx','hours':'hrs','hour':'hr','week':'wk',
+      'human':'Hum','ergonomics':'Ergo','education':'Educ','technology':'Tech','information':'Info','international':'Intl',
+      'development':'Dev','communication':'Comm','communications':'Comms'
+    };
+    const orgWords={'incorporated':'Inc','corporation':'Corp','limited':'Ltd','company':'Co','university':'Univ','college':'Coll','institute':'Inst','institution':'Inst','international':'Intl','physiotherapy':'Physio','technology':'Tech','engineering':'Eng','management':'Mgmt','administration':'Admin','centre':'Ctr','center':'Ctr','hospital':'Hosp','association':'Assoc','services':'Svcs','and':'&'};
     if(educationType){
       const types={
         'ontario college certificate':['ON College Certificate','Ontario Coll Cert','ON College Cert.','ON Coll Cert'],
-        'ontario college graduate certificate':['ON Graduate Certificate','ON College Grad Cert','ON Coll Grad Cert'],
+        'ontario college graduate certificate':['ON College Grad Cert','ON Coll Grad Cert'],
         'college graduate certificate':['College Grad Cert','Coll Grad Cert.'],
         'college certificate':['College Cert.'],
         'secondary school certificate':['Secondary Sch Cert','Sec School Cert.'],
@@ -851,15 +888,113 @@ function prStep(req) {
         'graduate certificate':['Graduate Cert.'],
         'certificate of completion':['Completion Cert.']
       };
-      for(const short of types[value.trim().toLowerCase()]||[])add(short);
+      for(const short of types[plain.toLowerCase()]||[])add(short);
+      return variants;
     }
-    // Named study/program titles may use common word abbreviations. Preserve
-    // each concept and number, but never guess an acronym for an unknown name.
     if(educationStudy){
-      const words={personal:'Pers',support:'Supp',worker:'Wkr',human:'Hum',ergonomics:'Ergo',education:'Educ',engineering:'Eng',management:'Mgmt',administration:'Admin',technology:'Tech',information:'Info',science:'Sci',studies:'Stud',international:'Intl',business:'Bus',development:'Dev',communication:'Comm',communications:'Comms'};
-      const amp=value.replace(/\band\b/gi,'&');add(amp);
-      const short=amp.replace(/\b[A-Za-z]+\b/g,w=>words[w.toLowerCase()]||w);add(short);add(short.replace(/\s*&\s*/g,'&'));
+      const amp=plain.replace(/\band\b/gi,'&');add(amp);
+      // Keep the previous compatible representation, including its spacing,
+      // so previously verified saved values remain recognizable.
+      const short=amp.replace(/\b[A-Za-z]+\b/g,w=>terms[w.toLowerCase()]||w);add(short);add(short.replace(/\s*&\s*/g,'&'));
+      compact(amp,terms,true);return variants;
     }
+    if(activity||occupation){
+      const substitute=text=>text
+        .replace(/\bpersonal support worker\b/gi,'PSW')
+        .replace(/\bbachelor of physiotherapy\b/gi,'BPT')
+        .replace(/\bregistered nurse\b/gi,'RN')
+        .replace(/\blicensed practical nurse\b/gi,'LPN')
+        .replace(/\bfull[ -]?time\b/gi,'FT')
+        .replace(/\bpart[ -]?time\b/gi,'PT')
+        .replace(/\bphysiotherapy\b/gi,'Physio')
+        .replace(/\band\b/gi,'&');
+      const abbreviated=substitute(plain);add(abbreviated);
+      compact(abbreviated,jobWords,true);
+      if(activity){
+        // Activity is the job title/activity, not the hours or employer
+        // field. Remove only explicitly delimited workload information,
+        // or an independently known/explicitly named employer after a
+        // job-time qualifier. All source detail stays in the intake.
+        const noHours=plain.replace(/\s*\(\s*\d+(?:[–-]\d+)?\+?\s*(?:hrs?|hours)\s*\/\s*week\s*\)/gi,'');
+        const employer=noHours.match(/^(.+?),\s*((?:full|part)[ -]?time),\s*(.+)$/i);
+        const org=String(context.organization||'').trim();
+        const explicitEmployer=employer&&(/\b(?:clinic|hospital|college|university|company|inc\.?|ltd\.?|corporation|centre|center|restaurant|employer|store|shop)\b/i.test(employer[3])||employer[3].toLowerCase()===org.toLowerCase());
+        const activityOnly=explicitEmployer?employer[1]+', '+employer[2]:noHours;
+        add(activityOnly);const noHoursShort=substitute(activityOnly);add(noHoursShort);compact(noHoursShort,jobWords,true);
+        const job=activityOnly.match(/^(.+?),\s*(?:full|part)[ -]?time$/i);
+        if(job){add(job[1]);compact(substitute(job[1]),jobWords,true);}
+        // Exact activity patterns can use the occupation/study label and
+        // omit incidental work setting; don't omit another distinct activity.
+        if(/^self[ -]employed\s+physiotherapist,?\s*home visits$/i.test(plain)||/^self[ -]employed\s*\(physiotherapist\)\s*\(home visit\)$/i.test(plain))add('Self-emp Physio');
+        if(/^newly arrived in (.+)$/i.test(plain))add(plain.replace(/^newly arrived in /i,'Newly arrived '));
+        if(/^settling in (?:[^,]+),\s*(?:searching for work|seeking employment)(?:,\s*preparing for driving test and initial settlement activities)?$/i.test(plain))add('Settling/job search');
+        if(/^part[ -]time home[- ]based physiotherapy services and actively seeking employment$/i.test(plain))add('PT Physio/job search');
+        if(/^employed as (.+),\s*(full|part) time$/i.test(plain)){const m=plain.match(/^employed as (.+),\s*(full|part) time$/i);add(m[1]+', '+(m[2].toLowerCase()==='full'?'FT':'PT'));}
+      }
+      return variants;
+    }
+    if(institution||organization){
+      // Remove only a geographic suffix that is separately supplied in
+      // the exact linked city/country field, not an arbitrary name suffix.
+      const loc=String(context.cityCountry||'').split(',').map(x=>x.trim()),parts=plain.split(',').map(x=>x.trim());
+      const region=/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|Prince Edward Island|Quebec|Saskatchewan)$/i;
+      const sameText=(a,b)=>a&&b&&a.toLowerCase()===b.toLowerCase();
+      let source=plain;
+      if(loc.length===2&&parts.length>=3&&parts.length<=4&&loc.every(Boolean)&&sameText(parts[1],loc[0])&&sameText(parts.at(-1),loc[1])&&(parts.length===3||loc[1]==='Canada'&&region.test(parts[2]))&&parts[0]){
+        source=parts[0];add(source);
+      }
+      compact(source,orgWords,true);
+      // A numbered/name corporation explicitly followed by its parenthetical
+      // operating name identifies a company in its own right. Do not drop
+      // one of two slash/comma-separated institutions or a person's name.
+      if(organization){
+        const legal=source.match(/^(.+?\b(?:Inc\.?|Ltd\.?|Corp\.?|Limited|Corporation|Incorporated|LLC))\s*\(([^()]+)\)$/i);
+        if(legal&&/\b(?:clinic|hospital|centre|center|company|store|restaurant|college|university)\b/i.test(legal[2]))add(legal[1]);
+        const businessWord=/\b(?:clinic|hospital|centre|center|company|inc\.?|ltd\.?|corporation|restaurant|pizza|caf[eé]|shop|store)\b/i;
+        const companyAndName=source.match(/^(.+?),\s*(\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){1,4})$/u);
+        // The field expressly asks for the company OR employer. A stated
+        // business and additional personal name can use the exact business
+        // name; never shorten the individual's actual name.
+        if(companyAndName&&businessWord.test(companyAndName[1])&&!businessWord.test(companyAndName[2]))add(companyAndName[1]);
+        const namedEmployer=String(context.activity||'').match(/^(.+?),\s*(?:full|part)[ -]?time(?:\s*\([^)]*\))?,\s*(.+)$/i);
+        if(namedEmployer&&businessWord.test(namedEmployer[2]))add(namedEmployer[2].trim().replace(/\.$/,''));
+
+      }
+      return variants;
+    }
+    if(status){
+      // Status wording may be compacted, but dates, distinct statuses and
+      // qualifications are preserved. Never silently relabel maintained
+      // status as worker, or a pending application as an issued permit.
+      const statusWords={'post[ -]graduation work permit':'PGWP','spousal open work permit':'SOWP','open work permit':'OWP','application':'appl','maintained status':'maintained','client[- ]reported':'reported','reported':'rpt','permit':'pmt','approximately':'approx'};
+      compact(plain,statusWords,true);
+      const pending=plain.match(/^(PGWP|SOWP|OWP) application\s*\/\s*maintained status$/i);
+      if(pending){add(pending[1].toUpperCase()+' appl/maintained');add(pending[1].toUpperCase()+' appl/maint.');add(pending[1].toUpperCase()+' app/maint');}
+      // Status field asks status, not the exact day on which it changed.
+      // Where the source explicitly supplies consecutive statuses, express
+      // the exact status sequence in that field. No change to the underlying
+      // dated history, which is retained for the applicant's review.
+      const adjacent=(a,b)=>{const x=Date.parse(a),y=Date.parse(b);return Number.isFinite(x)&&Number.isFinite(y)&&new Date(x).toISOString().slice(0,10)===a&&new Date(y).toISOString().slice(0,10)===b&&y-x===86400000;};
+      const transition=plain.match(/^(PGWP|SOWP|OWP) application\s*\/\s*maintained status to (\d{4}-\d{2}-\d{2});\s*(PGWP|SOWP|OWP) from (\d{4}-\d{2}-\d{2})$/i);
+      if(transition&&transition[1].toUpperCase()===transition[3].toUpperCase()&&adjacent(transition[2],transition[4])){
+        const code=transition[1].toUpperCase();add(code+' appl/maint;'+code);add('Maintained then '+code);add('Maintained/'+code);add("Maint'd/"+code);
+      }
+      const reported=plain.match(/^client[- ]reported maintained status until (\d{4}-\d{2}-\d{2});\s*(PGWP|SOWP|OWP) from (\d{4}-\d{2}-\d{2})$/i);
+      if(reported&&adjacent(reported[1],reported[3])){const code=reported[2].toUpperCase();add('Rpt maintained/'+code);add('Rpt maint./'+code);add('Rpt maint/'+code);}
+      const reversed=plain.match(/^(PGWP|SOWP|OWP) then client[- ]reported maintained status$/i);
+      if(reversed){const code=reversed[1].toUpperCase();add(code+'/rpt maintained');add(code+'/rpt maint.');add(code+'/rpt maint');}
+      return variants;
+    }
+    if(locality){
+      add(plain.replace(/,\s+/g,','));
+      const countries={'United States of America':'USA','United States':'USA','United Kingdom':'UK','United Arab Emirates':'UAE'};
+      const m=plain.match(/^(.+),\s*([^,]+)$/);
+      if(m&&countries[m[2]]){add(m[1]+', '+countries[m[2]]);add(m[1]+','+countries[m[2]]);}
+      return variants;
+    }
+    if(duration){add(plain.replace(/^approximately\s+/i,'Approx. ').replace(/\bhours\b/gi,'hrs').replace(/\bminutes\b/gi,'mins'));return variants;}
+    if(purpose){const m=plain.match(/^Family visit\s*[-–;:]\s*((?:grandfather|grandmother|father|mother|brother|sister|aunt|uncle|cousin)[’']s\s+.+)$/i);if(m)add('Visit for '+m[1].toLowerCase().replace(/[’‘]/g,"'"));return variants;}
+    if(entry){const airports={'Toronto Pearson International Airport':'Toronto Pearson Airport','Vancouver International Airport':'Vancouver Airport','Montréal-Trudeau International Airport':'Montréal-Trudeau Airport'};add(airports[value]);}
     return variants;
   }
   for(const [i,f] of fields.entries()){
@@ -927,54 +1062,22 @@ function prStep(req) {
       }
       if(f.slash){v=v.replaceAll('-','/');adapted.push(i);}
     }else if(el.type==='month'||el.type==='date'||el.type==='number'&&!/^\d+$/.test(v)){blank.push(i);continue;}
-    // The live trip duration field has an Angular-only 16-character limit.
-    // Its source wording can be shortened only by replacing an explicit
-    // approximation marker with its common equivalent, preserving all digits
-    // and units. No generic substring truncation.
-    if(travelOwner&&/\.duration$/.test(f.key)&&f.limit&&v.length>f.limit){
-      const short=v.replace(/^approximately\s+/i,'Approx. ').replace(/\bhours\b/gi,'hrs').replace(/\bminutes\b/gi,'mins');
-      if(short.length<=f.limit&&short!==v){v=short;adapted.push(i);lengthAdapted.push(i);}
-    }
-    if(travelOwner&&/\.purpose$/.test(f.key)&&f.limit&&v.length>f.limit){
-      const m=v.match(/^Family visit\s*[-–;:]\s*((?:grandfather|grandmother|father|mother|brother|sister|aunt|uncle|cousin)[’']s\s+.+)$/i);
-      const short=m?'Visit for '+m[1].toLowerCase().replace(/[’‘]/g,"'"):'';
-      if(short&&short.length<=f.limit){v=short;adapted.push(i);lengthAdapted.push(i);}
-    }
-    // Explicit, reversible equivalents for an observed 30-character portal
-    // constraint. No freeform truncation or guessed abbreviations.
-    if(f.key==='last_entry_place'&&v.length>30){
-      const airports={'Toronto Pearson International Airport':'Toronto Pearson Airport','Vancouver International Airport':'Vancouver Airport','Montréal-Trudeau International Airport':'Montréal-Trudeau Airport'};
-      if(!airports[v]){blank.push(i);limitFailures[i]=30;continue;}v=airports[v];adapted.push(i);lengthAdapted.push(i);
-    }
-    // The school and city/country belong in separate fields. Strip only
-    // an exact, independently supplied geographic suffix; never truncate.
-    if(scheduleC&&/^education\.\d+\.institution$/.test(f.key)&&f.limit&&v.length>f.limit){
-      const j=fields.findIndex(x=>x.person===f.person&&x.key===f.key.replace(/institution$/,'city_country'));
-      const loc=String(req.answers[j]||'').split(',').map(x=>x.trim());
-      const parts=v.split(',').map(x=>x.trim());
-      const region=/^(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT|Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Ontario|Prince Edward Island|Quebec|Saskatchewan)$/i;
-      const sameText=(a,b)=>a&&b&&a.toLowerCase()===b.toLowerCase();
-      if(j>=0&&loc.length===2&&parts.length>=3&&parts.length<=4&&loc.every(Boolean)&&
-        sameText(parts[1],loc[0])&&sameText(parts.at(-1),loc[1])&&
-        (parts.length===3||loc[1]==='Canada'&&region.test(parts[2]))&&parts[0]&&parts[0].length<=f.limit){
-        v=parts[0];adapted.push(i);lengthAdapted.push(i);
-        if(!empty&&getValue(el)===raw&&raw.length>f.limit&&unlocked(el)){
-          repairs.set(i,raw);pending.push([i,v]);continue;
-        }
-      }
-    }
-    // Shorten only a descriptive value with an explicitly equivalent
-    // representation. When resuming, repair an already rejected full value
-    // (or one of the same approved equivalents) but never a different value.
-    if(scheduleC&&/^education\.\d+\.(?:credential_type|field_of_study)$/.test(f.key)&&f.limit>0){
-      const variants=descriptiveVariants(f.key,v);
-      const acceptable=variants.filter(x=>x.length<=f.limit);
-      const prior=getValue(el);
-      if(!empty&&acceptable.includes(prior)&&!invalidField(el)){v=prior;if(v!==raw){adapted.push(i);lengthAdapted.push(i);}}
-      else if(v.length>f.limit&&acceptable.length){
-        v=acceptable[0];adapted.push(i);lengthAdapted.push(i);
-        if(!empty&&variants.includes(prior)&&prior.length>f.limit&&unlocked(el)){
-          repairs.set(i,prior);pending.push([i,v]);continue;
+    // One recovery path for supported descriptive fields across all forms.
+    // Use known or live-discovered limits; on restart also recognize an
+    // already saved equivalent even when the warning is no longer visible.
+    if(el.type==='text'||el.tagName==='TEXTAREA'){
+      const sibling=col=>{const k=f.key.replace(/\.[^.]+$/,'.'+col);const j=fields.findIndex(x=>x.person===f.person&&x.key===k);return j>=0?req.answers[j]:'';};
+      const variants=descriptiveVariants(f.key,v,{cityCountry:sibling('city_country'),organization:sibling('organization'),activity:sibling('activity')});
+      if(variants.length>1){
+        const acceptable=variants.filter(x=>!f.limit||x.length<=f.limit);
+        const prior=getValue(el);
+        if(!empty&&acceptable.includes(prior)&&!invalidField(el)){
+          v=prior;if(v!==raw){adapted.push(i);lengthAdapted.push(i);}
+        }else if(f.limit&&v.length>f.limit&&acceptable.length){
+          v=acceptable[0];adapted.push(i);lengthAdapted.push(i);
+          if(!empty&&variants.includes(prior)&&prior.length>f.limit&&unlocked(el)){
+            repairs.set(i,prior);pending.push([i,v]);continue;
+          }
         }
       }
     }

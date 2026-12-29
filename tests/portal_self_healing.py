@@ -518,6 +518,40 @@ def run():
         res=step({**fam_scope,**packet(sc,hist)});assert res['changed']==6,res
         assert step({**fam_scope,**packet(step(fam_scope),hist,'compare')})['matched']==6
         print('PASS Schedule A personal history, exact labels, month format and verified owner');checks+=1
+        # Known Activity limit and dynamically discovered constraints use
+        # the same field-aware path, including a red previously rejected
+        # value and a fresh extension session without learned metadata.
+        personal=dict(hist);personal['Spouse / partner|personal.0.activity']='Physiotherapy Assistant, full-time'
+        personal['Spouse / partner|personal.0.organization']='Example International University'
+        open_fixture(dh,dp)
+        page.evaluate("""() => {
+          for(const [id,max] of [['activity0',21],['nameOfEmployerOrSchool0',24]]) {
+            const e=document.querySelector('#'+id);
+            const validate=()=>{e.parentElement.querySelector('[role=alert]')?.remove();if(e.value.length>max){e.setAttribute('aria-invalid','true');const w=document.createElement('span');w.setAttribute('role','alert');w.textContent='The maximum character length is '+max+' characters.';e.parentElement.append(w);}else e.removeAttribute('aria-invalid');};
+            e.addEventListener('input',validate);
+          }
+          const a=document.querySelector('#activity0');a.value='Physiotherapy Assistant, full-time';a.dispatchEvent(new Event('input',{bubbles:true}));
+        }""")
+        sc=step(fam_scope);assert not sc.get('error'),sc
+        result=step({**fam_scope,**packet(sc,personal)})
+        assert result.get('lengthRecovery',{}).get('limit')==24,result
+        assert page.locator('#activity0').input_value()=='Physio Assistant, FT'
+        learned={**fam_scope,'lengthRules':{'IMM 5669|personal.#.organization':24}}
+        sc=step(learned);result=step({**learned,**packet(sc,personal)})
+        assert result['changed']==1 and result['lengthAdapted'],result
+        assert len(page.locator('#nameOfEmployerOrSchool0').input_value())<=24
+        # No maxlength attribute or error remains. A restart can still match
+        # only the exact approved equivalent, not an unrelated existing value.
+        restarted=step({**fam_scope,**packet(step(fam_scope),personal,'compare')})
+        assert restarted['matched']==len(personal) and restarted['lengthAdapted'],restarted
+        page.locator('#activity0').fill('Other role')
+        result=step({**fam_scope,**packet(step(fam_scope),personal)})
+        assert result['conflicts'] and result['changed']==0,result
+        assert page.locator('#activity0').input_value()=='Other role'
+        open_fixture(dh,dp)
+        fresh=step({**fam_scope,**packet(step(fam_scope),personal)})
+        assert fresh['changed']==len(personal) and page.locator('#activity0').input_value()=='Physio Assistant, FT',fresh
+        print('PASS activity 21-character repair, late employer limit, restart readback, conflicting value protection, and fresh entry');checks+=1
         # Live personal-history controls use a YYYY/MM/DD placeholder but
         # the visible caption and actual blank mask require YYYY/MM.
         masked=dh.replace('id="from0" type="text"','id="from0" type="text" placeholder="YYYY/MM/DD" value="____/__"').replace('id="to0" type="text"','id="to0" type="text" placeholder="YYYY/MM/DD" value="____/__"')

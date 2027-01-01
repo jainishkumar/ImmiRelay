@@ -1,0 +1,23 @@
+name: Check site navigation and versions
+on:
+  push:
+    paths:
+      - 'docs/**/*.html'
+      - 'scripts/check-site-sync.mjs'
+      - '.github/workflows/check-site-sync.yml'
+  pull_request:
+    paths:
+      - 'docs/**/*.html'
+      - 'scripts/check-site-sync.mjs'
+      - '.github/workflows/check-site-sync.yml'
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/check-site-sync.mjs

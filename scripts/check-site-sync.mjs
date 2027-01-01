@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const pages = ['index.html','install.html','household-tests.html','case-review.html','privacy.html'];
-const nav = ['./','./#how-it-works','install.html','household-tests.html','case-review.html','privacy.html'];
+const revision = '?site=20270101-2';
+const nav = ['./'+revision,'./'+revision+'#how-it-works','install.html'+revision,'household-tests.html'+revision,'case-review.html'+revision,'privacy.html'+revision];
 const links = html => Array.from(html.matchAll(/<a\s+href="([^"]+)"/g), m=>m[1]);
 for (const page of pages) {
   const html = readFileSync('docs/'+page,'utf8');
@@ -12,8 +13,8 @@ for (const page of pages) {
   assert.ok(desktop && mobile && footer, page + ': site shell missing');
   assert.deepEqual(links(desktop),nav,page+': desktop navigation differs');
   assert.deepEqual(links(mobile).slice(0,nav.length),nav,page+': mobile navigation differs');
-  assert.ok(links(footer).includes('./#how-it-works'),page+': missing walkthrough footer');
-  assert.ok(html.includes('href="./#latest-preview" class="ir-get"'),page+': stale download button');
+  assert.ok(links(footer).includes('./'+revision+'#how-it-works'),page+': missing walkthrough footer');
+  assert.ok(html.includes('href="./'+revision+'#latest-preview" class="ir-get"'),page+': stale download button');
   for (const asset of ['Portal-Copilot-v0.15.3-dev.zip','ImmiRelay.html','intake.html']) assert.ok(links(footer).includes('preview/v0.15.3/'+asset),page+': missing current '+asset);
 }
 const home = readFileSync('docs/index.html','utf8');

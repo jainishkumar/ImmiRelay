@@ -3,12 +3,14 @@ on:
   push:
     paths:
       - 'docs/**/*.html'
+      - 'docs/preview/**'
       - 'scripts/check-site-sync.mjs'
       - 'website/**'
       - '.github/workflows/check-site-sync.yml'
   pull_request:
     paths:
       - 'docs/**/*.html'
+      - 'docs/preview/**'
       - 'scripts/check-site-sync.mjs'
       - 'website/**'
       - '.github/workflows/check-site-sync.yml'
@@ -29,5 +31,5 @@ jobs:
           from website.render import LIVE_PAGES, marketing, DOC
           for page in LIVE_PAGES:
               assert (DOC/(page+'.html')).read_text()==marketing(page), page
-          print('PASS: all six public pages match the shared site source')
+          print('PASS: all public pages match the shared site source')
           PY

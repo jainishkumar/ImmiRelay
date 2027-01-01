@@ -101,12 +101,11 @@ class LocalLinks(HTMLParser):
             if not u.scheme and not u.netloc and u.path:
                 assert (doc/u.path).exists(),(file,u.path)
 
-for file in ['README.md','ENTRY-CHECK.md','SECURITY.md','docs/index.html','docs/install.html',
-             'docs/privacy.html','docs/START-HERE.txt','docs/case-review.html','docs/household-tests.html',
-             'qa/layout.html','release/TEST-RESULTS.txt']:
+for file in ['README.md','ENTRY-CHECK.md','SECURITY.md','docs/START-HERE.txt',
+             'qa/layout.html','release/TEST-RESULTS.txt']+[f'docs/{p}.html' for p in LIVE_PAGES]:
     s=(root/file).read_text()
-    assert ver in s,('missing version',file)
-    if file in ['README.md','ENTRY-CHECK.md','docs/index.html','docs/install.html','docs/case-review.html']:
+    assert (SITE['preview_version'] if file in {f'docs/{p}.html' for p in LIVE_PAGES} else ver) in s,('missing version',file)
+    if file in ['README.md','ENTRY-CHECK.md','docs/help.html']:
         assert zipname in s and pdfname in s,('download links',file)
     if file in ['docs/index.html','docs/install.html','docs/privacy.html','docs/case-review.html']:
         LocalLinks().feed(s)
@@ -119,5 +118,8 @@ for file in ['README.md','ENTRY-CHECK.md','SECURITY.md','docs/index.html','docs/
 for page in LIVE_PAGES:
     file=f'docs/{page}.html'
     LocalLinks().feed((root/file).read_text())
+preview=doc/'preview'/('v'+SITE['preview_version'])
+check_sums((preview/'SHA256SUMS.txt').read_text(),lambda n:(preview/n).read_bytes(),
+           {f"Portal-Copilot-v{SITE['preview_version']}-dev.zip",'ImmiRelay.html','intake.html'})
 assert (root/'CHANGELOG.md').read_text().split('## ')[1].startswith(ver+' ')
 print('PASS public kit',ver,'and intake',intake,'versions, links, guide, 27 extension payloads, hashes and stable aliases')

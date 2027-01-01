@@ -1,0 +1,14 @@
+{
+  "revision": "?site=20270101-3",
+  "preview_version": "0.15.3",
+  "recording_version": "0.15.2",
+  "archive_version": "0.11.1",
+  "pages": [
+    "index",
+    "how-it-works",
+    "install",
+    "household-tests",
+    "case-review",
+    "privacy"
+  ]
+}

@@ -104,29 +104,30 @@ def public_view(page, payload):
     code=code.replace('</body>','</div>'+foot+'</body>')
     return code.encode()
 
+# The public website is a separate release channel from the signed archived kit.
+# Marketing templates contain the page-specific content; masthead/footer and
+# CSS are shared across every hosted information page.
+SITE = json.loads((DIR/'site-release.json').read_text())
+LIVE_PAGES = tuple(SITE['pages'])
+
 def marketing(page):
-    title,description=META[page]
-    title,description=expand(title),expand(description)
-    head,foot=elements(page)
-    body=expand((DIR/(page+'.html')).read_text())
-    return f'''<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>{title}</title>
-<meta name="description" content="{description}">
-<meta name="theme-color" content="#ffffff">
-<meta property="og:title" content="{title}"><meta property="og:description" content="{description}">
-<meta property="og:image" content="https://jainishkumar.github.io/ImmiRelay/github-preview.png">
-<link rel="icon" type="image/svg+xml" href="favicon-08.svg">
-{css('shell')}{css('content')}</head>
-<body class="ir-page view-{page}">{head}
-<main id="content" tabindex="-1">
-{body}</main>
-{foot}</body></html>
-'''
+    from hashlib import sha256
+    source = (DIR/'live-pages'/(page+'.html')).read_text()
+    header = (DIR/'live-masthead.html').read_text()
+    footer = (DIR/'live-footer.html').read_text()
+    source = source.replace('@SITE_MASTHEAD@', header).replace('@SITE_FOOTER@', footer)
+    source = source.replace('@SITE_SHELL_CSS@', (DIR/'live-shell.css').read_text())
+    source = source.replace('@SITE_CONTENT_CSS@', (DIR/'live-content.css').read_text())
+    source = source.replace('@SITE_LOGO@', logo_file('ImmiRelay-Primary', page=='household-tests'))
+    source = source.replace('@SITE_REVISION@', SITE['revision']).replace('@SITE_PREVIEW@', SITE['preview_version'])
+    source = re.sub(r'@ACTIVE:([a-z-]+)@', lambda m: ' aria-current="page"' if m[1]==page else '', source)
+    if '@SITE_REDIRECT_HASH@' in source:
+        script = re.search(r'<script>(if\(location\.hash[\s\S]*?)</script>', source).group(1)
+        digest = b64encode(sha256(script.encode()).digest()).decode()
+        source = source.replace('@SITE_REDIRECT_HASH@', digest)
+    assert not re.search(r'@SITE_[A-Z_]+@|@ACTIVE:[a-z-]+@', source), page
+    return source
 
 def write_pages():
-    for page in META:
+    for page in LIVE_PAGES:
         (DOC/(page+'.html')).write_text(marketing(page))

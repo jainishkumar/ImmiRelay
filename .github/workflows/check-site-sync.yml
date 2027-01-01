@@ -4,11 +4,13 @@ on:
     paths:
       - 'docs/**/*.html'
       - 'scripts/check-site-sync.mjs'
+      - 'website/**'
       - '.github/workflows/check-site-sync.yml'
   pull_request:
     paths:
       - 'docs/**/*.html'
       - 'scripts/check-site-sync.mjs'
+      - 'website/**'
       - '.github/workflows/check-site-sync.yml'
 permissions:
   contents: read
@@ -21,3 +23,11 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/check-site-sync.mjs
+      - name: Verify rendered source matches the live pages
+        run: |
+          python3 - <<'PY'
+          from website.render import LIVE_PAGES, marketing, DOC
+          for page in LIVE_PAGES:
+              assert (DOC/(page+'.html')).read_text()==marketing(page), page
+          print('PASS: all six public pages match the shared site source')
+          PY

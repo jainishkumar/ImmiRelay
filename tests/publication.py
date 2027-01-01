@@ -8,10 +8,12 @@ import fitz
 
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root))
-from website.render import public_view, marketing, META
+from website.render import public_view, marketing, META, LIVE_PAGES, SITE
 doc=root/'docs'
-for name in META:
+for name in LIVE_PAGES:
     assert (doc/(name+'.html')).read_text()==marketing(name),name
+    assert SITE['preview_version'] in (doc/(name+'.html')).read_text(),('preview version',name)
+assert SITE['archive_version']==json.loads((root/'release/current.json').read_text())['version']
 assert b'<rect' not in (root/'brand/ImmiRelay-Primary.svg').read_bytes()
 
 release=json.loads((root/'release/current.json').read_text())
@@ -59,7 +61,14 @@ with ZipFile(io.BytesIO(kit)) as z:
     check_sums(z.read('SHA256SUMS.txt').decode(),z.read,set(paths)-{'SHA256SUMS.txt'})
     for n,p in resources.items():
         data=z.read(n)
-        if n in ['ImmiRelay.html','Household-tests.html']:
+        if n=='Household-tests.html':
+            # The standalone signed-off exercise remains unchanged in the archive.
+            # The hosted exercise has a newer common site shell, but its executable
+            # fixture logic must still exactly match the archived exercise.
+            assert re.findall(rb'<script[^>]*>[\s\S]*?</script>',data)==re.findall(rb'<script[^>]*>[\s\S]*?</script>',p.read_bytes()),n
+            assert p.read_text()==marketing('household-tests'),n
+            continue
+        if n=='ImmiRelay.html':
             data=public_view(p.stem,data)
         assert data==p.read_bytes(),n
     from base64 import b64encode
@@ -105,6 +114,10 @@ for file in ['README.md','ENTRY-CHECK.md','SECURITY.md','docs/index.html','docs/
                   'website still offers the public read-only','The public ZIP reports recognized fields']:
         assert stale.lower() not in s.lower(),(file,stale)
     for v in re.findall(r'Portal-Copilot-v(\d+\.\d+\.\d+)',s):
-        assert v==ver,(file,v,ver)
+        allowed={ver,SITE['preview_version']} if file=='README.md' or file in {f'docs/{p}.html' for p in LIVE_PAGES} else {ver}
+        assert v in allowed,(file,v,allowed)
+for page in LIVE_PAGES:
+    file=f'docs/{page}.html'
+    LocalLinks().feed((root/file).read_text())
 assert (root/'CHANGELOG.md').read_text().split('## ')[1].startswith(ver+' ')
 print('PASS public kit',ver,'and intake',intake,'versions, links, guide, 27 extension payloads, hashes and stable aliases')

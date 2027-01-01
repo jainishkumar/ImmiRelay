@@ -8,7 +8,7 @@ for(const f of ['portal-step.js','agent.js','agent-run.js','pr-setup.js'])vm.run
 const run=(code)=>vm.runInContext(code,c);
 const record={program:'pnp',demo:false,marital:'Married',partner:true,adults:[{id:'p',role:principal,data:{given:'Jordan',surname:'Example',dob:'1990-01-02'},rows:{}},{id:'s',role:spouse,data:{given:'Taylor',surname:'Sample',dob:'1991-03-04',accompanying:'Yes'},rows:{}}],children:[]};
 const action=(kind,dest='',owner='',button=true)=>({kind,dest,owner,button,table:'',targetPath:''});
-function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm='',successToasts=false,initialReady=[],missingLinks=0,alwaysMissingLink=false,partialHubReads=0,emptyHistory=false,holdOpen=false,stuckUntilRefresh=false,unsafeRefresh=false,ambiguousLink=false,declineRefresh=false,staleAfterFinish=0,linkWaitForm='IMM 5406',falseOverviewReads=0,resumeStale=false,staleOverviewFormReads=0}={}){
+function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,delayedStatus=false,delayedHub=false,overlayReads=0,deferredForm='',successToasts=false,initialReady=[],missingLinks=0,alwaysMissingLink=false,partialHubReads=0,emptyHistory=false,holdOpen=false,stuckUntilRefresh=false,unsafeRefresh=false,ambiguousLink=false,declineRefresh=false,staleAfterFinish=0,linkWaitForm='IMM 5406',falseOverviewReads=0,resumeStale=false,staleOverviewFormReads=0,routineFormats=false}={}){
  let state=resumeStale?'main':'hub',form=resumeStale?'IMM 0008':'',person='',count=0,doc=0,loss=false,rosterReads=0,transient=0,hubDelay=0,overlay=0,toast=false,linksWait=0,tableWait=0,historyFilled=false,held='',reloads=0,refreshProofs=0,staleReads=0;
  const ready=new Set(initialReady),donePeople=new Map(),log=[],notes=[];
  const status=()=>!alwaysMissing&&(count>=2||delayedStatus&&count===1&&rosterReads>=4)?'complete':'incomplete';
@@ -83,7 +83,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
     return [{documentId:'d'+doc,result:{moved:true}}];}
    if(emptyHistory&&state==='person-final'&&form==='IMM 5669'&&person===principal&&req.operation==='fill'){assert.equal(req.answers[0],'Student');historyFilled=true;}
    if(emptyHistory&&state==='person-final'&&form==='IMM 5669'&&person===principal&&req.operation==='move')assert(historyFilled);
-   if(req.operation==='compare'||req.operation==='fill')return [{documentId:'d'+doc,result:{matched:p.fields.length,changed:0,verified:p.fields.map((_,i)=>i),inherited:[],adapted:[],conflicts:[],blank:[],empty:[],skipped:[],limitFailures:{}}}];
+   if(req.operation==='compare'||req.operation==='fill')return [{documentId:'d'+doc,result:{matched:p.fields.length,changed:0,verified:p.fields.map((_,i)=>i),inherited:routineFormats?p.fields.map((_,i)=>i):[],adapted:routineFormats?p.fields.map((_,i)=>i):[],lengthAdapted:routineFormats?p.fields.map((_,i)=>i):[],conflicts:[],blank:[],empty:[],skipped:[],limitFailures:{}}}];
    return [{documentId:'d'+doc,result:p}];
  }}
  };
@@ -110,7 +110,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  assert.ok(a.notes.some(x=>x.includes('cleared stale completion')));
  assert.ok(a.notes.some(x=>x.includes('Reopening that person')));
  assert.ok(a.notes.some(x=>x.includes('no second click')));
- assert.equal(a.plan.completed,true);
+ assert.equal(a.plan.completed,true);assert.equal(a.plan.healed.size,1);assert([...a.plan.healed][0].startsWith('person-save|'));
  assert.equal(a.log.filter(x=>x[1]==='finish').length,4);
  assert.equal(a.log.filter(x=>x[0]==='dep-person'&&x[1]==='save').length,2);
  assert.equal(a.log.filter(x=>x[0]==='dep-education'&&x[1]==='save').length,2);
@@ -127,7 +127,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  assert.equal(staleForm.log.filter(x=>x[0]==='hub'&&x[2]==='IMM 5406').length,1);
  console.log('PASS resumed wizard clears stale completion, verifies IMM 0008 and enters IMM 5406 once');
  const late=formsFlow({delayedStatus:true});assert.match(await late.task,/All four/);assert.equal(late.log.filter(x=>x[0]==='depRoster'&&x[1]==='person').length,1);console.log('PASS delayed Complete status is rechecked without restarting the spouse wizard');
- const b=formsFlow({alwaysMissing:true});await assert.rejects(b.task,/still shows Missing Information/);assert.equal(b.log.filter(x=>x[0]==='depRoster'&&x[1]==='person').length,2);assert.equal(b.plan.completed,false);
+ const b=formsFlow({alwaysMissing:true});await assert.rejects(b.task,/still shows Missing Information/);assert.equal(b.log.filter(x=>x[0]==='depRoster'&&x[1]==='person').length,2);assert.equal(b.plan.completed,false);assert.equal(b.plan.healed.size,0);
  console.log('PASS persistent missing dependant stops after one repair without marking person complete');
  const d=formsFlow({blockedContinue:true});await assert.rejects(d.task,/has not enabled a verified Save\/Continue/);assert.equal(d.log.filter(x=>x[1]==='back').length,0);console.log('PASS disabled Continue does not choose Back or discard input');
  const hub=formsFlow({delayedHub:true});assert.match(await hub.task,/All four/);assert.equal(hub.ready.size,4);assert(hub.notes.some(n=>n.includes('delayed form completion')));console.log('PASS delayed form hub readiness does not require Resume');
@@ -148,7 +148,7 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  const delayedLinks=formsFlow({missingLinks:9,partialHubReads:3});assert.match(await delayedLinks.task,/All four/);assert.deepEqual(delayedLinks.log.filter(x=>x[0]==='hub'&&x[1]==='form').map(x=>x[2]),['IMM 0008','IMM 5406','IMM 5669','IMM 5562']);assert(delayedLinks.notes.some(n=>n.includes('verified the available IMM 5406')));console.log('PASS heading-only transient overview and late next-form action; no skipped forms and no manual resume');
  const missingLink=formsFlow({alwaysMissingLink:true});await assert.rejects(missingLink.task,/IMM 5406 has no uniquely verified Start\/Edit control/);assert.equal(missingLink.log.filter(x=>x[0]==='hub'&&x[1]==='form').length,1);assert(!missingLink.plan.completed);console.log('PASS persistent missing next control preserves first completion and refuses to skip ahead');
  const frozen=formsFlow({stuckUntilRefresh:true});assert.match(await frozen.task,/All four/);
- assert.equal(frozen.reloads(),1);assert.equal(frozen.refreshProofs(),1);assert.equal(frozen.log.filter(x=>x[0]==='hub'&&x[2]==='IMM 5406').length,1);assert.equal(frozen.log.filter(x=>x[1]==='finish').length,4);
+ assert.equal(frozen.reloads(),1);assert.equal([...frozen.plan.healed].filter(k=>k.startsWith('hub-control|')).length,1);assert.equal(frozen.refreshProofs(),1);assert.equal(frozen.log.filter(x=>x[0]==='hub'&&x[2]==='IMM 5406').length,1);assert.equal(frozen.log.filter(x=>x[1]==='finish').length,4);
  console.log('PASS frozen overview recovers automatically with one read-only authorized refresh; no repeated save or form-open');
  const lateAfterBudget=formsFlow({missingLinks:95});assert.match(await lateAfterBudget.task,/All four/);assert(lateAfterBudget.reloads()<=1);assert.equal(lateAfterBudget.log.filter(x=>x[0]==='hub'&&x[2]==='IMM 5406').length,1);
  console.log('PASS late next action beyond former retry budget recovers in same run');
@@ -166,13 +166,13 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  console.log('PASS the same overview recovery applies to later forms, not just IMM 5406');
  // Compound failures, not one-error-at-a-time patches. All four forms
  // must finish in order with exactly one verified success dismissal each.
- const combined=formsFlow({delayedStatus:true,delayedHub:true,overlayReads:5,successToasts:true,missingLinks:18,partialHubReads:12});
+ const combined=formsFlow({startMissing:false,delayedStatus:true,delayedHub:true,overlayReads:5,successToasts:true,missingLinks:18,partialHubReads:12,routineFormats:true});
  assert.match(await combined.task,/All four/);
  assert.deepEqual(combined.log.filter(x=>x[0]==='hub'&&x[1]==='form').map(x=>x[2]),['IMM 0008','IMM 5406','IMM 5669','IMM 5562']);
  assert.equal(combined.log.filter(x=>x[1]==='finish').length,4);
  assert.equal(combined.log.filter(x=>x[1]==='dismissSuccess').length,4);
- assert.equal(combined.plan.pendingOpen,null);
- console.log('PASS compound fault injection: slow hub, delayed dependant status, overlay, success banners and late form links in one uninterrupted run');
+ assert.equal(combined.plan.pendingOpen,null);assert.equal(combined.plan.healed.size,0);assert(combined.plan.routineFieldChecks.size>0);
+ console.log('PASS normal four-form run with known formatting, inherited controls, slow loading, status updates and success banners reports zero recoveries');
  const lostOpen=formsFlow({holdOpen:true});
  await assert.rejects(lostOpen.task,/did not advance/);
  assert.equal(lostOpen.plan.pendingOpen.dest,'IMM 0008');
@@ -250,8 +250,8 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
  }}};
  const msg=await run("drivePR({record,plan:testPlan,pin:null,bind:()=>{},model:{},review:false,save:true,addRows:true,revisit:false,live:()=>{},note:noteFn,report:new Map(),seen:new Set()})");
  assert.match(msg,/All four/);assert.equal(writes,2);assert.equal(moves,1);assert.equal(c.testPlan.lengthLimits.get(learnKey),17);
- assert.equal([...c.testPlan.healed].filter(k=>k.startsWith('length|')).length,1);
- assert(lnotes.some(m=>m.includes('verified character-limit recovery')));
+ assert.equal(c.testPlan.healed.size,1);assert.equal([...c.testPlan.healed].filter(k=>k.startsWith('length|')).length,1);
+ assert(lnotes.some(m=>m.includes('repaired and independently verified')));
  console.log('PASS controller learns late field limit, re-inspects same draft, verifies recovery once, then saves once');
  const ongoingRecord=JSON.parse(JSON.stringify(record));ongoingRecord.adults[0].rows.personal=[{from:'2024-01',to:'',activity:'Worker'}];c.record=ongoingRecord;
  c.IR={guide:()=>[],issues:()=>({items:[]})};c.testPlan=run('newPRPlan()');c.testPlan.phase='entry';for(const f of ['IMM 0008','IMM 5406','IMM 5562'])c.testPlan.done.add(f+'|');const ongoingNotes=[];c.noteFn=m=>ongoingNotes.push(m);
@@ -268,5 +268,5 @@ function formsFlow({startMissing=true,alwaysMissing=false,blockedContinue=false,
   }return [{documentId:'doc',result:page}];
  }}};
  const ongoingMsg=await run("drivePR({record,plan:testPlan,pin:null,bind:()=>{},model:{},review:false,save:true,addRows:true,revisit:false,live:()=>{},note:noteFn,report:new Map(),seen:new Set()})");
- assert.match(ongoingMsg,/All four/);assert(entered);assert.equal([...c.testPlan.healed].filter(k=>k.startsWith('ongoing-month|')).length,1);assert(ongoingNotes.some(n=>n.includes('verified current-month representation')));console.log('PASS ongoing source end month readback counts exactly once as verified self-healing with original source preserved');
+ assert.match(ongoingMsg,/All four/);assert(entered);assert.equal(c.testPlan.healed.size,0);assert(c.testPlan.routineFieldChecks.size>0);assert(ongoingNotes.some(n=>n.includes('verified current-month representation')));console.log('PASS ongoing source end month uses normal formatting, counts zero recoveries and preserves original source');
 })().catch(e=>{console.error(e.stack);process.exitCode=1});

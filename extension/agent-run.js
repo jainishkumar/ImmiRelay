@@ -1,7 +1,7 @@
 // Ephemeral run state lives in the side panel. Nothing is queued in a worker.
 'use strict';
 function newPRPlan(){
-  return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),
+  return {done:new Set(),approved:new Set(),rechecked:new Set(),required:new Set(),consulted:new Set(),healed:new Set(),routineFieldChecks:new Set(),pendingRepairs:new Map(),pendingPersonRepairs:new Set(),
     goal:null,hubRefreshes:new Set(),lengthLimits:new Map(),personDone:new Set(),personRetries:new Map(),pendingTransition:null,pendingOpen:null,phase:'',question:null,rows:0,screenCount:0,matchedByModel:0,completed:false,notes:[]};
 }
 // Local transformations for portal split fields. Stop on ambiguous formats.
@@ -457,10 +457,9 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
           await delay(350);continue;
         }
         if(dismissed){
-          plan.healed.add('success|'+page.url+'|'+plan.done.size+'|'+plan.screenCount);
-          note('Self-healing · closed the verified success notification; continuing on the same draft.');
+          note('Closed the verified success notification; continuing on the same draft.');
         }
-        if(recoveredLoad&&!plan.healed.has('load|'+page.url)){plan.healed.add('load|'+page.url);note('Self-healing · confirmed the loaded portal screen.');}break;
+        if(recoveredLoad)note('Portal · confirmed the loaded portal screen.');break;
       }
       catch(e){
         if(!(/still loading|wait for the authorized form table|Success notification changed/i.test(e.message)||!doc&&/frame.*(?:removed|detached)|no document|document changed/i.test(e.message)||transition&&e.code==='transition-wait')||attempt===attempts-1)throw e;
@@ -528,40 +527,28 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     for(const i of r.inheritedUnit||[]){
       const f=page.fields[i],k=id(page,f),checked=plan.required.has('IMM 0008|Principal applicant|mail_unit')||plan.required.has('Your profile|Principal applicant|mail_unit');
       if(checked)plan.unitReview.delete(k);else plan.unitReview.add(k);
-      const proof='unit-projection|'+k;
-      if(!plan.healed.has(proof)){plan.healed.add(proof);note('Self-healing · locked current street matches the reviewed profile building. Apartment is stored separately; '+(checked?'profile unit verified this run.':'verify the upstream profile apartment in final review.'));}
+      if(!plan.routineFieldChecks.has('unit|'+k))note('Portal · locked current street matches the reviewed profile building. Apartment is stored separately; '+(checked?'profile unit verified this run.':'verify the upstream profile apartment in final review.'));
+      plan.routineFieldChecks.add('unit|'+k);
     }
     const name=page.form+' · '+[...new Set(page.fields.map(f=>f.person))].join(', ');
     const mark=(i,status)=>report.set(id(page,page.fields[i]),status);
-    for(const i of r.inherited||[]){
-      const f=page.fields[i];if(field(page,f)?.ongoingEnd)continue;
-      const key='inherited|'+id(page,f);
-      if(!plan.healed.has(key)){
-        plan.healed.add(key);
-        note('Self-healing · inherited read-only answer verified: '+(field(page,f)?.label||f.key)+'.');
+    // Known field formats and inherited values are normal processing, not incidents.
+    for(const i of [...(r.inherited||[]),...(r.adapted||[]),...(r.lengthAdapted||[])])
+      if(r.verified.includes(i))plan.routineFieldChecks.add(id(page,page.fields[i]));
+    for(const i of r.verified){
+      const f=page.fields[i],k=id(page,f),a=field(page,f);
+      if(a?.ongoingEnd&&!plan.routineFieldChecks.has('ongoing|'+k)){
+        plan.routineFieldChecks.add('ongoing|'+k);
+        note('Portal · verified current-month representation of the ongoing '+(a.section||'history')+' entry. Original intake remains open-ended.');
       }
+      if(a?.historySplit)plan.routineFieldChecks.add(k);
     }
-    for(const i of r.legacyRepaired||[]){
-      const f=page.fields[i],key='legacy-institution|'+id(page,f);
-      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified prior school abbreviation on the same education record and restored the fuller reviewed institution identifier.');}
-    }
-    for(const i of r.lengthAdapted||[]){
-      const f=page.fields[i],key='length|'+id(page,f);
-      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified character-limit recovery for '+(field(page,f)?.label||f.key)+(f.limit?' ('+f.limit+' characters)':'')+'.');}
-    }
-    const ongoingVerified=(r.verified||[]).filter(i=>field(page,page.fields[i])?.ongoingEnd);
-    for(const i of ongoingVerified){
-      const f=page.fields[i],key='ongoing-month|'+id(page,f);
-      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified current-month representation of the ongoing '+(field(page,f)?.section||'history')+' entry. Original intake remains open-ended.');}
-    }
-    const historyVerified=(r.verified||[]).filter(i=>field(page,page.fields[i])?.historySplit);
-    for(const i of historyVerified){
-      const f=page.fields[i],key='history-split|'+id(page,f);
-      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified separated personal-history field: '+(field(page,f)?.label||f.key)+'.');}
-    }
-    for(const i of (r.adapted||[]).filter(i=>!(r.lengthAdapted||[]).includes(i)&&!ongoingVerified.includes(i)&&!historyVerified.includes(i))){
-      const f=page.fields[i],key='format|'+id(page,f);
-      if(!plan.healed.has(key)){plan.healed.add(key);note('Self-healing · verified compatible portal format: '+(field(page,f)?.label||f.key)+'.');}
+    // A real rejected field or demonstrably invalid prior value is a repair.
+    // Record it as pending until an independent stable comparison succeeds.
+    if(writing)for(const [indices,type] of [[r.legacyRepaired||[],'legacy-institution'],[r.lengthRepaired||[],'length']]){
+      for(const i of indices)if(r.verified.includes(i)){
+        const k=id(page,page.fields[i]);plan.pendingRepairs.set(k,type+'|'+k);
+      }
     }
     for(const i of r.verified){
       const f=page.fields[i],k=id(page,f);
@@ -616,7 +603,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       for(let n=0;n<80&&page.form==='Application forms';n++){
         await delay(500);page=await observe();
       }
-      if(page.form===expected){plan.healed.add('open-form|'+page.draft+'|'+expected);note('Self-healing · verified the delayed '+expected+' screen.');}
+      if(page.form===expected)note('Portal · verified the loaded '+expected+' screen.');
     }
     settling=false;
     if(expected&&page.form!==expected)stop('The requested form did not open on the same draft. No navigation was repeated. Confirm the current form before resuming.');
@@ -627,7 +614,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
     // the current form, including any completion flag from a stale run.
     if(!hub&&A.forms.includes(page.form)&&plan.done.delete(A.task({dest:page.form}))){
       for(const k of [...plan.personDone])if(k.startsWith(page.form+'|'))plan.personDone.delete(k);
-      note('Self-healing · corrected stale completion for '+page.form+'; verifying the current screen instead.');
+      note('Portal · corrected stale completion for '+page.form+'; verifying the current screen instead.');
     }
     if(!hub&&!page.rosterPage)verifyReviewFindings(page);
     // A transition is evidence, never a click alone. Keep the pending
@@ -639,7 +626,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         if(page.liveHub&&!page.hubReady.includes(transition.form)){
           for(let n=0;n<40;n++){await delay(500);page=await observe();if(page.form!=='Application forms')stop('The form changed during completion verification.');if(page.hubReady.includes(transition.form))break;}
           if(!page.hubReady.includes(transition.form))stop(transition.form+' did not reach Ready to submit. Review the saved form before continuing.');
-          plan.healed.add('completion|'+page.draft+'|'+transition.form);note('Self-healing · verified delayed form completion before opening the next form.');
+          note('Portal · verified delayed form completion before opening the next form.');
         }
         plan.done.add(A.task({dest:transition.form}));
       }else if(page.rosterPage&&transition.person&&transition.form===page.form){
@@ -661,12 +648,17 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
           if(!page.depRoster)stop('The person form returned before its final verified section. No person was marked complete.');
           const retries=(plan.personRetries.get(k)||0)+1;plan.personRetries.set(k,retries);
           if(retries>1)stop('IRCC still shows Missing Information after rechecking '+transition.person+'. The final save was not confirmed. Reopen the dependant to identify the unsaved section; cancel any Leave-page warning. No person was marked complete.');
-          note('Self-healing · IRCC did not confirm completion for '+transition.person+'. Reopening that person once to verify saved answers.');
+          plan.pendingPersonRepairs.add(k);
+          note('Recovery attempt · IRCC did not confirm completion for '+transition.person+'. Reopening that person once to verify saved answers.');
           // Recheck the actual controls from the beginning, not the previous
           // in-memory visited-state or assumed saved answers.
           visited.clear();
         }else{
           plan.personDone.add(k);plan.personRetries.delete(k);
+          if(plan.pendingPersonRepairs.delete(k)){
+            const proof='person-save|'+page.draft+'|'+k;
+            if(!plan.healed.has(proof)){plan.healed.add(proof);note('Self-healing · verified completion after recovering the previously incomplete person form.');}
+          }
         }
         plan.goal=null;
         page=await observe(page.doc);
@@ -679,7 +671,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       let changed=false;
       for(const p of page.rosterPeople){
         if(p.status!=='complete'&&plan.personDone.delete(A.task({dest:page.form,owner:p.role}))){
-          changed=true;note('Self-healing · cleared stale completion for '+p.role+' because IRCC reports missing information.');
+          changed=true;note('Portal · cleared stale completion for '+p.role+' because IRCC reports missing information.');
         }
       }
       if(changed){visited.clear();page=await observe(page.doc);}
@@ -707,7 +699,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         }
       }
       if(!verified)stop(problem);
-      note('Self-healing · previous records verified after adding a new row. Checking the new row separately.');
+      note('Portal · previous records verified after adding a new row. Checking the new row separately.');
       plan.rows++;growth=null;continue;
     }
     const mark=routeKey(page);
@@ -741,6 +733,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         const check=await send({...packet(after),operation:'compare'},after.doc);
         const prior=result.verified.map(i=>id(page,page.fields[i]));
         if(prior.some(k=>!check.verified.some(i=>id(after,after.fields[i])===k))||check.conflicts.length)stop('An existing answer differs during length recovery. No unrelated fields were changed.');
+        plan.pendingRepairs.set(id(page,f),'length|'+id(page,f));
         visited.delete(mark);continue;
       }
       saveResult(page,result,!checking());
@@ -754,8 +747,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         const previous=result.verified.map(i=>id(page,page.fields[i]));
         if(previous.some(k=>!check.verified.some(i=>id(after,after.fields[i])===k))||check.conflicts.length)
           stop('The portal changed an already verified answer. Existing values preserved.');
-        const recovery='layout|'+page.url+'|'+attempts;
-        plan.healed.add(recovery);note('Self-healing · conditional fields re-read after a verified change.');
+        note('Portal · conditional fields re-read after a verified change.');
         visited.delete(mark);continue;
       }
       if(result.rescan){
@@ -771,8 +763,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
           stop('The dependent choices have not loaded. Review the current section and resume.');
         const check=await send({...packet(after),operation:'compare'},after.doc);
         if(!check.verified.includes(trigger))stop('The parent choice was not confirmed. Check the section.');
-        const recovery='dependent|'+after.url+'|'+after.waitDependent;
-        if(!plan.healed.has(recovery)){plan.healed.add(recovery);note('Self-healing · dependent menu loaded; parent choice verified.');}
+        note('Portal · dependent menu loaded; parent choice verified.');
         visited.delete(mark);continue;
       }
       await delay(350);
@@ -783,7 +774,14 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
       if(read.conflicts.length||read.blank.length||lost||!checking()&&read.empty.length){
         saveResult(page,read,false);stop('An entered answer did not persist on screen. Check the field.');
       }
-      if(!checking())for(const i of read.verified)plan.required.add(id(page,page.fields[i]));
+      if(!checking())for(const i of read.verified){
+        const k=id(page,page.fields[i]);plan.required.add(k);
+        const recovery=plan.pendingRepairs.get(k);
+        if(recovery){
+          plan.pendingRepairs.delete(k);
+          if(!plan.healed.has(recovery)){plan.healed.add(recovery);note('Self-healing · repaired and independently verified '+(field(page,page.fields[i])?.label||page.fields[i].key)+'.');}
+        }
+      }
       fresh=await observe(page.doc);
       if(routeKey(fresh)!==mark)stop('The page changed during verification. Check the displayed answers.');
       job=A.grow(fresh,roster);
@@ -875,8 +873,11 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         if(!action)await retry(120,65000);
         settling=false;
         if(action){
-          plan.healed.add('hub-control|'+fresh.draft+'|'+action.dest);
-          note('Self-healing · verified the available '+action.dest+' Start/Edit control; continuing automatically.');
+          const recoveryKey=fresh.draft+'|'+action.dest;
+          if(plan.hubRefreshes.has(recoveryKey)){
+            plan.healed.add('hub-control|'+recoveryKey);
+            note('Self-healing · verified the available '+action.dest+' Start/Edit control after recovering the stalled overview.');
+          }else note('Portal · verified the available '+action.dest+' Start/Edit control; continuing automatically.');
           page=fresh;
         }else if(!priorStable())stop('The overview no longer confirms all previously completed forms. Earlier entries are preserved. Verify the saved status before continuing.');
       }
@@ -929,7 +930,7 @@ async function drivePR({record,plan,pin,bind,model,review,save,addRows,revisit,l
         if(retry<=5){plan.pendingTransition=null;plan.pendingOpen=null;growth=null;visited.delete(mark);await delay(600);continue;}
       }
       if(!/frame.*(?:removed|detached)|no document|document changed|page still loading/i.test(e.message))throw e;
-      note('Self-healing · waiting for the result of the last action; no second click.');
+      note('Portal · waiting for the result of the last action; no second click.');
     }
     settling=true;
     expected=action.dest||(action.kind==='back'?'Application forms':'');

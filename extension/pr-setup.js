@@ -272,7 +272,7 @@ async function drivePRSetup({record,title,pin,bind,live,note,save,setup,heal=()=
     live();if(!out?.documentId||!out.result)throw Error('The document changed. Check the page manually.');
     return {...out.result,doc:out.documentId};
   }
-  let last='',same=0,stale=0,hubWaits=0,hubWaited=false;
+  let last='',same=0,stale=0,hubWaits=0,hubWaited=false,hubIssue=false;
   for(let i=0;i<180;i++){
     const tab=await active();
     // Creation must transition directly from the one clicked setup page into its new profile.
@@ -289,10 +289,10 @@ async function drivePRSetup({record,title,pin,bind,live,note,save,setup,heal=()=
       if(pinnedHub){if(++hubWaits>80)throw Error('The same case overview has not loaded after 40 seconds. Resume this draft; do not recreate it.');hubWaited=true;await wait(500);continue;}
       if(same++>=30)throw e;await wait(400);continue; // Read-only observation can be retried.
     }
-    if(scanned.done){if(!pinnedHub||!pin||pin.draft!==setup.draft)throw Error('The verified overview does not match the authorized draft.');if(hubWaited){heal('setup-hub|'+setup.draft);note('Self-healing · verified the case title, Initiated status and all four form controls after the overview loaded.');}return pin;}
+    if(scanned.done){if(!pinnedHub||!pin||pin.draft!==setup.draft)throw Error('The verified overview does not match the authorized draft.');if(hubIssue){heal('setup-hub|'+setup.draft);note('Self-healing · verified the case title and all four form controls after a transient metadata mismatch.');}else if(hubWaited)note('Portal · verified the loaded case title, Initiated status and all four form controls.');return pin;}
     if(scanned.error){
-      if(pinnedHub&&(scanned.retryable||scanned.metadataMismatch||/loading/i.test(scanned.error))){if(++hubWaits>80)throw Error(scanned.metadataMismatch?'The case title still differs after rechecking the same draft for 40 seconds. Verify the application title; do not create another draft. No form entry.':'The same case overview has not loaded after 40 seconds. Resume this draft; do not recreate it.');if(!hubWaited)note('Rechecking the same application overview until its title, status and all four forms are verified…');hubWaited=true;await wait(500);continue;}
-      if((scanned.retryable||/loading|Wait for the province|selector|unavailable/i.test(scanned.error))&&same++<30){if(same===1)note('Self-healing · waiting for the profile controls to stabilize and re-matching their labels.');await wait(400);continue;}
+      if(pinnedHub&&(scanned.retryable||scanned.metadataMismatch||/loading/i.test(scanned.error))){if(++hubWaits>80)throw Error(scanned.metadataMismatch?'The case title still differs after rechecking the same draft for 40 seconds. Verify the application title; do not create another draft. No form entry.':'The same case overview has not loaded after 40 seconds. Resume this draft; do not recreate it.');if(!hubWaited)note('Rechecking the same application overview until its title, status and all four forms are verified…');hubWaited=true;hubIssue ||= scanned.metadataMismatch===true;await wait(500);continue;}
+      if((scanned.retryable||/loading|Wait for the province|selector|unavailable/i.test(scanned.error))&&same++<30){if(same===1)note('Portal · waiting for the profile controls to stabilize and re-matching their labels.');await wait(400);continue;}
       throw Error(scanned.error);
     }
     if(scanned.action===last){if(++same>24)throw Error('The previous action did not advance. Check the draft; the last click was not repeated.');await wait(350);continue;}
@@ -306,7 +306,7 @@ async function drivePRSetup({record,title,pin,bind,live,note,save,setup,heal=()=
     try{result=await send(scanned.token,scanned.doc,creating);}
     catch(e){
       if(!/frame.*(?:removed|detached)|no document|document changed|page still loading/i.test(e.message))throw e;
-      note('Self-healing · waiting for the portal transition after the last action. No click is repeated.');
+      note('Portal · waiting for the portal transition after the last action. No click is repeated.');
       await wait(500);continue;
     }
     if(result.error){
@@ -314,7 +314,7 @@ async function drivePRSetup({record,title,pin,bind,live,note,save,setup,heal=()=
       // inspection token. Re-inspect; no confirmed or uncertain click repeats.
       if(result.retryable&&(result.beforeAction||result.error==='The portal changed since inspection. No action was taken.')&&stale++<12){
         if(creating)setup.createClicked=false; // explicit pre-write rejection
-        last='';note('Self-healing · profile changed during inspection; matching again without repeating a click.');await wait(400);continue;
+        last='';note('Portal · profile changed during inspection; matching again without repeating a click.');await wait(400);continue;
       }
       throw Error(result.error);
     }

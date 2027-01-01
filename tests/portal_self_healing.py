@@ -606,7 +606,7 @@ def run():
         open_fixture(ec,spath.replace('page3','page4'));sc=step(fam_scope)
         ci=next(i for i,f in enumerate(sc['fields']) if f['key']=='education.0.credential_type')
         assert sc['fields'][ci]['limit']==17,sc
-        res=step({**fam_scope,**packet(sc,cert)});assert res['changed']==len(cert) and ci in res['lengthAdapted'],res
+        res=step({**fam_scope,**packet(sc,cert)});assert res['changed']==len(cert) and ci in res['lengthAdapted'] and not res['lengthRepaired'],res
         val=page.locator('#typeOfDiploma0').input_value();assert val=='Ontario Coll Cert' and len(val)<=17,val
         assert step({**fam_scope,**packet(step(fam_scope),cert,'compare')})['matched']==len(cert)
         page.locator('#typeOfDiploma0').fill(cert['Spouse / partner|education.0.credential_type'])
@@ -617,7 +617,7 @@ def run():
           e.addEventListener('input',()=>{if(e.value.length<=17){e.removeAttribute('aria-invalid');warning.remove();}});
         }""")
         sc=step(fam_scope);assert not sc.get('error'),sc
-        res=step({**fam_scope,**packet(sc,cert)});assert res['changed']==1 and ci in res['lengthAdapted'],res
+        res=step({**fam_scope,**packet(sc,cert)});assert res['changed']==1 and ci in res['lengthAdapted'] and ci in res['lengthRepaired'],res
         assert page.locator('#typeOfDiploma0').input_value()==val
         assert step({**fam_scope,**packet(step(fam_scope),cert,'compare')})['matched']==len(cert)
         print('PASS hidden 17-character credential constraint, new entry and exact invalid prior-value repair');checks+=1

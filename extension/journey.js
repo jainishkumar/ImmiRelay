@@ -175,7 +175,7 @@ function setupJourney({source,reset,esc,dl}) {
   }
   function paint(){
     let body='';
-    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>27 pathways · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.15.2')+' dev</small></div>';
+    const heading='<div class="banner"><b><img alt="" src="copilot-48.png" width="30" height="30"> Portal Copilot</b><small>27 pathways · '+esc(globalThis.chrome?.runtime?.getManifest?.()?.version||'0.15.3')+' dev</small></div>';
     if(!record)body=home();
     else if(record.demo||record.program!=='pnp'){
       const q=IR.pathwayQuestions(record),v=IR.issues(record),branch=IR.pathway(record);
@@ -230,10 +230,11 @@ function setupJourney({source,reset,esc,dl}) {
       if(next)next.disabled=!authorized||!setupReady();
     };
   }
+  function healingLabel(){return 'Self-healing: '+plan.healed.size+(plan.healed.size===1?' actual issue recovered':' actual issues recovered');}
   function note(s){
     message=s;log.push(s);
     if(by('prstatus'))by('prstatus').textContent=s;
-    if(by('healingCount'))by('healingCount').textContent='Self-healing: '+plan.healed.size+' verified recoveries';
+    if(by('healingCount'))by('healingCount').textContent=healingLabel();
     if(by('prlog'))by('prlog').innerHTML=log.slice(-12).map(x=>'<li>'+esc(x)+'</li>').join('');
   }
   function pause(s){
@@ -246,7 +247,7 @@ function setupJourney({source,reset,esc,dl}) {
   function agentSummary(){
     const stat=[...report.values()];
     return '<div class="measure">'+[['Checked',stat.filter(okay).length],['Forms complete',forms.filter(f=>plan.done.has(f+'|')).length],['Rows added',plan.rows]].map(([label,n])=>'<div><b>'+n+'</b><small>'+label+'</small></div>').join('')+'</div>'+
-      '<small id="healingCount">Self-healing: '+plan.healed.size+' verified recoveries</small>';
+      '<small id="healingCount">'+healingLabel()+'</small>';
   }
   function askForMatch(){
     const q=plan.question;

@@ -1402,7 +1402,7 @@ function prStep(req) {
       blank.push(i);if(f.limit>0&&v.length>f.limit)limitFailures[i]=f.limit;
     }else pending.push([i,v]);
   }
-  const result=()=>({matched,changed,conflicts,blank,verified,inherited,inheritedUnit:[...inheritedUnit].filter(i=>verified.includes(i)),limitFailures,legacyRepaired:[...legacyRepaired].filter(i=>verified.includes(i)),adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
+  const result=()=>({matched,changed,conflicts,blank,verified,inherited,inheritedUnit:[...inheritedUnit].filter(i=>verified.includes(i)),limitFailures,legacyRepaired:[...legacyRepaired].filter(i=>verified.includes(i)),lengthRepaired:[...repairs.keys()].filter(i=>verified.includes(i)&&!legacyRepaired.has(i)),adapted:[...new Set(adapted)].filter(i=>verified.includes(i)),lengthAdapted:[...new Set(lengthAdapted)].filter(i=>verified.includes(i)),skipped,empty:pending.map(x=>x[0])});
   // A genuinely missing source answer in Section D should not prevent
   // other independently verified fields from being entered in the draft.
   // Never fill around a conflicting existing value or incompatible format.

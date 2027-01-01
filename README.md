@@ -9,6 +9,12 @@
   <a href="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml"><img src="https://github.com/jainishkumar/ImmiRelay/actions/workflows/check.yml/badge.svg" alt="Portal Copilot browser tests"></a>
 </div>
 
+## Latest development preview: v0.15.3
+
+- [Watch the complete privacy-redacted PR Portal walkthrough](https://jainishkumar.github.io/ImmiRelay/#how-it-works) (recorded v0.15.2 test draft; all four recognized digital forms completed, no final submission).
+- [Download Portal Copilot v0.15.3 dev](https://jainishkumar.github.io/ImmiRelay/preview/v0.15.3/Portal-Copilot-v0.15.3-dev.zip) · [Matching firm workspace](https://jainishkumar.github.io/ImmiRelay/preview/v0.15.3/ImmiRelay.html) · [Client intake](https://jainishkumar.github.io/ImmiRelay/preview/v0.15.3/intake.html).
+- Dedicated synthetic regression passed. Live regression of v0.15.3 and independent security review remain pending. Other pathways are not verified for live entry. The previous toolkit remains available below.
+
 ## ImmiRelay and Portal Copilot v0.11.1 for RCICs
 
 **[Download the complete ZIP ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1.zip)** &nbsp; · &nbsp; **[Download the step-by-step PDF ↓](https://jainishkumar.github.io/ImmiRelay/Portal-Copilot-v0.11.1-Field-Guide.pdf)** &nbsp; · &nbsp; [Read the illustrated guide](https://jainishkumar.github.io/ImmiRelay/install.html)

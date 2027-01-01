@@ -38,4 +38,10 @@ for(const name of names){
 }
 assert.ok(readFileSync('docs/how-it-works.html','utf8').includes('id="how-it-works"'));
 assert.ok(readFileSync('docs/index.html','utf8').includes('location.hash==="#how-it-works"'));
+const home=readFileSync('docs/index.html','utf8');
+const player=home.match(/<video\b[^>]*id="overview-video"[^>]*>[\s\S]*?<\/video>/)?.[0];
+assert.ok(player&&player.includes('controls')&&player.includes('playsinline')&&player.includes('media/pr-portal-walkthrough-selective.mp4'),'Overview must include the actual inline video');
+assert.ok(!/<video\b[^>]*\bautoplay\b/.test(home),'Overview must not autoplay');
+assert.equal([...home.matchAll(/href="#overview-demo" data-play-demo/g)].length,3,'All overview watch actions must target the local player');
+assert.ok(home.includes('demo.play()')&&home.includes('playDemo.addEventListener("click",startDemo)'),'Overview play buttons must start inline playback');
 console.log('PASS: '+pages.length+' pages, consistent navigation, local links and matching preview checksums.');

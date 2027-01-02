@@ -9,7 +9,9 @@
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
       );
   const clientMode = !!globalThis.createClient;
-  const online = !clientMode && ['https:', 'http:'].includes(location.protocol);
+  const hostedOffice = !clientMode && location.protocol==='https:' && window.isSecureContext &&
+    window.top===window.self && location.href===globalThis.IMMIRELAY_HOSTED?.office;
+  const online = !clientMode && ['https:', 'http:'].includes(location.protocol) && !hostedOffice;
   const panel = !clientMode && location.pathname.endsWith('sidepanel.html');
   if (panel) document.body.classList.add('panel');
   let c = R.empty(),
@@ -28,7 +30,7 @@
     simUnknown = false,
     simValues = {},
     toastTimer;
-  let clearWorkspace=null;
+  let clearWorkspace=null,caseSession=null;
   const nav = [
     ['setup', 'Case setup'],
     ['intake', 'Client intake'],
@@ -36,12 +38,11 @@
     ['documents', 'Documents'],
     ['review', 'Review & validate'],
     ['guide', 'Filing assistant'],
-    ['practice', 'Form preview'],
   ];
   if (online) nav.splice(0, 1);
   const allPeople = () => [...c.adults, ...c.children];
   const cur = () => allPeople().find((p) => p.id === personId) || c.adults[0];
-  const label = () => S.programs.find((p) => p.id === c.program)?.title || 'Other';
+  const label = () => R.pathwayTitle(c);
   const dl = (blob, name) => {
     let u = URL.createObjectURL(blob),
       a = document.createElement('a');
@@ -60,11 +61,17 @@
     render();
   }
   const local = {esc, dl, show, render, context: () => c};
+  function clearActiveCase(){
+    resetView();c=R.empty();personId=c.adults[0].id;changed=caseLoaded=false;view='office';render();
+  }
   const office = !panel && !online && globalThis.createOffice?.({
-    ...local, loadReturn: record => loadCase(record, 'review')
+    ...local,loadReturn:(record,start)=>loadCase(record,start),
+    go:start=>{view=start;render();},clearCase:clearActiveCase,onSaved:()=>{changed=false;}
   });
   const client = globalThis.createClient?.({...local, load: loadCase, mark: v => changed=v});
-  if (office) nav.unshift(['office', 'Client invitations']);
+  const caseNav=[['setup','Household'],['intake','Personal information'],['program','Program questions'],['documents','Documents'],['review','Review decision']];
+  const workflowOf=v=>['setup','intake','program','documents','review'].includes(v)?'review':v==='guide'?'handoff':v;
+  if(office){nav.splice(0,nav.length,['office','Firm Workspace'],['invitations','Client Intake'],['review','Review Centre'],['handoff','Portal Copilot']);view='office';}
   if (client) nav.splice(0, nav.length, ...['setup','intake','program','review','documents'].map(k=>[k,k]));
   function show(t) {
     clearTimeout(toastTimer);
@@ -98,7 +105,7 @@
       (type === 'textarea' && !isRow ? 'span2' : '') +
       '"><label>' +
       esc(f.l) +
-      (f.r ? ' <span class="req">*</span>' : '') +
+      ((f.r || f.requiredReview) ? ' <span class="req">*</span>' : '') +
       '</label>';
     if (type === 'select' || type === 'yesno')
       h +=
@@ -128,7 +135,7 @@
   }
   const fieldList = (sec, obj, path) =>
     '<div class="grid">' +
-    sec.fields
+    sec.fields.filter(f=>R.condition(f,obj.data))
       .map(
         (f) =>
           field(f, obj.data[f.k], path) +
@@ -143,7 +150,7 @@
       .join('') +
     '</div>';
   function tables(sec, obj, path) {
-    return sec.tables
+    return sec.tables.filter(t=>R.condition(t,obj.data))
       .map((t) => {
         let rows = obj.rows[t.k] || [];
         return (
@@ -200,42 +207,41 @@
         'Choose the application pathway and household. The intake adapts to the family and selected program.',
       ) +
       '<div class="card"><div class="cardhead"><h2>Application profile</h2>' +
-      button('Open example', 'demo', 'small') +
       '</div><div class="grid">' +
       '<div class="field span2"><label>Case reference / client label</label><input id="label" value="' +
       esc(c.label) +
       '" placeholder="e.g. Client initials / reference"></div>' +
       '<div class="field span2"><label>Application category</label><select id="program">' +
-      S.programs
+      R.pathwayOptions()
         .map(
           (p) =>
             '<option value="' +
             p.id +
             '"' +
-            (c.program === p.id ? ' selected' : '') +
+            (R.pathwayValue(c) === p.id ? ' selected' : '') +
             '>' +
             esc(p.title) +
             '</option>',
         )
         .join('') +
-      '</select><div class="hint">This is an intake planning selector, not a confirmation of eligibility or an open immigration pathway.</div></div>' +
+      '</select><div class="hint">Exact portal categories are listed. Automatic live form entry is currently available only for Non-Express Entry PNP; other routes are intake planning and manual review.</div></div>' +
       '<div class="field"><label>Relationship status</label><select id="marital">' +
       ['Single', 'Married', 'Common-law', 'Separated', 'Divorced', 'Widowed', 'Annulled']
         .map((x) => '<option' + (c.marital === x ? ' selected' : '') + '>' + x + '</option>')
         .join('') +
       '</select></div>' +
-      '<div class="field"><label>Current spouse / partner profile?</label><select id="partner"><option value="no"' +
+      '<div class="field"><label>Additional spouse / partner applicant profile?</label><select id="partner"><option value="no"' +
       (!c.partner ? ' selected' : '') +
       '>No</option><option value="yes"' +
       (c.partner ? ' selected' : '') +
-      '>Yes — accompanying or not</option></select></div>' +
+      '>Yes — accompanying or not</option></select><div class="hint">For family sponsorship, collect a sponsoring spouse in Program questions → Sponsor and file details, not as a duplicate applicant.</div></div>' +
       '<div class="field"><label>Dependent children (accompanying or not)</label><input id="count" type="number" min="0" max="30" step="1" value="' +
       c.children.length +
       '"></div>' +
       '</div><div class="banner">Before entering client information, confirm your firm has approved this workflow and you have authority to collect it. Use a trusted device. Save an encrypted copy before closing.</div><div class="bottom">' +
       button('Create / update case', 'applysetup', 'primary') +
       '</div></div>' +
-      '<div class="grid"><div class="card"><h2>Client intake</h2><p class="muted">One profile for each applicant, partner and dependant. Includes timelines, family members and program-specific questions.</p></div><div class="card"><h2>Filing assistant</h2><p class="muted">Review answers by person and form in the app or Portal Copilot. Copy a verified answer at a time. Form preview is local. You control entry in the official portal.</p></div></div>'
+      '<div class="grid"><div class="card"><h2>Client intake</h2><p class="muted">One profile for each applicant, partner and dependant. Includes timelines, family members and program-specific questions.</p></div><div class="card"><h2>Filing assistant</h2><p class="muted">Review answers by person and form, then export a reviewed, encrypted answers-only case for Portal Copilot.</p></div></div>'
     );
   }
   const chooseSection = (sections, active) =>
@@ -299,7 +305,7 @@
     return (
       header(
         'Program questions',
-        client ? 'Answer the questions that apply to your nomination and household. If you need help, ask your consultant.' :
+        client ? 'Answer the questions that apply to your pathway and household. If you need help, ask your consultant.' :
         'The selected pathway controls which supplementary sections appear. Verify the current official form requirements before filing.',
       ) +
       '<div class="pills">' +
@@ -436,12 +442,10 @@
     let marked = d.filter((x) => ['Received', 'Not applicable'].includes(c.documents[x.key])).length;
     return (
       header(
-        'Review & validate',
+        office?'Review Centre':'Review & validate',
         'Check completeness, timeline gaps and missing records. Results are not an eligibility decision or confirmation that the application is ready for submission.',
       ) +
-      (office && c.collection ?
-        '<section class="card"><div class="eyebrow">Client return · Confirm sender independently</div><h2>'+esc(R.personName(c.adults[0]))+'</h2><p>Check all household answers against source documents. Save an encrypted case for your firm. Client progress is separate from your document review.</p>'+
-        '<div class="actions">'+button('Review documents','documents')+button('Save full case','save')+button('Prepare Portal Copilot file','copilotExport','primary')+'</div><div id="copilotCode" hidden></div></section>':'')+
+      (office ? office.approvalPanel() : '') +
       '<div class="stats"><div class="card"><div class="mini">Core prompts answered</div><div class="stat">' +
       v.percent +
       '%</div><div class="progress"><i style="width:' +
@@ -489,7 +493,7 @@
         : '') +
       selectPeople() +
       '<div class="card"><div class="grid"><div class="field"><label>Application form</label><select id="form">' +
-      ['IMM 0008', 'IMM 5669', 'IMM 5406', 'IMM 5562', 'Schedule 4', 'Program-specific', 'All']
+      [...new Set(['IMM 0008', 'IMM 5669', 'IMM 5406', 'IMM 5562', 'Schedule 4', 'Program-specific', ...(R.pathway(c)?.formReview||[]), 'All'])]
         .map((x) => '<option' + (x === form ? ' selected' : '') + '>' + x + '</option>')
         .join('') +
       '</select></div><div class="field"><label>Filter answers</label><input id="filter" value="' +
@@ -621,6 +625,7 @@
     );
   }
   function resetView() {
+    caseSession=null;
     clearTimeout(toastTimer);
     $('.toast')?.remove();
     query = '';
@@ -639,8 +644,10 @@
       return;
     }
     if(client) client.drop();
-    const body = view==='office' && office ? office.view() :
-      ({ setup, intake, program, documents: docs, review, guide, practice }[view] || setup)();
+    const sub=({setup,intake,program,documents:docs,review,guide,practice})[view];
+    const body=office?(view==='office'?office.view():view==='invitations'?office.invitations():view==='handoff'?office.portalView():
+      !office.active()?office.selection(workflowOf(view)):((workflowOf(view)==='review'?'<div class="work-tabs" role="navigation" aria-label="Case review sections">'+caseNav.map(([k,t])=>'<button class="work-tab '+(view===k?'active':'')+'" data-action="'+k+'">'+esc(t)+'</button>').join('')+'</div>':view==='guide'?'<div class="work-tabs">'+button('Back to Portal Copilot','handoff','small')+'</div>':'')+(sub||review)())):(sub||setup)();
+
     $('#app').innerHTML = client ? client.layout(view, body) :
       '<div class="shell"><aside class="sidebar"><div class="brand"><img alt="ImmiRelay" src="' +
       BRAND['ImmiRelay-Primary'] +
@@ -649,31 +656,24 @@
         .map(
           (x, i) =>
             '<button class="navbtn ' +
-            (view === x[0] ? 'active' : '') +
+            ((office?workflowOf(view):view) === x[0] ? 'active' : '') +
             '" data-action="' +
             x[0] +
-            '"><span class="navnum">' +
-            String(i + 1).padStart(2, '0') +
-            '</span>' +
+            '">' +
+            (office?'':'<span class="navnum">'+String(i+1).padStart(2,'0')+'</span>') +
             x[1] +
             '</button>',
         )
         .join('') +
-      '<div class="footer">ImmiRelay · v0.8.2<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
-      (panel ? copilotLogo() : esc(c.label)) +
+      '<div class="footer">ImmiRelay · v0.15.3-dev<br>Developed by Flownex<br>Independent of IRCC<br>Local case workspace</div></aside><main class="main"><header class="topbar"><div><strong>' +
+      (panel?copilotLogo():office&&!office.active()?'ImmiRelay':esc(c.label)) +
       '</strong><small>' +
-      esc(label()) +
+      (office?esc(office.caseStatus()||'Local workspace'):esc(label()))+
       '</small></div><div class="actions"><span class="badge">Local session</span>' +
-      button('Open case', 'open', 'small') +
-      (panel
-        ? ''
-        : button('Save encrypted', 'save', 'small primary') + button('Share answers', 'share', 'small')) +
+      (office?(office.hasKeys()?'<button class="btn small primary" data-office="vaultSave">Save vault</button>':'')+button('Open case','open','small')+(office.active()?button('Save case','save','small'):''):button('Open case','open','small')+(panel?'':button('Save encrypted','save','small primary')+button('Export Copilot answers','share','small'))) +
       button('Clear session', 'clear', 'small') +
       (panel ? button('Example', 'demo', 'small') : '') +
-      '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
-      (office&&caseLoaded&&c.program==='pnp'&&view!=='office'&&globalThis.PracticeSession?
-        '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 18px;margin-bottom:20px;background:#e1f7ef;border:1px solid #b5e2d7;border-radius:12px;color:#0c233b"><div><b>Offline practice</b><br>Watch the agent fill and recheck this household on simulated PR screens. No login needed.</div>'+
-        button('Test all 4 forms','fourtest','btn primary')+'</div>':'')+
+      '</div></header><div class="notice">Non-Express Entry PR Portal intake &nbsp; / &nbsp; '+(hostedOffice?'Hosted development preview · Fictional test data only · Save before closing':c.demo?'Example case · Keep separate from client files':'Local session · Save before closing')+' · Clears after 15 idle minutes</div><div class="content">' +
       body +
       '</div></main></div>';
     document.querySelectorAll('.field').forEach((node, i) => {
@@ -887,6 +887,7 @@
     closeModal();
     modal = document.createElement('div');
     modal.className = 'modalveil';
+    const reuse=mode==='save'&&caseSession?.record.id===c.id;
     modal.innerHTML =
       '<div class="modal" role="dialog" aria-modal="true"><h2>' +
       (mode !== 'open'
@@ -898,14 +899,14 @@
       (mode === 'share'
         ? 'Downloads an encrypted copy with answers for everyone in this case. It excludes attachments, the case label and document statuses. Confirm authorization to share every household member’s answers. Use an approved secure channel. This does not back up the full case. Use a unique passphrase of at least 12 characters and share it separately.'
         : mode === 'save'
-          ? 'Choose a unique password (12+ characters). Share it separately if you send the case file to a practitioner. There is no recovery service.'
+          ? reuse?'Save using this case’s existing passphrase. The unlocked session is local and clears when you switch cases or close the page.':'Choose a unique password (12+ characters). Share it separately if you send the case file to a practitioner. There is no recovery service.'
           : 'Use a trusted .immirelay file. Enter its passphrase. Portal Copilot needs a copy without attachments. Opening replaces the current in-memory case.') +
       '</p>' +
       (mode === 'open'
         ? '<div class="field"><label>Case file</label><input type="file" id="casefile" accept=".immirelay"></div>'
         : '') +
-      '<div class="field"><label>Password</label><input id="password" maxlength="256" type="password" autocomplete="off" minlength="12"></div>' +
-      (mode !== 'open'
+      (reuse?'':'<div class="field"><label>'+ (mode==='open'?'Existing case passphrase':'New case passphrase')+'</label><input id="password" maxlength="256" type="password" autocomplete="off" minlength="12"></div>') +
+      (mode !== 'open'&&!reuse
         ? '<div class="field"><label>Confirm password</label><input id="confirmPassword" maxlength="256" type="password" autocomplete="off"></div>'
         : '') +
       '<div class="mini" id="modalStatus" role="status"></div><div class="bottom">' +
@@ -914,7 +915,7 @@
       '</div></div>';
     document.body.append(modal);
     $('#app').inert = true;
-    $('#password').focus();
+    ($('#password')||modal.querySelector('button:last-child'))?.focus();
   }
   function ownerObj(path) {
     if (path === 'person') return cur();
@@ -930,7 +931,7 @@
         obj = ownerObj(path);
       if (t) obj.rows[t][+i][el.dataset.key] = el.value;
       else obj.data[el.dataset.key] = el.value;
-      changed = true;
+      changed = true;office?.markChanged();
     }
     if (el.id === 'filter') {
       query = el.value;
@@ -953,8 +954,8 @@
       let [path] = el.dataset.bind.split('|'),
         o = ownerObj(path);
       if (!el.dataset.row) o.data[el.dataset.key] = el.value;
-      changed = true;
-      if (el.dataset.key.startsWith('q') || el.dataset.key === 'dob') render();
+      changed = true;office?.markChanged();
+      if (el.dataset.key.startsWith('q') || el.dataset.key === 'dob' || path==='module') render();
     }
     if (client && el.id === 'clientSection') { section=el.value;render(); }
     if (el.id === 'form') {
@@ -966,7 +967,7 @@
       $('#partner').value = ['Married', 'Common-law', 'Separated'].includes(el.value) ? 'yes' : 'no';
     if (el.dataset.doc) {
       c.documents[el.dataset.doc] = el.value;
-      changed = true;
+      changed = true;office?.markChanged();
     }
     if (!online && el.id === 'attachments') {
       const target = c;
@@ -992,7 +993,7 @@
         }
         added++;
         c.attachments.push({ name: f.name, owner, category, size: f.size, data: R.b64(a) });
-        changed = true;
+        changed = true;office?.markChanged();
       }
       render();
       show(
@@ -1037,7 +1038,7 @@
     if (office?.hasPending?.() && !['office','clear'].includes(act)){
       show('Verify the new backup or cancel setup before continuing.');return;
     }
-    if (nav.some((n) => n[0] === act)) {
+    if (nav.some((n) => n[0] === act)||office&&['setup','intake','program','documents','guide'].includes(act)) {
       view = act;
       render();
       return;
@@ -1072,20 +1073,8 @@
           });
           break;
         }
-        case 'copilotExport': {
-          if (!office || !c.collection || !$('#copilotCode')) break;
-          if(!confirm('Have you confirmed the source, reviewed the answers and addressed any relevant findings? Export a local, encrypted answers-only copy for Portal Copilot?'))return;
-          const record=c, box=$('#copilotCode');
-          const pass=Relay.encode(Relay.random(18));
-          const data=await R.seal(R.handoff(record),pass);
-          if(c!==record||!box.isConnected)return;
-          dl(new Blob([data],{type:'application/octet-stream'}),'Copilot-'+crypto.randomUUID().slice(0,8)+'.immirelay');
-          box.hidden=false;
-          box.innerHTML='<h3>Open case in Portal Copilot</h3><p>Select the downloaded Copilot file. Enter this file-specific password in the extension. Keep it separate and private. No private firm key, attachments or document statuses are included.</p><code id="panelSecret" class="secret">'+pass+'</code><p>This code disappears when you leave this screen. Export a new copy if needed. Delete old copies securely.</p>';
-          box.scrollIntoView({block:'center'});
-          break;
-        }
         case 'share':
+          if(office){view='handoff';render();break;}
           passwordModal('share');
           break;
         case 'clear':
@@ -1099,7 +1088,7 @@
             c = R.empty();
             personId = c.adults[0].id;
             changed = caseLoaded = false;
-            view = panel ? 'guide' : 'setup';
+            view = panel ? 'guide' : office?'office':'setup';
             render();
             show('Session cleared');
           }
@@ -1108,21 +1097,25 @@
           if(!$('#count').value.trim())throw Error('Enter the number of dependants, or zero.');
           let count = Number($('#count').value);
           if (!Number.isInteger(count) || count < 0 || count > 30) throw Error('Enter 0–30 dependants.');
+          const selected=R.pathwayChoice($('#program').value), pathwayChanged=R.pathwayValue(c)!==$('#program').value;
           let partner = $('#partner').value === 'yes';
-          if (['Married', 'Common-law'].includes($('#marital').value) && !partner)
-            throw Error('Include a partner profile for this relationship status.');
+          if (['Married', 'Common-law'].includes($('#marital').value) && !partner) {
+            if(selected.program!=='family')throw Error('Include a partner profile for this relationship status.');
+            if(!confirm('Confirm no additional spouse/partner applicant profile is needed. Record a sponsoring spouse separately in Sponsor and file details. Do not omit other family members who must be disclosed.'))return;
+          }
           if (
             (c.children.length > count || (c.partner && !partner)) &&
             !confirm('Removing family profiles discards their entered data from this session. Continue?')
           )
             return;
           if (
-            ((c.partner && !partner) || count < c.children.length || c.program !== $('#program').value) &&
+            ((c.partner && !partner) || count < c.children.length || pathwayChanged) &&
             c.attachments.length
           )
             throw Error('Remove attached files before changing the program or removing people.');
+          if(office?.active()?.invitation&&pathwayChanged){show('This case has an issued invitation. Create a new case for a different program.');return;}
           if (
-            c.program !== $('#program').value &&
+            pathwayChanged &&
             (Object.keys(c.modules).length || Object.keys(c.documents).length)
           ) {
             if (!confirm('Changing pathway clears program answers and document statuses. Continue?'))
@@ -1132,7 +1125,7 @@
           }
           resetView();
           R.configure(c, {
-            program: $('#program').value,
+            ...selected,
             marital: $('#marital').value,
             partner,
             count,
@@ -1141,7 +1134,7 @@
           if (client) c.adults[0].data.marital=c.marital;
           personId = c.adults[0].id;
           section = 'identity';
-          changed = true;
+          changed = true;office?.markChanged();
           caseLoaded = true;
           view = 'intake';
           render();
@@ -1189,19 +1182,19 @@
           let obj = ownerObj(a);
           if (obj.rows[b]?.length >= 500) throw Error('Limit of 500 entries per table');
           (obj.rows[b] || (obj.rows[b] = [])).push({});
-          changed = true;
+          changed = true;office?.markChanged();
           render();
           break;
         }
         case 'rowremove': {
           ownerObj(a).rows[b].splice(+i, 1);
-          changed = true;
+          changed = true;office?.markChanged();
           render();
           break;
         }
         case 'removefile':
           c.attachments.splice(+a, 1);
-          changed = true;
+          changed = true;office?.markChanged();
           render();
           break;
         case 'uploadzip':
@@ -1219,7 +1212,7 @@
           passwordModal('save');
           break;
         case 'open':
-          if (changed && !confirm('Opening another case replaces unsaved data. Continue?')) return;
+          if (!office?.hasKeys()&&changed && !confirm('Opening another case replaces unsaved data. Continue?')) return;
           passwordModal('open');
           break;
         case 'cancelmodal':
@@ -1227,15 +1220,22 @@
           break;
         case 'modalgo': {
           let pending = modal;
-          let pwd = $('#password').value;
+          let pwd = $('#password')?.value||'';
           let status = $('#modalStatus');
           el.disabled = true;
           status.textContent = 'Processing securely on this device…';
           try {
             if (a === 'save' || a === 'share') {
-              if (pwd !== $('#confirmPassword').value) throw Error('Passwords do not match.');
-              let out = await R.seal(a === 'share' ? R.handoff(c) : c, pwd);
-              if (modal !== pending) return;
+              const reuse=a==='save'&&!$('#password')&&caseSession?.record.id===c.id;
+              if(!reuse&&(!$('#confirmPassword')||pwd!==$('#confirmPassword').value))throw Error('Passwords do not match.');
+              const saved=c;
+              let out=reuse?await caseSession.save(saved):await R.seal(a==='share'?R.handoff(saved):saved,pwd);
+              if(modal!==pending||c!==saved)return;
+              if(a==='save'&&!reuse){
+                const session=await R.openCaseSession(out,pwd);
+                if(modal!==pending||c!==saved)return;
+                caseSession=session;
+              }
               dl(
                 new Blob([out], { type: 'application/json' }),
                 (a === 'share' ? 'ImmiRelay_answers_' : 'ImmiRelay_') + c.id.slice(0, 8) + '.immirelay',
@@ -1251,11 +1251,13 @@
               let file = $('#casefile').files[0];
               if (!file) throw Error('Select an encrypted case file.');
               if (file.size > 60 * 1024 * 1024) throw Error('File exceeds size limit');
-              const incoming = await R.unseal(await file.text(), pwd, panel);
+              const session=await R.openCaseSession(await file.text(),pwd,panel),incoming=session.record;
               if (modal !== pending) return;
+              if(!panel)delete incoming.handoff;
+              if(office){office.adopt(incoming);caseSession=session;closeModal();changed=false;show('Encrypted case opened in Review Centre.');return;}
               resetView();
-              if (!panel) delete incoming.handoff;
               c = incoming;
+              caseSession=session;
               personId = c.adults[0].id;
               section = 'identity';
               caseLoaded = true;
@@ -1327,7 +1329,7 @@
       c = R.empty();
       personId = c.adults[0].id;
       changed = caseLoaded = false;
-      view = panel ? 'guide' : 'setup';
+      view = panel ? 'guide' : office?'office':'setup';
       render();
     }
     function expired() {
@@ -1372,7 +1374,7 @@
     });
   }
   window.addEventListener('beforeunload', (e) => {
-    if ((changed || office?.hasPending?.()) && !online) {
+    if ((changed || office?.hasPending?.() || office?.isDirty?.()) && !online) {
       e.preventDefault();
       e.returnValue = '';
     }

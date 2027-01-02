@@ -17,7 +17,7 @@ globalThis.checklistPDF = function(c) {
     label(398,43,'NON-EXPRESS ENTRY  /  PNP',10,true,mint);
     label(42,82,'Your document checklist',23,true);
     label(42,103,'Collect applicable records and confirm uncertain items with your consultant. Keep this unencrypted PDF private.',9.7,false,muted);
-    label(42,119,'Use the official IMM 0199 checklist with your representative before filing. Follow the current photo and translation rules.',9.2,false,muted);
+    label(42,119,'Use the current official pathway checklist with your representative before filing. Follow the current photo and translation rules.',9.2,false,muted);
     y=136;group='';
   }
   function finish(){

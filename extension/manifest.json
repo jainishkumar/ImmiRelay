@@ -1,17 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "ImmiRelay | Portal Copilot \u00b7 Entry check",
-  "version": "0.11.1",
-  "description": "Local PR agent for Non-Express Entry PNP and offline worksheets for Express Entry and TRV. Supervised preview by Flownex.",
+  "name": "ImmiRelay | Portal Copilot (development candidate)",
+  "version": "0.15.3",
+  "description": "Local PR draft assistant for Non-Express Entry PNP. No final submission. Development preview by Flownex.",
   "minimum_chrome_version": "122",
   "permissions": [
     "sidePanel",
-    "clipboardWrite",
     "activeTab",
     "scripting"
   ],
   "action": {
-    "default_title": "Portal Copilot | Entry check 0.11.1",
+    "default_title": "Portal Copilot | 0.15.3 development candidate",
     "default_icon": {
       "16": "copilot-16.png",
       "24": "copilot-24.png",
@@ -44,5 +43,5 @@
       }
     }
   },
-  "version_name": "0.11.1 supervised entry"
+  "version_name": "0.15.3 development candidate"
 }

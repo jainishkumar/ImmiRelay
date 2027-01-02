@@ -46,24 +46,30 @@
     const parts=token.split('.');
     requireOK(parts.length===2);
     const bytes=decode(parts[0]), invitation=JSON.parse(string(bytes));
-    shape(invitation,['version','profile','destination','requests','program']);
     const {version,profile,requests,program}=invitation;
-    requireOK(version===8 && invitation.destination===destination && program==='pnp');
+    requireOK(version===8||version===9||version===10);
+    shape(invitation,['version','profile','destination','requests','program',...(version>=9?['caseRef']:[]),...(version===10?['pathway']:[])]);
+    const pathway=version===10?invitation.pathway:'pnp';
+    requireOK(invitation.destination===destination && PR_SCHEMA.pathways.some(p=>p.id===pathway&&p.program===program));
+    const caseRef=version>=9?invitation.caseRef:'';
+    requireOK(!caseRef&&version===8||typeof caseRef==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(caseRef));
     const firm=await identity(profile);
     requireOK(await subtle.verify(signing,firm.verificationKey,decode(parts[1],64),bytes));
     requireOK(Array.isArray(requests) && requests.length<=Object.keys(IR.extras).length &&
       new Set(requests).size===requests.length && requests.every(k=>typeof k==='string' && Object.hasOwn(IR.extras,k)));
-    return {...firm,requests};
+    return {...firm,requests,caseRef,pathway,program};
   }
   const aad=code=>text('ImmiRelay return v8|'+code);
   function clientCase(record) {
     IR.validateCase(record);
-    requireOK(record.program==='pnp' && !record.demo && !record.handoff && record.collection &&
+    requireOK(!!IR.pathway(record) && !record.demo && !record.handoff && record.collection &&
       !record.attachments.length && !Object.keys(record.documents).length);
     return record;
   }
   async function sealReturn(firm,record) {
     clientCase(record);
+    requireOK(!firm.caseRef||record.id===firm.caseRef);
+    requireOK(IR.pathway(record)?.id===(firm.pathway||'pnp'));
     requireOK(JSON.stringify(record.collection.requests)===JSON.stringify(firm.requests));
     const bytes=text(JSON.stringify(record));
     requireOK(bytes.length<=12*1024*1024);

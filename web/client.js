@@ -2,13 +2,13 @@
 globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
   const $=s=>document.querySelector(s);
   let firm, approved=false, blocked='', payload, epoch=0, busy=false;
-  const labels={setup:'Household',intake:'Personal details',program:'Nomination',review:'Review',documents:'Checklist & return'};
+  const labels={setup:'Household',intake:'Personal details',program:'Program questions',review:'Review',documents:'Checklist & return'};
   const btn=(a,label,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'')+'" data-client="'+a+'">'+label+'</button>';
   const template=document.querySelector('meta[name="ir-invite"]').content;
   const root=location.href.split('#')[0], hash=location.hash;
   const offline=location.protocol==='file:';
   const preview=location.hostname==='jainishkumar.github.io';
-  const header=()=>'<header class="clientHead"><img alt="ImmiRelay" src="'+BRAND['ImmiRelay-Primary']+'"><div>Non-Express Entry PNP &nbsp; / &nbsp; Client intake</div></header>';
+  const header=()=>'<header class="clientHead"><img alt="ImmiRelay" src="'+BRAND['ImmiRelay-Primary']+'"><div>Secure client intake</div></header>';
   function brand() {
     const profile=firm.profile;
     return '<div class="officeIdentity">'+(profile.logo?'<img class="firmIcon" alt="" src="data:image/jpeg;base64,'+IR.b64(Relay.decode(profile.logo))+'">':'')+
@@ -31,11 +31,11 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
       '<div class="card"><h1>Invitation unavailable</h1><p>'+esc(blocked)+'</p></div>':
       !firm?'<p>Checking invitation…</p>':
       '<div class="card">'+brand()+'<h1>Confirm your consultant</h1><p>Confirm the website or file source with the firm using a phone number you already trust. Ask for its 16-character verification code separately. The firm details above were supplied by the sender.</p>'+
-      (preview?'<div class="banner">Public preview on GitHub Pages. Use fictional information here. Ask your firm for its approved private or offline option for sensitive records.</div>':'')+
+      (preview?'<div class="banner">Hosted development preview. Use fictional information for testing until security review and live validation are complete. Your answers remain in this browser tab; the return file is encrypted locally.</div>':'')+
       '<div class="field"><label for="verifyCode">Firm verification code</label><input id="verifyCode" maxlength="24" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></div>'+
       '<p>Your answers stay in this tab until you download or share them. Save a private draft before closing. After 15 minutes without activity the page clears. Only share the final encrypted return with the intended firm.</p>'+
       '<label class="tick"><input id="consent" type="checkbox">I confirmed the source, have permission to provide these household details and agree to prepare them for this firm.</label><div id="clientNote" role="alert"></div><div class="bottom">'+btn('begin','Start intake',true)+'</div></div>')+
-      '<p class="mini">ImmiRelay v0.8.2 by Flownex · Independent of IRCC · No account or government login required</p></main>';
+      '<p class="mini">ImmiRelay v0.15.3-dev by Flownex · Independent of IRCC · No account or government login required</p></main>';
   }
   function layout(view,body){
     const pos=Object.keys(labels).indexOf(view);
@@ -44,11 +44,11 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
       '<div class="progress"><i style="width:'+((pos+1)*20)+'%"></i></div>'+
       '<nav class="stages">'+Object.entries(labels).map(([key,label])=>'<button data-action="'+key+'" '+(view===key?'aria-current="step"':'')+' '+(view==='setup'&&key!=='setup'?'disabled':'')+'>'+label+'</button>').join('')+'</nav>'+
       '<div id="draftBox" hidden></div>'+body+
-      '<p class="mini">ImmiRelay v0.8.2 by Flownex · Always check with your consultant before sharing. No application is submitted here.</p></main>';
+      '<p class="mini">ImmiRelay v0.15.3-dev by Flownex · Always check with your consultant before sharing. No application is submitted here.</p></main>';
   }
   function setup(c) {
     return '<h1>Who is in your household?</h1><p class="intro">Include your spouse or partner and dependants, even if they will stay behind. Confirm uncertain relationships with your consultant.</p>'+
-      '<div class="card"><input type="hidden" id="label" value="Client intake"><input type="hidden" id="program" value="pnp"><div class="grid">'+
+      '<div class="card"><input type="hidden" id="label" value="Client intake"><input type="hidden" id="program" value="'+esc(IR.pathwayValue(c))+'"><div class="grid">'+
       '<div class="field"><label>Relationship status</label><select id="marital">'+['Single','Married','Common-law','Separated','Divorced','Widowed','Annulled'].map(x=>'<option '+(x===c.marital?'selected':'')+'>'+x+'</option>').join('')+'</select></div>'+
       '<div class="field"><label>Include a spouse or partner profile?</label><select id="partner"><option value="no">No</option><option value="yes" '+(c.partner?'selected':'')+'>Yes</option></select></div>'+
       '<div class="field"><label>Number of dependent children</label><input type="number" id="count" min="0" max="30" value="'+c.children.length+'"></div></div>'+
@@ -67,7 +67,7 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
     let group='';
     return '<h1>Your document checklist</h1><p class="intro">Collect the applicable documents. Confirm conditional items with your firm. Share supporting documents separately through its approved channel.</p>'+
       '<div class="card"><h2>Tailor this list</h2><div class="grid">'+Object.entries(IR.conditions).map(([k,v])=>'<div class="field"><label>'+esc(v)+'</label><select data-condition="'+k+'"><option value="">Select…</option>'+choice(['Yes','No','Unsure'],c.collection.conditions[k])+'</select></div>').join('')+'</div></div>'+
-      '<div class="card"><h2>'+plan.length+' items to review</h2><p>Based on your household and IMM 0199 (May 2026). Confirm current instructions and translations with your consultant. Your selections report progress only.</p>'+
+      '<div class="card"><h2>'+plan.length+' items to review</h2><p>Planning checklist based on your household and selected pathway. Compare with the current official checklist. Confirm current instructions and translations with your consultant. Your selections report progress only.</p>'+
       plan.map(item=>{
         const head=group!==item.group?'<h3 class="groupTitle">'+esc(item.group)+(item.person&&item.person!==item.group?' · '+esc(item.person):'')+'</h3>':'';
         group=item.group;
@@ -105,6 +105,8 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
         const v=$('#verifyCode').value.toUpperCase().replace(/[ -]/g,'');
         if(!$('#consent').checked || v!==firm.code.replaceAll('-',''))throw Error('Check the code with your firm and confirm the statement before starting.');
         approved=true;
+        if(firm.caseRef)c.id=firm.caseRef;
+        Object.assign(c,IR.pathwayChoice(firm.pathway==='pnp'?'pnp':'pathway:'+firm.pathway));
         c.collection={conditions:{},requests:[...firm.requests],status:{}};
         render();return;
       }
@@ -126,7 +128,7 @@ globalThis.createClient = function({esc,dl,show,render,context,load,mark}) {
         const file=$('#savedDraft').files[0],code=$('#draftPassword').value.trim();
         if(!file||file.size>17*1024*1024)throw Error('Select a valid draft file.');
         const draft=Relay.clientCase(await IR.unseal(await file.text(),code,true));
-        if(draft.label!=='Draft '+firm.code || JSON.stringify(draft.collection.requests)!==JSON.stringify(firm.requests))
+        if(IR.pathway(draft)?.id!==firm.pathway || draft.label!=='Draft '+firm.code || firm.caseRef&&draft.id!==firm.caseRef || JSON.stringify(draft.collection.requests)!==JSON.stringify(firm.requests))
           throw Error('Open the original invitation for this draft.');
         if(!live())return;
         if(!confirm('Replace current answers with the saved draft?'))return;
